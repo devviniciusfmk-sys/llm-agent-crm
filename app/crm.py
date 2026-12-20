@@ -31,7 +31,7 @@ class InMemoryCRM(CRMStore):
 
     def get_by_phone(self, phone: str) -> Lead | None:
         with self._lock:
-            return next((l for l in self._leads.values() if l["phone"] == phone), None)
+            return next((lead for lead in self._leads.values() if lead["phone"] == phone), None)
 
     def append_history(self, lead_id: str, role: str, content: str) -> None:
         with self._lock:
@@ -43,4 +43,4 @@ class InMemoryCRM(CRMStore):
 
     def count_handoffs(self) -> int:
         with self._lock:
-            return sum(1 for l in self._leads.values() if l["stage"] == LeadStage.HANDOFF)
+            return sum(1 for lead in self._leads.values() if lead["stage"] == LeadStage.HANDOFF)
