@@ -4,7 +4,8 @@ from __future__ import annotations
 from langgraph.graph import END, StateGraph
 
 from .intent import classify_intent
-from .state import AgentState, LeadStage
+from .responder import generate_reply
+from .state import AgentState, Lead, LeadStage
 
 
 def build_graph(crm):
@@ -27,9 +28,6 @@ def build_graph(crm):
             crm.set_stage(lead["id"], LeadStage.OPTED_OUT)
         return {}
 
-    def route_after_intent(state: AgentState) -> str:
-        return "respond"
-
     g = StateGraph(AgentState)
 
     g.add_node("classify_intent", classify_intent)
@@ -40,7 +38,7 @@ def build_graph(crm):
     g.set_entry_point("classify_intent")
     g.add_edge("classify_intent", "enrich_context")
     g.add_edge("enrich_context", "generate_reply")
-    g.add_conditional_edges("generate_reply", route_after_intent, {"respond": "update_crm"})
+    g.add_edge("generate_reply", "update_crm")
     g.add_edge("update_crm", END)
 
     return g.compile()
