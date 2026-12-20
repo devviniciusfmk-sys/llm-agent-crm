@@ -2,7 +2,7 @@
 
 Reference implementation of a LangGraph agent that orchestrates multi-step CRM conversations over the WhatsApp Business API.
 
-Note: this is a from-scratch reference build reproducing the architecture of a production system I built and operate (20,000+ leads/month). Proprietary business logic, customer data and infra config are not included here for confidentiality reasons -- this repo demonstrates the agent design, state machine and integration pattern.
+Note: this is a from-scratch reference build reproducing the architecture of a production system I built and operate. Proprietary business logic, customer data and infra config are not included here for confidentiality reasons -- this repo demonstrates the agent design, state machine and integration pattern.
 
 ## Architecture
 
