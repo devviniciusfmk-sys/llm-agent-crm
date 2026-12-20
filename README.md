@@ -20,8 +20,8 @@ pip install -r requirements.txt
 
 export OPENAI_API_KEY=sk-your-key
 
-uvicorn app:app --reload
+uvicorn app.main:app --reload
 
 ## Status
 
-Agent graph and webhook are implemented and runnable end to end with an in-memory CRM. Swap InMemoryCRM in app.py for a Postgres-backed store to go to production.
+Agent graph and webhook are implemented and runnable end to end with an in-memory CRM. Swap InMemoryCRM in app/main.py for a Postgres-backed store to go to production.
