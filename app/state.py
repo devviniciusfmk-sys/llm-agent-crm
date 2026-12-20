@@ -1,11 +1,11 @@
 """Shared agent state and lead domain model."""
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Annotated, Any, TypedDict
 
 
-class LeadStage(str, Enum):
+class LeadStage(StrEnum):
     NEW = "new"
     QUALIFYING = "qualifying"
     FOLLOW_UP = "follow_up"
