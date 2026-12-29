@@ -91,6 +91,9 @@ def test_status_only_is_acknowledged(signed_post):
     ("me remove da lista", "opt_out"),
     ("remove meu número", "opt_out"),
     ("me tira da lista", "opt_out"),
+    ("me tira dessa lista", "opt_out"),
+    ("por favor, me tire desta lista de avisos", "opt_out"),
+    ("me exclua dessa lista de ofertas", "opt_out"),
     ("tira meu número daí", "opt_out"),
     ("sai da minha conversa", "opt_out"),
     ("me exclui da lista", "opt_out"),
@@ -184,6 +187,11 @@ def test_stop_request_prevents_later_sales(monkeypatch, signed_post, first):
 
 
 @pytest.mark.parametrize("first", [
+    "dá para remover contato repetido da base?",
+    "vocês conseguem tirar ou remover contato inativo?",
+    "posso remover o contato antigo da agenda?",
+    "quero parar de mandar mensagem uma por uma",
+    "queria parar de enviar mensagens individualmente para cada cliente",
     "como faço para remover contato duplicado no CRM?",
     "dá para remover o contato depois de importar?",
     "quero parar de enviar mensagens uma a uma",
