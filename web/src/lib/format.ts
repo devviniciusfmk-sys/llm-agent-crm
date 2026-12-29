@@ -1,0 +1,25 @@
+export const money = (cents: number, currency = "BRL") =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+
+export const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+
+export const timeShort = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+
+export const isLate = (iso: string | null, now = Date.now()) => !!iso && new Date(iso).getTime() < now;
+
+export const dueLabel = (iso: string | null, now = Date.now()) => {
+  if (!iso) return "sem tarefa";
+  const ms = new Date(iso).getTime() - now;
+  const h = Math.round(ms / 3.6e6);
+  if (h === 0) return ms < 0 ? "atrasada há menos de 1 h" : "em menos de 1 h";
+  if (h < -24) return `atrasada ${Math.round(-h / 24)} d`;
+  if (h < 0) return `atrasada ${-h} h`;
+  return h < 24 ? `em ${h} h` : `em ${Math.round(h / 24)} d`;
+};
+
+export const STAGE_PT: Record<string, string> = {
+  new: "Novo", qualifying: "Qualificando", proposal: "Proposta", negotiation: "Negociação", won: "Ganho", lost: "Perdido",
+};
+export const FIELD_PT: Record<string, string> = { stage_id: "Etapa", value_cents: "Valor", owner_id: "Responsável" };

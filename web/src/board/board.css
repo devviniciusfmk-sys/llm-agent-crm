@@ -1,0 +1,7 @@
+/* Only what base.css (D0) does not cover. */
+.cx-deal{user-select:none;min-width:0}
+.cx-deal[data-busy]{opacity:.6;cursor:progress}
+.cx-board-notes{display:grid;gap:var(--s2);position:sticky;top:0;z-index:1}
+.cx-board-notes:not(:empty){margin-bottom:var(--s3)}
+.cx-skel-head .cx-skeleton{min-height:28px}
+.cx-age{color:var(--ink-3);font-size:.8125rem}

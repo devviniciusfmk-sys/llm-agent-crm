@@ -1,0 +1,21 @@
+{
+  "slug": "instalacion-tejado",
+  "title": "Instalación en tejado (DEMO Sol do Pampa)",
+  "lang": "es",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Teja colonial",
+          "body": "La instalación en teja colonial lleva 2 días. La inclinación mínima del tejado es de 10 grados. No se instala sobre amianto."
+        },
+        {
+          "heading": "Mano de obra",
+          "body": "La garantía de mano de obra de la instalación es de 5 años. La visita técnica previa es obligatoria antes de subir al tejado."
+        }
+      ]
+    }
+  ]
+}

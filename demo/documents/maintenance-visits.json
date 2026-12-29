@@ -1,0 +1,21 @@
+{
+  "slug": "maintenance-visits",
+  "title": "Maintenance visits (DEMO Sol do Pampa)",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Annual plan",
+          "body": "The maintenance plan includes two visits each year. Both visits in the first year are included."
+        },
+        {
+          "heading": "Extra visit",
+          "body": "An extra maintenance visit, also called an additional upkeep call, costs BRL 180 and must be booked five business days ahead. Abrasive products are not used on the panels."
+        }
+      ]
+    }
+  ]
+}

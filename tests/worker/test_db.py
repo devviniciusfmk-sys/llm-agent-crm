@@ -1,0 +1,361 @@
+"""Queue behaviour against the v1.1 schema. Skips without TEST_DATABASE_URL."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from app.worker.policy import Settings
+from app.worker.runner import LocalSender, run_once
+from app.worker.store import connect
+from contracts.interfaces import AgentResult, AgentUnavailable, ProposedChange
+
+SETTINGS = Settings(backoff_base_seconds=0, max_attempts=3, stuck_after=timedelta(minutes=2))
+
+
+class Scripted:
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = 0
+
+    def answer(self, history, deal, search):
+        self.calls += 1
+        item = self.results.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+class EmptySearch:
+    def find(self, question: str, *, limit: int = 5):
+        return []
+
+
+def _rule(text: str):
+    if text == "parar":
+        return "opt_out"
+    if text == "atendente":
+        return "human_handoff"
+    return None
+
+
+def _seed(conn, body: str, *, mode: str = "agent", opted: bool = False, inbound_age: timedelta = timedelta(0)):
+    contact = conn.execute(
+        """
+        INSERT INTO contacts (phone, name, opted_out_at)
+        VALUES ('+5511999990001', 'Ana', CASE WHEN %s THEN clock_timestamp() ELSE NULL END)
+        RETURNING id
+        """,
+        (opted,),
+    ).fetchone()
+    conversation = conn.execute(
+        """
+        INSERT INTO conversations (contact_id, mode, last_inbound_at)
+        VALUES (%s, %s, clock_timestamp() - %s)
+        RETURNING id
+        """,
+        (contact["id"], mode, inbound_age),
+    ).fetchone()
+    message = conn.execute(
+        """
+        INSERT INTO messages (conversation_id, direction, author, body, status)
+        VALUES (%s, 'in', 'customer', %s, 'received')
+        RETURNING id
+        """,
+        (conversation["id"], body),
+    ).fetchone()
+    job = conn.execute(
+        """
+        INSERT INTO jobs (kind, message_id)
+        VALUES ('process_inbound', %s)
+        RETURNING id
+        """,
+        (message["id"],),
+    ).fetchone()
+    return contact["id"], conversation["id"], message["id"], job["id"]
+
+
+def _chunk(conn, body: str) -> int:
+    zeros = "[" + ",".join(["0"] * 384) + "]"
+    document = conn.execute(
+        """
+        INSERT INTO kb_documents (slug, title, lang, version)
+        VALUES ('garantia', 'Garantia', 'pt', 1)
+        RETURNING id
+        """
+    ).fetchone()
+    row = conn.execute(
+        """
+        INSERT INTO kb_chunks (document_id, ordinal, heading, body, embedding)
+        VALUES (%s, 1, 'Prazo', %s, %s::vector)
+        RETURNING id
+        """,
+        (document["id"], body, zeros),
+    ).fetchone()
+    return row["id"]
+
+
+def _run(conn, agent, sender=None, rule=_rule):
+    return run_once(
+        conn,
+        agent=agent,
+        search=EmptySearch(),
+        sender=sender or LocalSender(),
+        fixed_rule=rule,
+        settings=SETTINGS,
+    )
+
+
+def test_sales_interest_creates_one_deal_reply_and_source(database_url):
+    agent = Scripted([
+        AgentResult(
+            intent="sales_interest",
+            reply="A garantia cobre 25 anos.",
+            source_chunk_ids=(1, 99),
+            changes=(ProposedChange("move_stage", "proposal", None, 1, "garantia cobre"),),
+            follow_up_title="Ligar",
+            follow_up_in_hours=4,
+        )
+    ])
+    sender = LocalSender()
+    with connect(database_url) as conn:
+        chunk_body = "A garantia cobre 25 anos de painéis solares."
+        chunk_id = _chunk(conn, chunk_body)
+        conn.commit()
+        _seed(conn, "quero a garantia cobre no telhado")
+        conn.commit()
+        # The evidence id is the inbound message. Rebuild the scripted change after the id exists.
+        inbound = conn.execute("SELECT id, body FROM messages WHERE direction = 'in'").fetchone()
+        agent.results[0] = AgentResult(
+            intent="sales_interest",
+            reply="A garantia cobre 25 anos.",
+            source_chunk_ids=(chunk_id, 99),
+            changes=(
+                ProposedChange("move_stage", "proposal", None, inbound["id"], "garantia cobre"),
+            ),
+            follow_up_title="Ligar",
+            follow_up_in_hours=4,
+        )
+        assert _run(conn, agent, sender) is True
+        assert _run(conn, agent, sender) is True
+        deals = conn.execute(
+            """
+            SELECT s.key FROM deals d JOIN stages s ON s.id = d.stage_id
+            """
+        ).fetchall()
+        assert [row["key"] for row in deals] == ["new"]
+        events = conn.execute("SELECT actor, action FROM deal_events").fetchall()
+        assert events[0]["actor"] == "agent" and events[0]["action"] == "created"
+        outbound = conn.execute(
+            "SELECT body, status, sources FROM messages WHERE direction = 'out'"
+        ).fetchone()
+        assert outbound["status"] == "sent"
+        assert outbound["sources"][0]["chunk_id"] == chunk_id
+        assert outbound["sources"][0]["document_title"] == "Garantia"
+        assert chunk_body.startswith(outbound["sources"][0]["quote"])
+        assert len(outbound["sources"]) == 1
+        proposal = conn.execute("SELECT action, status, before, after FROM proposals").fetchone()
+        assert proposal["status"] == "pending"
+        assert proposal["action"] == "move_stage"
+        assert set(proposal["before"]) == {"stage_id"}
+        assert set(proposal["after"]) == {"stage_id"}
+        assert conn.execute("SELECT count(*) AS n FROM tasks").fetchone()["n"] == 1
+        assert len(sender.sent) == 1
+        assert _run(conn, agent, sender) is False
+
+
+def test_second_open_deal_is_not_created_and_old_proposal_expires(database_url):
+    with connect(database_url) as conn:
+        contact, conversation, first_id, _job = _seed(conn, "quero comprar paineis")
+        del _job
+        stage_new = conn.execute("SELECT id FROM stages WHERE key = 'new'").fetchone()["id"]
+        stage_proposal = conn.execute("SELECT id FROM stages WHERE key = 'proposal'").fetchone()["id"]
+        conn.execute(
+            """
+            INSERT INTO deals (contact_id, title, stage_id, position, created_at)
+            VALUES (%s, 'Antigo', %s, 1, clock_timestamp() - interval '2 days')
+            """,
+            (contact, stage_new),
+        )
+        newer = conn.execute(
+            """
+            INSERT INTO deals (contact_id, title, stage_id, position, created_at)
+            VALUES (%s, 'Novo', %s, 2, clock_timestamp() - interval '1 day')
+            RETURNING id
+            """,
+            (contact, stage_new),
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO proposals (
+                contact_id, deal_id, deal_version, conversation_id,
+                evidence_message_id, evidence_quote, action, before, after
+            )
+            VALUES (%s, %s, 1, %s, %s, 'quero comprar', 'move_stage',
+                    '{"stage_id": 1}'::jsonb, '{"stage_id": 2}'::jsonb)
+            """,
+            (contact, newer["id"], conversation, first_id),
+        )
+        conn.commit()
+        agent = Scripted([
+            AgentResult(
+                intent="sales_interest",
+                reply="Vamos para a proposta.",
+                changes=(
+                    ProposedChange("move_stage", "proposal", None, first_id, "quero comprar"),
+                ),
+            )
+        ])
+        assert _run(conn, agent) is True
+        assert conn.execute("SELECT count(*) AS n FROM deals").fetchone()["n"] == 2
+        pending = conn.execute(
+            """
+            SELECT deal_id, status, after FROM proposals WHERE status = 'pending'
+            """
+        ).fetchall()
+        expired = conn.execute(
+            "SELECT status FROM proposals WHERE status = 'expired'"
+        ).fetchall()
+        assert len(pending) == 1
+        assert pending[0]["deal_id"] == newer["id"]
+        assert pending[0]["after"]["stage_id"] == stage_proposal
+        assert len(expired) == 1
+
+
+def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
+    with connect(database_url) as conn:
+        _seed(conn, "parar")
+        conn.commit()
+        agent = Scripted([AgentResult(intent="sales_interest", reply="oferta")])
+        sender = LocalSender()
+        assert _run(conn, agent, sender) is True
+        contact = conn.execute("SELECT opted_out_at FROM contacts").fetchone()
+        mode = conn.execute("SELECT mode FROM conversations").fetchone()
+        assert contact["opted_out_at"] is not None
+        assert mode["mode"] == "agent"
+        assert sender.sent == []
+        assert conn.execute("SELECT count(*) AS n FROM messages WHERE direction = 'out'").fetchone()["n"] == 0
+
+        conn.execute(
+            """
+            INSERT INTO messages (conversation_id, direction, author, body, status)
+            SELECT id, 'in', 'customer', 'quanto custa o plano?', 'received'
+            FROM conversations
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO jobs (kind, message_id)
+            SELECT 'process_inbound', id FROM messages WHERE body = 'quanto custa o plano?'
+            """
+        )
+        conn.commit()
+        assert _run(conn, agent, sender) is True
+        assert agent.calls == 0
+        assert sender.sent == []
+        still_out = conn.execute("SELECT opted_out_at FROM contacts").fetchone()
+        later = conn.execute("SELECT mode FROM conversations").fetchone()
+        assert still_out["opted_out_at"] is not None
+        assert later["mode"] == "human"
+
+        outbound = conn.execute(
+            """
+            INSERT INTO messages (conversation_id, direction, author, body, status)
+            SELECT id, 'out', 'agent', 'nao devo sair', 'queued' FROM conversations
+            RETURNING id
+            """
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO jobs (kind, message_id, status, locked_at, attempts)
+            VALUES ('send_message', %s, 'running', clock_timestamp() - interval '5 minutes', 1)
+            """,
+            (outbound["id"],),
+        )
+        conn.commit()
+        assert _run(conn, agent, sender) is False
+        job = conn.execute(
+            "SELECT status, last_error FROM jobs WHERE kind = 'send_message'"
+        ).fetchone()
+        message = conn.execute(
+            "SELECT status FROM messages WHERE id = %s",
+            (outbound["id"],),
+        ).fetchone()
+        assert job["status"] == "dead"
+        assert message["status"] == "failed"
+        assert sender.sent == []
+
+
+def test_unavailable_agent_is_retried_then_handed_over(database_url):
+    with connect(database_url) as conn:
+        _seed(conn, "quero um orcamento")
+        conn.commit()
+        agent = Scripted([AgentUnavailable("quota"), AgentUnavailable("quota"), AgentUnavailable("quota")])
+        sender = LocalSender()
+        assert _run(conn, agent, sender) is True
+        assert _run(conn, agent, sender) is True
+        assert _run(conn, agent, sender) is True
+        job = conn.execute("SELECT status FROM jobs WHERE kind = 'process_inbound'").fetchone()
+        mode = conn.execute("SELECT mode FROM conversations").fetchone()
+        assert job["status"] == "done"
+        assert mode["mode"] == "human"
+        assert agent.calls == 3
+        assert sender.sent == []
+
+
+def test_closed_window_fails_the_send_without_calling_transport(database_url):
+    with connect(database_url) as conn:
+        _contact, conversation, _message, _job = _seed(
+            conn, "ainda aí?", inbound_age=timedelta(hours=25)
+        )
+        conn.execute("UPDATE jobs SET status = 'done' WHERE kind = 'process_inbound'")
+        outbound = conn.execute(
+            """
+            INSERT INTO messages (conversation_id, direction, author, body, status)
+            VALUES (%s, 'out', 'agent', 'resposta atrasada', 'queued')
+            RETURNING id
+            """,
+            (conversation,),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO jobs (kind, message_id) VALUES ('send_message', %s)",
+            (outbound["id"],),
+        )
+        conn.commit()
+        sender = LocalSender()
+        agent = Scripted([])
+        assert _run(conn, agent, sender) is True
+        status = conn.execute(
+            "SELECT status FROM messages WHERE id = %s",
+            (outbound["id"],),
+        ).fetchone()
+        job = conn.execute(
+            "SELECT status, last_error FROM jobs WHERE kind = 'send_message'"
+        ).fetchone()
+        assert status["status"] == "failed"
+        assert job["status"] == "done"
+        assert job["last_error"] == "window_closed"
+        assert sender.sent == []
+
+
+def test_stuck_inbound_returns_to_the_queue_and_commits_once(database_url):
+    with connect(database_url) as conn:
+        _seed(conn, "quero comprar")
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'running',
+                attempts = 1,
+                locked_at = clock_timestamp() - interval '5 minutes'
+            WHERE kind = 'process_inbound'
+            """
+        )
+        conn.commit()
+        agent = Scripted([AgentResult(intent="sales_interest", reply="Olá.")])
+        sender = LocalSender()
+        assert _run(conn, agent, sender) is True
+        assert _run(conn, agent, sender) is True
+        assert conn.execute("SELECT count(*) AS n FROM deals").fetchone()["n"] == 1
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 1
+        assert len(sender.sent) == 1
+        assert _run(conn, agent, sender) is False

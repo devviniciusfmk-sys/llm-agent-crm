@@ -1,0 +1,7 @@
+# D2: conversations screen
+
+- Entry: `src/conversations/view.js`, `mountConversations(element, api, { simulator })`. Call `destroy()` on unmount.
+- API: `createHttpApi({ csrfToken })` (real) or `createFakeApi()` (demo data).
+- Styles: D0 `styles/base.css`, then `conversations/conversations.css`.
+- The screen mounts inside the D0 `Shell` through a ref. It renders its own "Conversas" heading, so do not add a `PageHead`; shell and navigation are not part of it.
+- Tests: `node --test web/tests/conversations/` (Node is not installed on this server).

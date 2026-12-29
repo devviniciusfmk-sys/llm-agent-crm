@@ -2,61 +2,102 @@
 
 [![CI](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml)
 
-A small LangGraph state machine for sales conversations: it reads a message, decides the intent, replies, and moves the lead to the right stage or to a person.
+A sales CRM with a Kanban board where an AI agent reads the WhatsApp conversation, answers from
+the company documents and **proposes** changes to the board. The customer sentence behind each
+proposal is shown, and a person approves it before anything moves.
 
-This is a from-scratch reference build of the conversation flow. **It does not call an LLM yet.** Intent comes from rules and replies come from templates, so every path is predictable and easy to test. The reply step is the place where a model would plug in.
+This is a demonstration project. The company (Sol do Pampa, solar energy), the people and the
+data are invented. It has no customers.
 
-## How it works
+## Run the demo
 
-```mermaid
-flowchart LR
-  W["POST /webhook"] --> C["classify_intent<br/>regex rules + confidence"]
-  C --> E["enrich_context<br/>placeholder"]
-  E --> R["generate_reply<br/>template or escalate"]
-  R --> U["update_crm<br/>history + lead stage"]
-  U --> DB[("In-memory CRM")]
+You need Docker with Compose.
+
+```bash
+docker compose up --build
 ```
 
-| Intent | What happens |
+The users are `marta@demo.test` (manager),
+`ana@demo.test` and `bruno@demo.test` (sellers). The password is drawn on the first start:
+
+```bash
+docker compose logs seed
+```
+
+To choose it yourself, set `DEMO_PASSWORD` on the first start:
+
+```bash
+DEMO_PASSWORD="sol-do-pampa-demo" docker compose up --build
+```
+
+The start page arrives with the screens. While `web/package.json` is missing, <http://localhost:8000>
+has no page: the API and the worker run, and the walkthrough below uses the simulator. With the
+screens, open that address in Chrome or Firefox.
+
+The demo runs with **fake parts**, so it needs no key and calls nothing outside:
+
+| Part | In the demo |
 |---|---|
-| `sales_interest` | Sends the offer reply and moves the lead to qualifying |
-| `support` | Confirms the issue and asks for details |
-| `human_handoff` | Escalates to a person |
-| `opt_out` | Confirms and marks the lead as opted out |
-| `unclear` | Asks a question and escalates, because confidence is below 0.5 |
+| Model | `demo/seed/fake_llm.py`, a script that quotes the found document |
+| WhatsApp | a simulator; replies are stored, not sent |
+| Data | `demo/seed/seed.py`, rebuilt every day |
 
-Opt-out is checked first, so a message that also mentions price still unsubscribes the person.
+For a real OpenAI-compatible model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` together.
 
-## Run it
+## Walkthrough
 
-```bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-No API key is needed.
+Write as the demo customer:
 
 ```bash
-curl -X POST http://localhost:8000/webhook \
+curl -X POST http://localhost:8000/simulator/messages \
   -H "Content-Type: application/json" \
-  -d '{"phone": "+5553999990000", "name": "Ana", "message": "Quanto custa o plano?"}'
+  -d '{"phone": "+5553999990000", "name": "Cliente DEMO", "body": "Qual é a garantia dos painéis?"}'
 ```
 
-## Tests
+1. The reply is stored with the document it came from.
+2. Send `Pode mandar a proposta, minha conta é 600 reais.` A proposal to move the card is created,
+   with that sentence as evidence.
+3. A seller approves it and the card moves.
+4. Send `quero falar com um atendente`. The agent stops answering and a person takes over.
+5. The card history shows who did what, and offers undo.
+
+Steps 3 and 5 need the screens or the API. To check steps 1 and 2 without screens, run the command
+below. If you did not start with that demo password, replace it with the one in the seed log.
+
+```bash
+docker compose exec -e DEMO_PASSWORD="sol-do-pampa-demo" api python -m demo.seed.smoke
+```
+
+## Rules the code enforces
+
+- Stop requests and requests for a person are handled by fixed rules, before any model.
+- The agent cannot write to the board: it returns a proposal and the policy decides.
+- A proposal is dropped unless its quote is in that customer's message, character for character.
+- Won, lost, discounts and deadlines are left to a person.
+- Sellers do not see the deals of other sellers.
+
+## Develop
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-pytest -q
+TEST_DATABASE_URL=postgresql://... pytest -q -rs
 ```
 
-21 tests cover the rules, the graph, the replies, the CRM and the API. CI runs them with Ruff on every push.
+`scripts/integration-test.sh` starts a throwaway database by itself. Screens are in `web/`.
+The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
+[contracts/openapi.yaml](contracts/openapi.yaml).
 
-## What is missing
+## Limits
 
-- **LLM:** no model call for unclear messages or for writing replies.
-- **WhatsApp:** `GET /webhook` answers Meta's verification request, but `POST /webhook` takes the simple JSON above, not Meta's real payload, and does not check its signature.
-- **Storage:** leads live in memory and are lost on restart. The CRM is behind an interface, so a PostgreSQL version can replace it.
+- One installation per company.
+- Messages are not sent through Meta: the sender is local.
+- Document search combines PostgreSQL text search with a lexical hash vector, not a neural
+  embedding.
+- The sign-in attempt limit lives in the memory of one API process. Behind a proxy, start uvicorn
+  with `--forwarded-allow-ips`.
+- The compose file is for a local demo, not for exposing to the internet.
 
-## Stack
+## How it was built
 
-Python, LangGraph, FastAPI, Pydantic, pytest.
+The blocks were written against a frozen contract (`contracts/`), each by one author and reviewed
+by someone else.

@@ -1,0 +1,138 @@
+// Pure logic for the conversations screen (block D2). No DOM, no network.
+// Shapes follow contracts/openapi.yaml: Conversation, Message, Error.
+
+export const MODES = Object.freeze({ AGENT: 'agent', HUMAN: 'human' });
+
+const MS_HOUR = 3600 * 1000;
+
+/** Window state of a conversation: 'open' | 'closed', plus time left. */
+export function windowState(conversation, now = Date.now()) {
+  const until = conversation.window_open_until
+    ? Date.parse(conversation.window_open_until)
+    : NaN;
+  if (Number.isNaN(until) || until <= now) {
+    return { open: false, remainingMs: 0 };
+  }
+  return { open: true, remainingMs: until - now };
+}
+
+export function formatRemaining(ms) {
+  if (ms <= 0) return '0 min';
+  const hours = Math.floor(ms / MS_HOUR);
+  const minutes = Math.floor((ms % MS_HOUR) / 60000);
+  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+}
+
+/**
+ * Why the reply box is blocked, or null when sending is allowed.
+ * Mirrors the 409 cases of POST /api/conversations/{id}/messages.
+ * Priority: opt-out, agent mode, closed window.
+ */
+export function sendBlock(conversation, now = Date.now()) {
+  if (conversation.contact.opted_out) {
+    return { code: 'opted_out', text: 'Este contato pediu para sair. Não é possível enviar.' };
+  }
+  if (conversation.mode !== MODES.HUMAN) {
+    return { code: 'agent_mode', text: 'O agente está respondendo. Assuma a conversa para escrever.' };
+  }
+  if (!windowState(conversation, now).open) {
+    return { code: 'window_closed', text: 'A janela de 24 h fechou. Só o cliente pode reabrir a conversa.' };
+  }
+  return null;
+}
+
+export function canSend(conversation, body, now = Date.now()) {
+  const text = (body ?? '').trim();
+  return text.length > 0 && text.length <= 4096 && sendBlock(conversation, now) === null;
+}
+
+/** Action label for the take over / give back button. */
+export function modeAction(conversation) {
+  return conversation.mode === MODES.HUMAN
+    ? { next: MODES.AGENT, label: 'Devolver ao agente' }
+    : { next: MODES.HUMAN, label: 'Assumir conversa' };
+}
+
+/** Last message first, ties broken by id (desc). Conversations without message go last. */
+export function sortConversations(list) {
+  const key = (c) => (c.last_message ? Date.parse(c.last_message.created_at) : -Infinity);
+  return [...list].sort((a, b) => key(b) - key(a) || b.id - a.id);
+}
+
+/** Filter by name/phone text and optional mode. */
+export function filterConversations(list, { text = '', mode = null } = {}) {
+  const q = text.trim().toLowerCase();
+  return list.filter((c) => {
+    if (mode && c.mode !== mode) return false;
+    if (!q) return true;
+    return (
+      c.contact.name.toLowerCase().includes(q) ||
+      (c.contact.phone ?? '').includes(q.replace(/^\+/, ''))
+    );
+  });
+}
+
+/** Short preview for the list. */
+export function preview(conversation, max = 60) {
+  const m = conversation.last_message;
+  if (!m) return 'Sem mensagens';
+  const prefix = m.direction === 'out' ? `${authorLabel(m)}: ` : '';
+  const body = m.body.replace(/\s+/g, ' ').trim();
+  const text = prefix + body;
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** Merge pages of messages, oldest first, without duplicates (by id). */
+export function mergeMessages(current, incoming) {
+  const byId = new Map();
+  for (const m of [...current, ...incoming]) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
+/** `before` cursor for the next older page, or null when the page was not full. */
+export function olderCursor(messages, pageSize = 50) {
+  return messages.length >= pageSize ? messages[0].id : null;
+}
+
+/** Human readable author. */
+export function authorLabel(message) {
+  if (message.author === 'customer') return 'Cliente';
+  if (message.author === 'agent') return 'Agente';
+  return 'Atendente';
+}
+
+export const STATUS_LABELS = Object.freeze({
+  queued: 'Na fila',
+  sent: 'Enviada',
+  delivered: 'Entregue',
+  read: 'Lida',
+  failed: 'Falhou',
+  received: 'Recebida',
+});
+
+export function statusLabel(message) {
+  return STATUS_LABELS[message.status] ?? message.status;
+}
+
+/** Map an API Error body (or thrown error) to text for the person. */
+export function errorText(code) {
+  switch (code) {
+    case 'window_closed':
+      return 'A janela de 24 h fechou.';
+    case 'opted_out':
+      return 'O contato pediu para sair.';
+    case 'agent_mode':
+      return 'A conversa está com o agente. Assuma antes de escrever.';
+    default:
+      return 'Não foi possível concluir. Tente de novo.';
+  }
+}
+
+/** Apply a Conversation returned by PUT /mode (or a live event) to the list. */
+export function upsertConversation(list, conversation) {
+  const i = list.findIndex((c) => c.id === conversation.id);
+  if (i === -1) return [conversation, ...list];
+  const copy = [...list];
+  copy[i] = conversation;
+  return copy;
+}

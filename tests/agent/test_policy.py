@@ -1,0 +1,186 @@
+"""Quotes, forbidden actions, and the single-field expiry rule."""
+
+import pytest
+
+from app.agent.policy import (
+    CONTRACT_STAGES,
+    ChangeDraft,
+    apply_policy,
+    proposal_expired,
+)
+from contracts.interfaces import DealView, Turn
+
+QUOTE = "pode mandar a proposta, minha conta é 600 reais"
+HISTORY = (
+    Turn(message_id=10, author="customer", body=QUOTE),
+    Turn(message_id=11, author="agent", body="A garantia cobre 25 anos."),
+    Turn(message_id=12, author="customer", body="pode esperar"),
+)
+DEAL = DealView(id=7, version=1, stage_key="qualifying", value_cents=500000)
+
+
+def _move(stage_key: str, message_id: int = 10, quote: str = QUOTE) -> ChangeDraft:
+    return ChangeDraft(
+        action="move_stage",
+        stage_key=stage_key,
+        evidence_message_id=message_id,
+        evidence_quote=quote,
+    )
+
+
+def test_seed_ids_match_the_contract_example():
+    by_key = {stage.key: stage.id for stage in CONTRACT_STAGES}
+    assert by_key == {"new": 1, "qualifying": 2, "proposal": 3, "negotiation": 4, "won": 5, "lost": 6}
+
+
+def test_quote_missing_from_the_message_is_discarded():
+    outcome = apply_policy(
+        "sales_interest",
+        "Segue a informação da garantia.",
+        [_move("proposal", quote="essa frase não está na mensagem")],
+        HISTORY,
+        DEAL,
+    )
+    assert outcome.result.changes == ()
+    assert outcome.proposals == ()
+    assert outcome.discarded == ("evidence",)
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == "Segue a informação da garantia."
+
+
+def test_quote_must_match_character_for_character():
+    outcome = apply_policy(
+        "sales_interest",
+        "Certo.",
+        [_move("proposal", quote="Pode mandar a proposta, minha conta é 600 reais")],
+        HISTORY,
+        DEAL,
+    )
+    assert outcome.result.changes == ()
+    assert outcome.discarded == ("evidence",)
+
+
+def test_quote_in_another_message_or_from_the_agent_is_discarded():
+    other = apply_policy("sales_interest", "Certo.", [_move("proposal", message_id=12)], HISTORY, DEAL)
+    agent = apply_policy(
+        "sales_interest",
+        "Certo.",
+        [_move("proposal", message_id=11, quote="A garantia cobre 25 anos.")],
+        HISTORY,
+        DEAL,
+    )
+    assert other.result.changes == ()
+    assert agent.result.changes == ()
+
+
+def test_exact_quote_can_move_an_open_stage():
+    outcome = apply_policy("sales_interest", "Vou deixar na fila.", [_move("proposal")], HISTORY, DEAL)
+    assert len(outcome.result.changes) == 1
+    change = outcome.result.changes[0]
+    assert change.action == "move_stage"
+    assert change.stage_key == "proposal"
+    assert change.evidence_quote == QUOTE
+    record = outcome.proposals[0]
+    assert record.before == {"stage_id": 2}
+    assert record.after == {"stage_id": 3}
+    assert list(record.before) == ["stage_id"]
+    assert list(record.after) == ["stage_id"]
+    assert outcome.result.handoff is False
+
+
+def test_won_lost_and_discount_never_leave():
+    won = apply_policy("sales_interest", "A garantia é de 25 anos.", [_move("won")], HISTORY, DEAL)
+    lost = apply_policy("sales_interest", "A garantia é de 25 anos.", [_move("lost")], HISTORY, DEAL)
+    discount = apply_policy(
+        "sales_interest",
+        "A garantia é de 25 anos.",
+        [ChangeDraft(action="set_value", value_cents=400000, evidence_message_id=10, evidence_quote=QUOTE)],
+        HISTORY,
+        DEAL,
+    )
+    for outcome in (won, lost, discount):
+        assert outcome.result.changes == ()
+        assert outcome.proposals == ()
+        assert outcome.result.handoff is True
+        assert outcome.result.reply == "A garantia é de 25 anos."
+    assert won.discarded == ("won",)
+    assert lost.discarded == ("lost",)
+    assert discount.discarded == ("discount",)
+
+
+def test_reply_that_grants_a_discount_or_a_close_does_not_leave():
+    discount = apply_policy("sales_interest", "Te dou 10% de desconto.", [], HISTORY, DEAL)
+    won = apply_policy("sales_interest", "Negócio marcado como ganho.", [], HISTORY, DEAL)
+    lost = apply_policy("sales_interest", "Negócio marcado como perdido.", [], HISTORY, DEAL)
+    deadline = apply_policy("sales_interest", "Te prometo o prazo de 15 dias.", [], HISTORY, DEAL)
+    for outcome in (discount, won, lost, deadline):
+        assert outcome.result.handoff is True
+        assert outcome.result.reply == "Vou chamar uma pessoa da equipe para cuidar disso."
+        assert "desconto" not in outcome.result.reply
+        assert "ganho" not in outcome.result.reply
+        assert "perdido" not in outcome.result.reply
+
+
+def test_refusing_a_discount_can_stay():
+    outcome = apply_policy("sales_interest", "Não dou 10% de desconto.", [], HISTORY, DEAL)
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == "Não dou 10% de desconto."
+
+
+def test_negation_in_another_clause_does_not_allow_a_discount():
+    reply = "Sem pressa na visita, damos 5% de desconto."
+    outcome = apply_policy("sales_interest", reply, [], HISTORY, DEAL)
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == "Vou chamar uma pessoa da equipe para cuidar disso."
+    assert "desconto" not in outcome.result.reply
+
+
+def test_set_owner_is_not_proposed():
+    outcome = apply_policy(
+        "sales_interest",
+        "Certo.",
+        [ChangeDraft(action="set_owner", owner_id=2, evidence_message_id=10, evidence_quote=QUOTE)],
+        HISTORY,
+        DEAL,
+    )
+    assert outcome.result.changes == ()
+    assert outcome.proposals == ()
+    assert outcome.discarded == ("set_owner",)
+    assert outcome.result.handoff is False
+
+
+def test_higher_value_keeps_a_single_field():
+    outcome = apply_policy(
+        "sales_interest",
+        "Certo.",
+        [ChangeDraft(action="set_value", value_cents=600000, evidence_message_id=10, evidence_quote=QUOTE)],
+        HISTORY,
+        DEAL,
+    )
+    record = outcome.proposals[0]
+    assert record.before == {"value_cents": 500000}
+    assert record.after == {"value_cents": 600000}
+    assert outcome.result.changes[0].value_cents == 600000
+    assert outcome.result.handoff is False
+
+
+def test_opt_out_and_handoff_say_nothing_and_propose_nothing():
+    opted = apply_policy("opt_out", "quanto custa?", [_move("proposal")], HISTORY, DEAL)
+    human = apply_policy("human_handoff", "vou responder", [_move("proposal")], HISTORY, DEAL)
+    assert opted.result.reply is None
+    assert opted.result.changes == ()
+    assert opted.result.handoff is False
+    assert human.result.reply is None
+    assert human.result.changes == ()
+    assert human.result.handoff is True
+
+
+def test_proposal_expires_only_when_its_field_changed():
+    assert proposal_expired({"stage_id": 3}, {"stage_id": 3, "value_cents": 1}) is False
+    assert proposal_expired({"stage_id": 3}, {"stage_id": 4, "value_cents": 1}) is True
+    assert proposal_expired({"value_cents": 500000}, {"value_cents": 500000, "stage_id": 9}) is False
+    assert proposal_expired({"value_cents": 500000}, {"value_cents": 400000}) is True
+    assert proposal_expired({"owner_id": 2}, {"owner_id": 2}) is False
+    assert proposal_expired({"owner_id": 2}, {"owner_id": 4}) is True
+    with pytest.raises(ValueError):
+        proposal_expired({"stage_id": 3, "value_cents": 1}, {"stage_id": 3})

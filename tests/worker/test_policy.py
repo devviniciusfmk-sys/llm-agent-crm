@@ -1,0 +1,316 @@
+from datetime import UTC, datetime, timedelta
+
+from app.worker.policy import (
+    DealSnapshot,
+    JobView,
+    MessageSnap,
+    MsgView,
+    ProposalSpec,
+    StageSnapshot,
+    align_proposal,
+    block_reason,
+    deal_title,
+    delivery_target,
+    handoff_marked,
+    keep_handoff_mark,
+    lock_expired,
+    plan_from_agent,
+    plan_without_agent,
+    quote_prefix,
+    runnable,
+    select_open_deal,
+    should_call_agent,
+    sources_for,
+    sweep_outcome,
+    window_open,
+)
+from app.worker.store import CLAIM_SQL
+from contracts.interfaces import AgentResult, ProposedChange
+
+NOW = datetime(2026, 12, 29, 15, 0, tzinfo=UTC)
+
+
+def _stages() -> dict[str, StageSnapshot]:
+    return {
+        "new": StageSnapshot(1, "new", "open"),
+        "qualifying": StageSnapshot(2, "qualifying", "open"),
+        "proposal": StageSnapshot(3, "proposal", "open"),
+        "won": StageSnapshot(5, "won", "won"),
+        "lost": StageSnapshot(6, "lost", "lost"),
+    }
+
+
+def _message(body: str, message_id: int = 10) -> dict[int, MessageSnap]:
+    return {
+        message_id: MessageSnap(message_id, 4, "in", "customer", body),
+    }
+
+
+def _deal(deal_id: int, stage_key: str, kind: str, created_at: datetime) -> DealSnapshot:
+    stage_id = _stages()[stage_key].id
+    return DealSnapshot(
+        id=deal_id,
+        version=3,
+        stage_id=stage_id,
+        stage_key=stage_key,
+        stage_kind=kind,
+        value_cents=1000,
+        created_at=created_at,
+    )
+
+
+def test_window_closes_at_24_hours():
+    assert window_open(None, NOW) is False
+    assert window_open(NOW - timedelta(hours=23, minutes=59), NOW) is True
+    assert window_open(NOW - timedelta(hours=24), NOW) is False
+    assert window_open(NOW - timedelta(hours=25), NOW) is False
+
+
+def test_send_is_blocked_by_opt_out_window_and_mode():
+    open_at = NOW - timedelta(hours=1)
+    assert block_reason(
+        opted_out_at=NOW, mode="agent", author="agent", last_inbound_at=open_at, now=NOW
+    ) == "opted_out"
+    assert block_reason(
+        opted_out_at=None, mode="agent", author="agent",
+        last_inbound_at=NOW - timedelta(hours=24), now=NOW,
+    ) == "window_closed"
+    assert block_reason(
+        opted_out_at=None, mode="human", author="agent", last_inbound_at=open_at, now=NOW
+    ) == "wrong_mode"
+    assert block_reason(
+        opted_out_at=None, mode="agent", author="user", last_inbound_at=open_at, now=NOW
+    ) == "wrong_mode"
+    assert block_reason(
+        opted_out_at=None, mode="human", author="user", last_inbound_at=open_at, now=NOW
+    ) is None
+    assert block_reason(
+        opted_out_at=None, mode="agent", author="agent", last_inbound_at=open_at, now=NOW
+    ) is None
+
+
+def test_delivery_uses_recipient_when_there_is_no_phone():
+    assert delivery_target("+5511999990000", "user.1") == ("+5511999990000", None)
+    assert delivery_target(None, "user.1") == (None, "user.1")
+
+
+def test_quote_is_the_start_of_the_body_and_missing_chunks_drop():
+    body = "A garantia cobre 25 anos. " + ("x" * 300)
+    quote = quote_prefix(body, 20)
+    assert body.startswith(quote)
+    assert len(quote) == 20
+    chunks = {2: ("Garantia", body), 9: ("Outro", "texto")}
+    sources = sources_for((9, 2, 2, 7), chunks, 20)
+    assert [item["chunk_id"] for item in sources] == [9, 2]
+    assert sources[1]["document_title"] == "Garantia"
+    assert sources[1]["quote"] == body[:20]
+
+
+def test_newest_open_deal_wins_and_closed_deals_do_not():
+    older = _deal(1, "qualifying", "open", NOW - timedelta(days=2))
+    newer = _deal(2, "proposal", "open", NOW - timedelta(days=1))
+    won = _deal(3, "won", "won", NOW)
+    archived = DealSnapshot(4, 1, 1, "new", "open", 0, NOW, archived=True)
+    assert select_open_deal([older, won, newer, archived]).id == 2
+    assert select_open_deal([won, archived]) is None
+
+
+def test_sales_interest_creates_a_deal_only_when_none_is_open():
+    body = "pode mandar a proposta, minha conta é 600 reais"
+    created = plan_from_agent(
+        AgentResult(intent="sales_interest", reply="Segue.", source_chunk_ids=(2,)),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert created.create_deal is True
+    assert created.deal_id is None
+    assert created.outbound is not None
+    assert created.outbound.chunk_ids == (2,)
+
+    existing = _deal(8, "qualifying", "open", NOW)
+    kept = plan_from_agent(
+        AgentResult(intent="sales_interest", reply="Segue."),
+        open_deal=existing,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert kept.create_deal is False
+    assert kept.deal_id == 8
+
+
+def test_repeated_and_invalid_proposals():
+    body = "pode mandar a proposta, minha conta é 600 reais"
+    result = AgentResult(
+        intent="sales_interest",
+        reply="Ok.",
+        changes=(
+            ProposedChange("move_stage", "won", None, 10, "pode mandar a proposta"),
+            ProposedChange("move_stage", "proposal", None, 10, "pode mandar a proposta"),
+            ProposedChange("set_value", None, 60000, 10, "600 reais"),
+            ProposedChange("set_value", None, 100, 10, "frase que não está"),
+            ProposedChange("move_stage", "qualifying", None, 99, "pode mandar"),
+        ),
+        follow_up_title="Ligar",
+        follow_up_in_hours=4,
+    )
+    plan = plan_from_agent(
+        result,
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert [item.action for item in plan.proposals] == ["move_stage", "set_value"]
+    move, value = plan.proposals
+    assert move.before == {"stage_id": 1}
+    assert move.after == {"stage_id": 3}
+    assert value.before == {"value_cents": 0}
+    assert value.after == {"value_cents": 60000}
+    assert plan.task is not None
+    assert plan.task.in_hours == 4
+
+
+def test_proposal_before_follows_the_deal_read_in_the_write():
+    move = ProposalSpec("move_stage", {"stage_id": 1}, {"stage_id": 3}, 10, "pode mandar")
+    aligned = align_proposal(move, stage_id=2, value_cents=0)
+    assert aligned is not None
+    assert aligned.before == {"stage_id": 2}
+    assert aligned.after == {"stage_id": 3}
+    assert align_proposal(move, stage_id=3, value_cents=0) is None
+
+    value = ProposalSpec("set_value", {"value_cents": 0}, {"value_cents": 60000}, 10, "600 reais")
+    refreshed = align_proposal(value, stage_id=2, value_cents=15000)
+    assert refreshed is not None
+    assert refreshed.before == {"value_cents": 15000}
+
+
+def test_opt_out_and_handoff_do_not_call_the_agent_or_send():
+    assert should_call_agent(opted_out=True, mode="agent", rule=None) is False
+    assert should_call_agent(opted_out=False, mode="human", rule=None) is False
+    assert should_call_agent(opted_out=False, mode="agent", rule="opt_out") is False
+    assert should_call_agent(opted_out=False, mode="agent", rule="human_handoff") is False
+    assert should_call_agent(opted_out=False, mode="agent", rule=None) is True
+
+    opted = plan_without_agent(opted_out=False, mode="agent", rule="opt_out")
+    assert opted.set_opted_out is True
+    assert opted.mode_human is False
+    assert opted.outbound is None
+
+    again = plan_without_agent(opted_out=True, mode="agent", rule=None)
+    assert again.set_opted_out is False
+    assert again.mode_human is True
+
+    handoff = plan_without_agent(opted_out=False, mode="agent", rule="human_handoff")
+    assert handoff.set_opted_out is False
+    assert handoff.mode_human is True
+    assert handoff.outbound is None
+
+    silent = plan_from_agent(
+        AgentResult(intent="opt_out", reply="tchau", handoff=False),
+        open_deal=None,
+        messages=_message("parar"),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert silent.outbound is None
+    assert silent.set_opted_out is True
+    assert silent.mode_human is False
+
+    parting = plan_from_agent(
+        AgentResult(intent="other", reply="Vou chamar alguém.", handoff=True),
+        open_deal=None,
+        messages=_message("atendente"),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert parting.handoff_after_send is True
+    assert parting.mode_human is False
+    assert parting.outbound is not None
+
+    quiet = plan_from_agent(
+        AgentResult(intent="human_handoff", reply=None, handoff=False),
+        open_deal=None,
+        messages=_message("atendente"),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert quiet.mode_human is True
+    assert quiet.outbound is None
+
+
+def test_support_without_a_deal_does_not_invent_one():
+    plan = plan_from_agent(
+        AgentResult(
+            intent="support",
+            reply="Vou ver.",
+            changes=(ProposedChange("set_value", None, 10, 10, "quero"),),
+            follow_up_title="Voltar",
+            follow_up_in_hours=2,
+        ),
+        open_deal=None,
+        messages=_message("quero ajuda"),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.create_deal is False
+    assert plan.proposals == ()
+    assert plan.task is None
+    assert plan.outbound is not None
+
+
+def test_queue_keeps_one_conversation_in_order():
+    t0 = NOW - timedelta(seconds=5)
+    messages = {
+        1: MsgView(1, 10),
+        2: MsgView(2, 10),
+        3: MsgView(3, 20),
+    }
+    jobs = [
+        JobView(1, "process_inbound", 1, "queued", t0),
+        JobView(2, "process_inbound", 2, "queued", t0),
+        JobView(3, "process_inbound", 3, "queued", t0),
+    ]
+    assert [job.id for job in runnable(jobs, messages, NOW)] == [1, 3]
+
+    jobs[0] = JobView(1, "process_inbound", 1, "running", t0)
+    assert [job.id for job in runnable(jobs, messages, NOW)] == [3]
+
+    waiting = [
+        JobView(1, "process_inbound", 1, "queued", NOW + timedelta(minutes=5)),
+        JobView(2, "process_inbound", 2, "queued", t0),
+    ]
+    assert runnable(waiting, messages, NOW) == []
+
+    done = [
+        JobView(1, "process_inbound", 1, "done", t0),
+        JobView(4, "send_message", 2, "dead", t0),
+        JobView(2, "process_inbound", 2, "queued", t0),
+    ]
+    assert [job.id for job in runnable(done, messages, NOW)] == [2]
+
+
+def test_stuck_send_dies_and_stuck_inbound_returns_until_the_cap():
+    assert sweep_outcome("process_inbound", 1, 3) == "requeue"
+    assert sweep_outcome("process_inbound", 3, 3) == "handoff"
+    assert sweep_outcome("send_message", 1, 3) == "dead"
+    assert lock_expired(NOW - timedelta(minutes=2), NOW, timedelta(minutes=2)) is False
+    assert lock_expired(NOW - timedelta(minutes=2, seconds=1), NOW, timedelta(minutes=2)) is True
+    assert "SKIP LOCKED" in CLAIM_SQL
+    assert "FOR UPDATE OF j" in CLAIM_SQL
+    assert "ORDER BY m.id, j.id" in CLAIM_SQL
+
+
+def test_handoff_mark_survives_a_retry_note():
+    assert handoff_marked("after_send=handoff")
+    assert handoff_marked("after_send=handoff network")
+    assert keep_handoff_mark("after_send=handoff", "network") == "after_send=handoff network"
+    assert keep_handoff_mark(None, "network") == "network"
+
+
+def test_deal_title_uses_the_first_line():
+    assert deal_title("   \nquero painéis solares no telhado\nmais") == "quero painéis solares no telhado"
+    assert deal_title("   ") == "New deal"
+    assert len(deal_title("a" * 200)) == 80

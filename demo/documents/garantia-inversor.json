@@ -1,0 +1,21 @@
+{
+  "slug": "garantia-inversor",
+  "title": "Garantia dos inversores (DEMO Sol do Pampa)",
+  "lang": "pt",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Inversor de string",
+          "body": "O inversor de string tem garantia de 10 anos. O aparelho exige ventilação livre de 15 centímetros em volta de toda a carcaça."
+        },
+        {
+          "heading": "Microinversor",
+          "body": "O microinversor (microinverter) tem garantia de 15 anos. A garantia do microinversor acaba se o equipamento for aberto ou ligado fora da faixa de 220 volts."
+        }
+      ]
+    }
+  ]
+}

@@ -5,9 +5,25 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          # Throwaway server of this job: no password, no secret.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,6 +33,39 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint
-        run: ruff check app tests
-      - name: Run tests
-        run: pytest -q
+        run: ruff check app tests demo
+      - name: Chromium is present, so tests/web cannot be skipped silently
+        run: echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV" && google-chrome --version
+      - name: Tests (PostgreSQL and Chromium)
+        run: pytest -q -rs
+      - name: Search and approval over real HTTP, with the fake model
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          DEMO_PASSWORD: ci-only-throwaway
+          SIMULATOR: "1"
+          LLM_BASE_URL: http://127.0.0.1:9000/v1
+          LLM_API_KEY: fake
+          LLM_MODEL: fake
+        run: |
+          export WHATSAPP_APP_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          python -m demo.seed.seed
+          python -m demo.seed.fake_llm > fake-llm.log 2>&1 &
+          uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          python -m app.worker > worker.log 2>&1 &
+          python -m demo.seed.smoke || { cat api.log worker.log fake-llm.log; exit 1; }
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/conversations/
+      # The package arrives with the board screens. No lock file yet, so not "npm ci".
+      - name: Install, type-check and build
+        if: hashFiles('web/package.json') != ''
+        run: npm install && npm run typecheck && npm run build

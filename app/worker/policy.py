@@ -1,0 +1,401 @@
+"""Decisions for the queue, the 24 hour window and the worker effects.
+
+The database applies these results. Nothing here opens a connection.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+
+from contracts.interfaces import AgentResult
+
+HANDOFF_MARK = "after_send=handoff"
+QUOTE_LIMIT = 200
+
+
+@dataclass(frozen=True)
+class Settings:
+    stuck_after: timedelta = timedelta(minutes=2)
+    max_attempts: int = 3
+    backoff_base_seconds: int = 5
+    window: timedelta = timedelta(hours=24)
+    quote_limit: int = QUOTE_LIMIT
+
+
+@dataclass(frozen=True)
+class DealSnapshot:
+    id: int
+    version: int
+    stage_id: int
+    stage_key: str
+    stage_kind: str
+    value_cents: int
+    created_at: datetime
+    archived: bool = False
+
+
+@dataclass(frozen=True)
+class StageSnapshot:
+    id: int
+    key: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class MessageSnap:
+    id: int
+    conversation_id: int
+    direction: str
+    author: str
+    body: str
+
+
+@dataclass(frozen=True)
+class JobView:
+    id: int
+    kind: str
+    message_id: int
+    status: str
+    run_after: datetime
+    attempts: int = 0
+
+
+@dataclass(frozen=True)
+class MsgView:
+    id: int
+    conversation_id: int
+
+
+@dataclass(frozen=True)
+class ProposalSpec:
+    action: str
+    before: dict
+    after: dict
+    evidence_message_id: int
+    evidence_quote: str
+
+
+@dataclass(frozen=True)
+class OutboundSpec:
+    body: str
+    chunk_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class TaskSpec:
+    title: str
+    in_hours: int
+
+
+@dataclass(frozen=True)
+class Plan:
+    set_opted_out: bool = False
+    mode_human: bool = False
+    handoff_after_send: bool = False
+    create_deal: bool = False
+    deal_id: int | None = None
+    proposals: tuple[ProposalSpec, ...] = ()
+    task: TaskSpec | None = None
+    outbound: OutboundSpec | None = None
+
+
+def window_open(last_inbound_at: datetime | None, now: datetime, window: timedelta | None = None) -> bool:
+    """True while the last customer message is strictly inside the window."""
+    if last_inbound_at is None:
+        return False
+    span = window if window is not None else timedelta(hours=24)
+    return now - last_inbound_at < span
+
+
+def block_reason(
+    *,
+    opted_out_at: datetime | None,
+    mode: str,
+    author: str,
+    last_inbound_at: datetime | None,
+    now: datetime,
+    window: timedelta | None = None,
+) -> str | None:
+    """Why a queued outbound must not leave, checked again at send time."""
+    if opted_out_at is not None:
+        return "opted_out"
+    if not window_open(last_inbound_at, now, window):
+        return "window_closed"
+    if author == "agent" and mode != "agent":
+        return "wrong_mode"
+    if author == "user" and mode != "human":
+        return "wrong_mode"
+    if author not in ("agent", "user"):
+        return "wrong_mode"
+    return None
+
+
+def delivery_target(phone: str | None, wa_user_id: str | None) -> tuple[str | None, str | None]:
+    """Phone uses `to`. Without a phone, the username uses `recipient`."""
+    if phone:
+        return phone, None
+    return None, wa_user_id
+
+
+def quote_prefix(body: str, limit: int = QUOTE_LIMIT) -> str:
+    """The stored quote is the start of the chunk body."""
+    return body[:limit]
+
+
+def sources_for(
+    chunk_ids: tuple[int, ...] | list[int],
+    chunks: dict[int, tuple[str, str]],
+    limit: int = QUOTE_LIMIT,
+) -> list[dict]:
+    """Keep ids that exist in the database, in the agent's order."""
+    sources: list[dict] = []
+    seen: set[int] = set()
+    for chunk_id in chunk_ids:
+        if chunk_id in seen:
+            continue
+        seen.add(chunk_id)
+        found = chunks.get(chunk_id)
+        if found is None:
+            continue
+        title, body = found
+        sources.append(
+            {
+                "chunk_id": chunk_id,
+                "document_title": title,
+                "quote": quote_prefix(body, limit),
+            }
+        )
+    return sources
+
+
+def deal_title(body: str) -> str:
+    line = ""
+    for part in body.splitlines():
+        if part.strip():
+            line = part.strip()
+            break
+    line = line[:80].strip()
+    return line or "New deal"
+
+
+def select_open_deal(deals: list[DealSnapshot]) -> DealSnapshot | None:
+    """The newest open deal. Won, lost and archived deals do not count."""
+    open_deals = [deal for deal in deals if not deal.archived and deal.stage_kind == "open"]
+    if not open_deals:
+        return None
+    return max(open_deals, key=lambda deal: (deal.created_at, deal.id))
+
+
+def lock_expired(locked_at: datetime | None, now: datetime, stuck_after: timedelta) -> bool:
+    if locked_at is None:
+        return False
+    return now - locked_at > stuck_after
+
+
+def sweep_outcome(kind: str, attempts: int, max_attempts: int) -> str:
+    """process_inbound returns to the queue. send_message never does."""
+    if kind == "send_message":
+        return "dead"
+    if kind == "process_inbound" and attempts >= max_attempts:
+        return "handoff"
+    if kind == "process_inbound":
+        return "requeue"
+    return "dead"
+
+
+def backoff_delay(attempts: int, base_seconds: int) -> timedelta:
+    step = max(attempts - 1, 0)
+    return timedelta(seconds=base_seconds * (2**step))
+
+
+def handoff_marked(last_error: str | None) -> bool:
+    return bool(last_error) and (
+        last_error == HANDOFF_MARK or last_error.startswith(HANDOFF_MARK + " ")
+    )
+
+
+def keep_handoff_mark(last_error: str | None, error: str | None) -> str | None:
+    if handoff_marked(last_error):
+        if error:
+            return f"{HANDOFF_MARK} {error}"
+        return HANDOFF_MARK
+    return error
+
+
+def should_call_agent(*, opted_out: bool, mode: str, rule: str | None) -> bool:
+    if opted_out or mode != "agent":
+        return False
+    if rule in ("opt_out", "human_handoff"):
+        return False
+    return True
+
+
+def _known_rule(rule: str | None) -> str | None:
+    if rule in ("opt_out", "human_handoff"):
+        return rule
+    return None
+
+
+def plan_without_agent(*, opted_out: bool, mode: str, rule: str | None) -> Plan:
+    """Fixed rules never get an automatic reply.
+
+    The first clear opt-out only records the date and leaves the current mode.
+    The next message, while that date is set, moves the conversation to a person.
+    """
+    rule = _known_rule(rule)
+    if opted_out:
+        return Plan(mode_human=True)
+    if rule == "opt_out":
+        return Plan(set_opted_out=True)
+    if rule == "human_handoff" or mode == "human":
+        return Plan(mode_human=True)
+    return Plan()
+
+
+def build_task(title: str | None, hours: int | None) -> TaskSpec | None:
+    if title is None or not title.strip():
+        return None
+    if hours is None or hours < 0:
+        return None
+    return TaskSpec(title=title.strip(), in_hours=hours)
+
+
+def build_proposal(
+    change,
+    *,
+    messages: dict[int, MessageSnap],
+    stages: dict[str, StageSnapshot],
+    conversation_id: int,
+    current_stage_id: int,
+    current_value: int,
+) -> ProposalSpec | None:
+    """Drop a change whose proof is not a customer sentence in this conversation."""
+    action = getattr(change, "action", None)
+    if action not in ("move_stage", "set_value"):
+        return None
+    quote = getattr(change, "evidence_quote", "") or ""
+    if not quote.strip():
+        return None
+    message = messages.get(change.evidence_message_id)
+    if message is None or message.conversation_id != conversation_id or message.direction != "in":
+        return None
+    if quote not in message.body:
+        return None
+    if action == "move_stage":
+        stage = stages.get(change.stage_key or "")
+        if stage is None or stage.kind != "open":
+            return None
+        before = {"stage_id": current_stage_id}
+        after = {"stage_id": stage.id}
+    else:
+        if change.value_cents is None or change.value_cents < 0:
+            return None
+        before = {"value_cents": current_value}
+        after = {"value_cents": change.value_cents}
+    return ProposalSpec(
+        action=action,
+        before=before,
+        after=after,
+        evidence_message_id=change.evidence_message_id,
+        evidence_quote=quote,
+    )
+
+
+def align_proposal(proposal: ProposalSpec, *, stage_id: int, value_cents: int) -> ProposalSpec | None:
+    """Rewrite before from the deal read in this write. Drop a change that is already true."""
+    if proposal.action == "move_stage":
+        before = {"stage_id": stage_id}
+    elif proposal.action == "set_value":
+        before = {"value_cents": value_cents}
+    else:
+        return None
+    if before == proposal.after:
+        return None
+    return replace(proposal, before=before)
+
+
+def plan_from_agent(
+    result: AgentResult,
+    *,
+    open_deal: DealSnapshot | None,
+    messages: dict[int, MessageSnap],
+    stages: dict[str, StageSnapshot],
+    conversation_id: int,
+) -> Plan:
+    """Rules 1, 5 and 8 start here: which deal, which proposals, which sources."""
+    if result.intent == "opt_out":
+        return Plan(set_opted_out=True)
+
+    create_deal = result.intent == "sales_interest" and open_deal is None
+    current_stage_id: int | None
+    current_value: int
+    if create_deal:
+        new_stage = stages.get("new")
+        current_stage_id = new_stage.id if new_stage is not None else None
+        current_value = 0
+    elif open_deal is not None:
+        current_stage_id = open_deal.stage_id
+        current_value = open_deal.value_cents
+    else:
+        current_stage_id = None
+        current_value = 0
+
+    has_deal = create_deal or open_deal is not None
+    proposals: list[ProposalSpec] = []
+    if has_deal and current_stage_id is not None:
+        for change in result.changes:
+            spec = build_proposal(
+                change,
+                messages=messages,
+                stages=stages,
+                conversation_id=conversation_id,
+                current_stage_id=current_stage_id,
+                current_value=current_value,
+            )
+            if spec is not None:
+                proposals.append(spec)
+
+    task = build_task(result.follow_up_title, result.follow_up_in_hours) if has_deal else None
+    outbound = None
+    if result.reply is not None and result.reply.strip():
+        outbound = OutboundSpec(body=result.reply, chunk_ids=tuple(result.source_chunk_ids))
+
+    handoff = bool(result.handoff or result.intent == "human_handoff")
+    return Plan(
+        create_deal=create_deal,
+        deal_id=None if open_deal is None else open_deal.id,
+        proposals=tuple(proposals),
+        task=task,
+        outbound=None if handoff and outbound is None else outbound,
+        mode_human=handoff and outbound is None,
+        handoff_after_send=handoff and outbound is not None,
+    )
+
+
+def runnable(jobs: list[JobView], messages: dict[int, MsgView], now: datetime) -> list[JobView]:
+    """One conversation at a time, in message order. Other conversations stay free."""
+    ready: list[JobView] = []
+    for job in jobs:
+        if job.status != "queued" or job.run_after > now:
+            continue
+        conversation_id = messages[job.message_id].conversation_id
+        blocked = False
+        for other in jobs:
+            if other.id == job.id:
+                continue
+            if messages[other.message_id].conversation_id != conversation_id:
+                continue
+            if other.status == "running":
+                blocked = True
+                break
+            earlier_message = messages[other.message_id].id < messages[job.message_id].id
+            same_message_earlier_job = (
+                messages[other.message_id].id == messages[job.message_id].id and other.id < job.id
+            )
+            if other.status in ("queued", "running") and (earlier_message or same_message_earlier_job):
+                blocked = True
+                break
+        if not blocked:
+            ready.append(job)
+    ready.sort(key=lambda job: (messages[job.message_id].id, job.id))
+    return ready
