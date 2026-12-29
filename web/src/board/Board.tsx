@@ -75,7 +75,7 @@ export function Board({ api, onOpenDeal }: { api: BoardApi; onOpenDeal?: (d: Dea
     ))}</div></>;
   }
   if (state.status === "signed-out") {
-    return <>{head}<Notice tone="warn" action={<a className="cx-btn" href="/login">Entrar</a>}>Entre para ver o quadro.</Notice></>;
+    return <>{head}<Notice tone="warn" action={<a className="cx-btn" href="/entrar">Entrar</a>}>Entre para ver o quadro.</Notice></>;
   }
   if (state.status === "error") {
     return <>{head}<Notice tone="risk" action={<Button onClick={() => void store.retry()}>Tentar de novo</Button>}>

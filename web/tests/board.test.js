@@ -151,6 +151,11 @@ test("api: stream refetches on events and reconnect only", async () => {
   stop(); eq(source.closed, true);
 });
 
+test("signed-out button opens the login screen's own route", async () => {
+  const read = async (path) => (await fetch(path)).text();
+  const route = (await read("../src/screens/login.tsx")).match(/route = \{ path: "([^"]+)"/)[1];
+  eq((await read("../src/board/Board.tsx")).match(/href="([^"]+)">Entrar</)[1], route);
+});
 const results = [];
 for (const [name, fn] of tests) {
   try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: String(e.message || e) }); }
