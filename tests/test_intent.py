@@ -32,3 +32,15 @@ def test_unclear_falls_back_low_confidence():
     r = classify_intent(make_state("oi"))
     assert r["intent"] == "unclear"
     assert r["confidence"] < 0.5
+
+
+def test_negated_stop_is_a_sales_request():
+    assert classify_intent(make_state("Não quero parar, quero comprar"))["intent"] == "sales_interest"
+
+
+def test_pricing_question_is_a_sales_request():
+    assert classify_intent(make_state("Tenho uma dúvida sobre o preço"))["intent"] == "sales_interest"
+
+
+def test_a_later_explicit_opt_out_still_wins():
+    assert classify_intent(make_state("Não quero parar agora, mas depois quero sair"))["intent"] == "opt_out"
