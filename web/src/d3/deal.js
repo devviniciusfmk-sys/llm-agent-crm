@@ -1,4 +1,5 @@
 // Contact card: who, the deal, follow-up tasks and the history with undo.
+import { contactName } from "../conversations/logic.js";
 import { dateTime, describeEvent, lookup, money, toIso } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
@@ -30,7 +31,7 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
           deals.length
             ? h("ul", { class: "cx-list d3-list" }, deals.map((d) => h("li", {},
                 h("a", { class: "d3-row", href: `/ficha?id=${d.id}` },
-                  h("strong", {}, d.contact.name), h("span", {}, `${d.title} · ${names.stage(d.stage_id)}`),
+                  h("strong", {}, contactName(d.contact)), h("span", {}, `${d.title} · ${names.stage(d.stage_id)}`),
                   h("span", { class: "cx-num" }, money(d.value_cents, d.currency))))))
             : h("p", { class: "cx-empty" }, "Nenhum negócio por aqui."),
         ];
@@ -98,7 +99,7 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
             }));
         })));
 
-      return [head(contact.name, back), h("div", { class: "d3-deal" }, h("div", {}, info, todo), history)];
+      return [head(contactName(contact), back), h("div", { class: "d3-deal" }, h("div", {}, info, todo), history)];
     },
   });
 }

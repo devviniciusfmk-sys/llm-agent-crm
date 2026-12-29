@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canSend, filterConversations, formatRemaining, mergeMessages, modeAction, olderCursor,
+  canSend, contactName, filterConversations, formatRemaining, mergeMessages, modeAction, olderCursor,
   preview, sendBlock, sortConversations, upsertConversation, windowState,
 } from '../../src/conversations/logic.js';
 import { createFakeApi, ApiError } from '../../src/conversations/fakeApi.js';
@@ -142,4 +142,10 @@ test('http client refetches on live events and after a reconnect', () => {
   assert.equal(changes, 2);
   stop();
   assert.equal(closed, true);
+});
+
+test('a contact without name shows the phone, else Sem nome', () => {
+  assert.equal(contactName({ name: 'Ana', phone: '5551999' }), 'Ana');
+  assert.equal(contactName({ name: '  ', phone: '5551999' }), '5551999');
+  assert.equal(contactName({ name: '', phone: null }), 'Sem nome');
 });

@@ -25,3 +25,14 @@
   .cx-chat[data-sim]{grid-template-rows:none}
   .cx-chat .cx-msgs{min-height:320px;max-height:60vh}
 }
+/* Narrow screens show one pane at a time, with a way back to the list. */
+.cx-chat .cx-narrow,.cx-simulator>.cx-narrow{display:none}
+@media (max-width:760px){
+  .cx-chat .cx-narrow{display:inline-flex}
+  .cx-chat div.cx-narrow{display:block}
+  .cx-simulator>.cx-btn.cx-narrow{margin-bottom:var(--s2)}
+  .cx-chat .cx-list{max-height:none}
+  .cx-chat[data-pane="list"]>:is(.cx-thread,.cx-simulator),
+  .cx-chat[data-pane="thread"]>:is(.cx-side,.cx-simulator),
+  .cx-chat[data-pane="sim"]>:is(.cx-side,.cx-thread){display:none}
+}

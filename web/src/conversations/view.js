@@ -1,7 +1,7 @@
 // DOM view for the conversations screen (D2), using the D0 classes plus conversations.css.
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
 import {
-  authorLabel, canSend, errorText, filterConversations, formatRemaining, mergeMessages, modeAction,
+  authorLabel, canSend, contactName, errorText, filterConversations, formatRemaining, mergeMessages, modeAction,
   olderCursor, preview, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
 } from './logic.js';
 
@@ -31,6 +31,7 @@ export async function mountConversations(root, api, { simulator = false, now = (
   const state = {
     list: [], messages: [], selected: null, older: null, error: '', query: '', busy: false,
     loadingList: true, listLoaded: false, loadingThread: false, restoreOlder: false, shown: null,
+    pane: 'list', // narrow screens show one of 'list', 'thread' or 'sim'
     drafts: new Map(), // one draft per conversation, so text never reaches the wrong contact
     sim: { phone: '5551990000001', body: '' },
   };
@@ -64,13 +65,23 @@ export async function mountConversations(root, api, { simulator = false, now = (
     }
   });
 
+  const byKey = (key) => root.querySelector(`[data-key="${key}"]`);
+
+  // Switch the pane and move the focus to where the person continues.
+  function show(pane, focusKey) {
+    state.pane = pane;
+    render();
+    const target = byKey(focusKey);
+    if (target?.getClientRects().length) target.focus();
+  }
+
   function select(id) {
     state.selected = id;
     state.messages = [];
     state.older = null;
     state.error = '';
     state.loadingThread = true;
-    render();
+    show('thread', 'back');
     return run(async () => {
       try {
         const page = await api.listMessages(id);
@@ -147,8 +158,8 @@ export async function mountConversations(root, api, { simulator = false, now = (
     if (!items.length) return [el(doc, 'li', { class: 'cx-empty' }, 'Nenhuma conversa.')];
     return items.map((c) => el(doc, 'li', { 'aria-current': c.id === state.selected ? 'true' : 'false' },
       el(doc, 'a', { href: `#conversa-${c.id}`, 'data-key': `conv-${c.id}`, onclick: (ev) => { ev.preventDefault(); select(c.id); } },
-        el(doc, 'span', { class: 'cx-avatar', 'aria-hidden': 'true' }, initials(c.contact.name)),
-        el(doc, 'div', {}, el(doc, 'strong', {}, c.contact.name), el(doc, 'p', {}, preview(c))),
+        el(doc, 'span', { class: 'cx-avatar', 'aria-hidden': 'true' }, initials(contactName(c.contact))),
+        el(doc, 'div', {}, el(doc, 'strong', {}, contactName(c.contact)), el(doc, 'p', {}, preview(c))),
         el(doc, 'span', { class: 'cx-tags' },
           el(doc, 'span', { class: 'cx-badge', 'data-tone': c.mode === 'human' ? 'human' : 'agent' },
             c.mode === 'human' ? 'Atendente' : 'Agente'),
@@ -158,6 +169,9 @@ export async function mountConversations(root, api, { simulator = false, now = (
   function listView() {
     const list = el(doc, 'ul', { class: 'cx-list', 'aria-label': 'Conversas' }, listItems());
     return el(doc, 'div', { class: 'cx-side' },
+      simulator ? el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'open-sim',
+        onclick: () => show('sim', 'sim-back') }, 'Abrir simulador') : null,
+      narrowError('retry-list'),
       el(doc, 'input', { type: 'search', 'data-key': 'search', 'aria-label': 'Buscar por nome ou telefone', placeholder: 'Buscar', value: state.query,
         oninput: (ev) => { state.query = ev.target.value; list.replaceChildren(...listItems()); } }),
       list);
@@ -173,9 +187,12 @@ export async function mountConversations(root, api, { simulator = false, now = (
       el(doc, 'time', { datetime: m.created_at }, `${timeShort(m.created_at)} · ${authorLabel(m)} · ${statusLabel(m)}`));
   }
 
-  function errorView() {
+  // On a narrow screen the thread is hidden, so the other panes repeat the error.
+  const narrowError = (key) => (state.error ? el(doc, 'div', { class: 'cx-narrow' }, errorView(key)) : null);
+
+  function errorView(key = 'retry') {
     return state.error ? el(doc, 'p', { class: 'cx-notice', 'data-tone': 'risk', role: 'alert' }, state.error,
-      el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'retry', onclick: refresh }, 'Atualizar')) : null;
+      el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': key, onclick: refresh }, 'Atualizar')) : null;
   }
 
   function threadView() {
@@ -187,9 +204,13 @@ export async function mountConversations(root, api, { simulator = false, now = (
     const syncButton = () => { button.disabled = state.busy || !canSend(c, state.drafts.get(c.id), now()); };
     button = el(doc, 'button', { type: 'submit', class: 'cx-btn', 'data-variant': 'primary', 'data-key': 'send' }, 'Enviar');
     syncButton();
-    return el(doc, 'section', { class: 'cx-thread', 'aria-label': `Conversa com ${c.contact.name}` },
+    return el(doc, 'section', { class: 'cx-thread', 'aria-label': `Conversa com ${contactName(c.contact)}` },
       el(doc, 'header', { class: 'cx-thread-head' },
-        el(doc, 'div', {}, el(doc, 'strong', {}, c.contact.name),
+        el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'back',
+          onclick: () => show('list', `conv-${c.id}`) }, 'Voltar'),
+        el(doc, 'div', {},
+          el(doc, 'div', { class: 'cx-thread-title' },
+            el(doc, 'strong', {}, contactName(c.contact))),
           el(doc, 'div', { class: 'cx-sub' }, win.open ? `Janela aberta: ${formatRemaining(win.remainingMs)}` : 'Janela fechada')),
         el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'mode', disabled: state.busy, onclick: () => toggleMode(c) }, modeAction(c).label)),
       el(doc, 'div', { class: 'cx-msgs', role: 'log', 'aria-live': 'polite' },
@@ -209,6 +230,9 @@ export async function mountConversations(root, api, { simulator = false, now = (
   function simulatorView() {
     const button = el(doc, 'button', { type: 'submit', class: 'cx-btn', 'data-key': 'sim-send', disabled: !state.sim.body.trim() }, 'Enviar como cliente');
     return el(doc, 'aside', { class: 'cx-simulator', 'aria-label': 'Simulador de WhatsApp' },
+      el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'sim-back',
+        onclick: () => show('list', 'open-sim') }, 'Voltar'),
+      narrowError('retry-sim'),
       el(doc, 'strong', {}, 'Simulador de WhatsApp', el(doc, 'span', { class: 'cx-demo' }, 'DEMO')),
       el(doc, 'form', { onsubmit: (ev) => { ev.preventDefault(); simulate(); } },
         el(doc, 'label', {}, 'Telefone do cliente',
@@ -232,7 +256,7 @@ export async function mountConversations(root, api, { simulator = false, now = (
     const listTop = root.querySelector('.cx-list')?.scrollTop ?? 0;
     root.replaceChildren(
       el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, 'Conversas')),
-      el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator }, listView(), threadView(), simulator ? simulatorView() : null));
+      el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane }, listView(), threadView(), simulator ? simulatorView() : null));
     root.querySelector('.cx-list').scrollTop = listTop;
     const next = key ? root.querySelector(`[data-key="${key}"]`) : null;
     if (next) {

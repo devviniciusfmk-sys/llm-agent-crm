@@ -5,6 +5,11 @@ export const MODES = Object.freeze({ AGENT: 'agent', HUMAN: 'human' });
 
 const MS_HOUR = 3600 * 1000;
 
+/** What to call a contact: the name, else the phone, else "Sem nome". */
+export function contactName(contact) {
+  return contact.name?.trim() || contact.phone || 'Sem nome';
+}
+
 /** Window state of a conversation: 'open' | 'closed', plus time left. */
 export function windowState(conversation, now = Date.now()) {
   const until = conversation.window_open_until
@@ -66,7 +71,7 @@ export function filterConversations(list, { text = '', mode = null } = {}) {
     if (mode && c.mode !== mode) return false;
     if (!q) return true;
     return (
-      c.contact.name.toLowerCase().includes(q) ||
+      contactName(c.contact).toLowerCase().includes(q) ||
       (c.contact.phone ?? '').includes(q.replace(/^\+/, ''))
     );
   });

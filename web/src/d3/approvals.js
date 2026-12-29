@@ -1,4 +1,5 @@
 // Approval queue: the agent suggests, a person decides, and an approval can be undone.
+import { contactName } from "../conversations/logic.js";
 import { approvalEvent, describeSide, lookup } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
@@ -46,7 +47,7 @@ export function mountApprovals(root, api) {
         })));
 
       const card = (p) => {
-        const name = p.deal.contact.name;
+        const name = contactName(p.deal.contact);
         const { event, undone } = status === "approved" ? approvalEvent(history[p.deal.id] ?? [], p.id) : {};
         const label = undone ? badge("Desfeita")
           : p.status === "pending" ? badge("Agente sugere", "agent")
