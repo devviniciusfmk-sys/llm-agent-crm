@@ -193,3 +193,19 @@ CREATE UNIQUE INDEX uq_jobs_message_id
 CREATE INDEX idx_jobs_poll_ready
     ON jobs (next_run_at, id)
     WHERE status = 'pending';
+
+-- Keep the original event when a later action reverses a deal change.
+CREATE FUNCTION reject_deal_event_edit() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'deal_events are append-only';
+END;
+$$;
+
+CREATE TRIGGER preserve_deal_events
+    BEFORE UPDATE OR DELETE ON deal_events
+    FOR EACH ROW EXECUTE FUNCTION reject_deal_event_edit();
+
+CREATE TRIGGER preserve_deal_event_history
+    BEFORE TRUNCATE ON deal_events
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_deal_event_edit();
