@@ -64,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/conversations/
+      - run: node --test tests/conversations/*.test.mjs tests/d3/*.test.mjs
       # The package arrives with the board screens. No lock file yet, so not "npm ci".
       - name: Install, type-check and build
         if: hashFiles('web/package.json') != ''
