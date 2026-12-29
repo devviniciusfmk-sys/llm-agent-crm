@@ -35,3 +35,11 @@
 .cx-chat[data-narrow][data-pane="list"]>:is(.cx-thread,.cx-simulator),
 .cx-chat[data-narrow][data-pane="thread"]>:is(.cx-side,.cx-simulator),
 .cx-chat[data-narrow][data-pane="sim"]>:is(.cx-side,.cx-thread){display:none}
+/* An open conversation on a narrow screen fills the space above the shell's bottom menu, so the
+   reply box is in view and only the messages scroll. No menu height is written here. */
+.cx-shell:has(.cx-chat[data-narrow][data-pane="thread"]){height:100vh;height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+.cx-main:has(.cx-chat[data-narrow][data-pane="thread"]){display:flex;flex-direction:column;min-height:0;overflow:auto}
+.cx-main>:has(>.cx-chat[data-narrow][data-pane="thread"]){flex:1;min-height:0;display:flex;flex-direction:column}
+/* The floor keeps the conversation usable on a very short screen: there the main area scrolls. */
+.cx-chat[data-narrow][data-pane="thread"]{flex:1 0 320px;height:320px;grid-template-rows:minmax(0,1fr)}
+.cx-chat[data-narrow][data-pane="thread"] .cx-msgs{min-height:0;max-height:none}
