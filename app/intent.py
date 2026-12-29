@@ -9,6 +9,10 @@ from .state import AgentState
 STOP_VERB = r"(?:parar(?:em)?|parem?|sair|descadastr\w*|stop|unsubscribe|remov(?:er|e|a|am)|cancel(?:ar|a|e|em))"
 # These forms are commands only with a stop-related complement ("quanto sai"
 # and "para que serve" are ordinary questions).
+LIST_REMOVAL_VERB = r"(?:tir(?:a|e|em|ar)|exclu(?:i|a|am|ir)|remov(?:e|a|am|er))"
+LIST_SOURCE = r"(?:da|dessa|desta|daquela|de) (?:(?:uma|sua|vossa) )?lista"
+SELF_REMOVAL = re.compile(rf"\bme {LIST_REMOVAL_VERB} {LIST_SOURCE}\b")
+
 SPOKEN_COMMAND = re.compile(
     r"^(?:por favor )?para(?: agora| por favor)?$|\bpara com isso\b"
     r"|\bsai da (?:minha |nossa )?conversa\b"
@@ -17,7 +21,7 @@ SPOKEN_COMMAND = re.compile(
 )
 STOP_SIGNAL = re.compile(rf"\b{STOP_VERB}\b|\bpara de (?:me )?(?:enviar|mandar)\b")
 NEGATED_STOP = re.compile(
-    rf"\b(?:nao (?:quero |vou )?|don't (?:want to )?|no quiero )(?:me )?{STOP_VERB}\b"
+    rf"\b(?:nao (?:quero |vou )?|don't (?:want to )?|no quiero )(?:me )?(?:{STOP_VERB}|{LIST_REMOVAL_VERB})\b"
 )
 # Remove only a stop verb with an explicitly unrelated object. A second request
 # in the same message still goes through the normal opt-out decision.
@@ -33,7 +37,8 @@ COMMAND = re.compile(
 CONTACT_REQUEST = re.compile(
     r"\b(?:sair|remove[r]?|tira|exclui|descadastrar|cancela[r]?|stop) "
     r"(?:(?:me|da|desta|dessa|deste|desse|meu|minha|o|a) )*"
-    r"(?:lista|cadastro|inscricao|contato|numero|mensage(?:m|ns)|messages?)\b"
+    r"(?:lista|cadastro|inscricao|mensage(?:m|ns)|messages?)\b"
+    rf"|\b{LIST_REMOVAL_VERB} (?:o )?meu (?:numero|contato)\b"
 )
 STOP_DELIVERY = re.compile(
     r"\b(?:parar(?:em)?|para|parem?) de (?:me )?(?:enviar|mandar|receber)"
@@ -43,6 +48,11 @@ STOP_DELIVERY = re.compile(
 DECLINE_MESSAGES = re.compile(
     r"\bnao (?:(?:me )?mande mais|quero mais receber|quero receber mais) (?:mensage(?:m|ns)|nada)\b"
     r"|\bchega de mensage(?:m|ns)\b"
+)
+# In "quero parar de enviar", the customer is the sender. Receiving messages
+# or asking us to stop sending to them expresses a different intent.
+CUSTOMER_SENDS = re.compile(
+    r"\b(?:quero|queria|pretendo|preciso|gostaria de) parar de (?:enviar|mandar)\b"
 )
 PRODUCT_CONTEXT = re.compile(r"\b(?:sistema|automatiz\w*|manualmente|na mao|fora do horario|uma a uma|crm|duplicad[oa]s?|depois de importar)\b")
 
@@ -56,10 +66,10 @@ def stop_intent(message: str) -> str | None:
     # A warning such as "se não parar de mandar mensagens" is a stop request.
     text = re.sub(r"\bse (?:voces? )?nao (?=parar(?:em)? de )", "", text)
     text = OTHER_ACTION.sub(" ", NEGATED_STOP.sub(" ", text))
-    spoken = SPOKEN_COMMAND.search(text)
+    spoken = SPOKEN_COMMAND.search(text) or SELF_REMOVAL.search(text)
     if not spoken and not STOP_SIGNAL.search(text):
         return None
-    if PRODUCT_CONTEXT.search(text):
+    if CUSTOMER_SENDS.search(text) or PRODUCT_CONTEXT.search(text):
         return "stop_review"
     if spoken or COMMAND.search(text) or STOP_DELIVERY.search(text):
         return "opt_out"
