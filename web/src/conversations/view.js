@@ -277,8 +277,36 @@ export async function mountConversations(root, api, { simulator = false, recorde
     state.shown = state.loadingThread ? null : state.selected;
   }
 
+  // Crossing the breakpoint hides controls. Move the focus only when the CSS hid the one that had it.
+  const narrow = doc.defaultView.matchMedia('(max-width: 760px)'); // same width as conversations.css
+  const visible = (node) => node?.getClientRects().length > 0;
+  let focused = null; // kept because the browser may drop the focus before the media event
+  const onFocusIn = (ev) => { focused = ev.target; };
+  const onFocusOut = (ev) => { if (visible(ev.target)) focused = null; }; // the person left it
+  function onBreakpoint() {
+    const active = doc.activeElement;
+    const held = active && active !== doc.body ? active : focused;
+    if (!held?.isConnected || !root.contains(held) || visible(held)) return;
+    const next = narrow.matches
+      ? { list: 'search', thread: 'back', sim: 'sim-back' }[state.pane]
+      : {
+        back: `conv-${state.selected}`, 'sim-back': 'sim-body', 'open-sim': 'sim-body',
+        'retry-list': 'retry', 'retry-sim': 'retry',
+      }[held.getAttribute('data-key')];
+    (visible(byKey(next)) ? byKey(next) : byKey('search'))?.focus();
+  }
+  root.addEventListener('focusin', onFocusIn);
+  root.addEventListener('focusout', onFocusOut);
+  narrow.addEventListener('change', onBreakpoint);
+
   const unsubscribe = api.subscribe?.(refresh);
   render();
   await refresh();
-  return { state, refresh, select, render, destroy: () => unsubscribe?.() };
+  const destroy = () => {
+    narrow.removeEventListener('change', onBreakpoint);
+    root.removeEventListener('focusin', onFocusIn);
+    root.removeEventListener('focusout', onFocusOut);
+    unsubscribe?.();
+  };
+  return { state, refresh, select, render, destroy };
 }
