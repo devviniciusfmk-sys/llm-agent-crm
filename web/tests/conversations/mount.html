@@ -49,6 +49,42 @@ try {
   cleanup('leaving before the session answers does not throw', b.stop);
   await wait(60);
   check('leaving before the session answers mounts nothing', b.seen.subscribed === 0 && b.root.childElementCount === 0);
+
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  frame.style.cssText = 'width:360px;height:740px;border:0';
+  const doc = frame.contentDocument;
+  await Promise.all(['styles/tokens.css', 'styles/base.css', 'conversations/conversations.css'].map((path) => new Promise((done, fail) => {
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL(`../../src/${path}`, location.href).href;
+    link.onload = done;
+    link.onerror = fail;
+    doc.head.append(link);
+  })));
+  const on = start({ csrf_token: 't', recorded_replies: true }, { root: doc.body.appendChild(doc.createElement('div')) });
+  await until(() => on.root.querySelector('.cx-list a'));
+  const note = () => on.root.querySelector('[data-key="recorded"]');
+  const visible = () => (note()?.getClientRects().length ?? 0) > 0;
+  check('recorded replies: fixed warning', note()?.textContent === 'Resposta gravada, sem IA' && note().dataset.tone === 'warn');
+  check('360: warning on the list', visible());
+  on.root.querySelector('[data-key="conv-1"]').click();
+  check('360: warning on the conversation', visible());
+  on.root.querySelector('[data-key="back"]').click();
+  on.root.querySelector('[data-key="open-sim"]').click();
+  check('360: warning on the simulator', visible());
+  check('360: nothing overflows sideways', doc.documentElement.scrollWidth <= 360);
+  on.stop();
+
+  for (const [name, session, options] of [
+    ['false', { csrf_token: 't', recorded_replies: false }],
+    ['absent', { csrf_token: 't' }],
+    ['a refused session', { recorded_replies: true }, { ok: false }],
+  ]) {
+    const off = start(session, options);
+    await until(() => off.root.querySelector('.cx-list a'));
+    check(`no warning with ${name}`, !!off.root.querySelector('.cx-list a') && !off.root.querySelector('[data-key="recorded"]'));
+    off.stop();
+  }
 } catch (error) {
   lines.push(`FAIL exception ${error && error.message ? error.message : error}`);
 }

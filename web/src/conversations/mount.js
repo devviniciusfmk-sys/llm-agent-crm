@@ -17,7 +17,7 @@ export function startConversations(root, {
   session.then((data) => {
     if (!alive) return;
     const api = createApi({ csrfToken: () => data.csrf_token ?? '' });
-    screen = mountConversations(root, api, { simulator: true });
+    screen = mountConversations(root, api, { simulator: true, recordedReplies: data.recorded_replies === true });
   });
   return () => {
     alive = false;

@@ -8,3 +8,5 @@
 - Narrow screens (760 px and less) show list, thread or simulator, one at a time.
 - A contact without name shows the phone, else "Sem nome".
 - Browser checks: serve `web/` and open `tests/conversations/screens.html` and `optout.html`.
+- When `GET /api/session` has `recorded_replies: true`, a fixed warning "Resposta gravada, sem IA" shows.
+- Browser check for mounting and that warning: `tests/conversations/mount.html`.

@@ -26,7 +26,7 @@ const timeShort = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', m
  * Mount the screen. `api` is createFakeApi() or createHttpApi().
  * The WhatsApp simulator sits beside the thread when `simulator` is true.
  */
-export async function mountConversations(root, api, { simulator = false, now = () => Date.now() } = {}) {
+export async function mountConversations(root, api, { simulator = false, recordedReplies = false, now = () => Date.now() } = {}) {
   const doc = root.ownerDocument;
   const state = {
     list: [], messages: [], selected: null, older: null, error: '', query: '', busy: false,
@@ -255,7 +255,9 @@ export async function mountConversations(root, api, { simulator = false, now = (
       : null;
     const listTop = root.querySelector('.cx-list')?.scrollTop ?? 0;
     root.replaceChildren(
-      el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, 'Conversas')),
+      // Outside the panes, so a narrow screen shows it on every one of them.
+      el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, 'Conversas'),
+        recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, 'Resposta gravada, sem IA') : null),
       el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane }, listView(), threadView(), simulator ? simulatorView() : null));
     root.querySelector('.cx-list').scrollTop = listTop;
     const next = key ? root.querySelector(`[data-key="${key}"]`) : null;
