@@ -7,6 +7,6 @@
 - Tests: `node --test web/tests/conversations/` (Node is not installed on this server).
 - Narrow screens (760 px and less) show list, thread or simulator, one at a time.
 - A contact without name shows the phone, else "Sem nome".
-- Browser checks: serve `web/` and open `tests/conversations/screens.html` and `optout.html`.
+- Browser checks: serve `web/` and open `tests/conversations/screens.html` and `tests/conversations/focus.html`.
 - When `GET /api/session` has `recorded_replies: true`, a fixed warning "Resposta gravada, sem IA" shows.
 - Browser check for mounting and that warning: `tests/conversations/mount.html`.
