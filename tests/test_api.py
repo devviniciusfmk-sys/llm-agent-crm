@@ -142,3 +142,40 @@ def test_next_price_question_respects_customer_choice(monkeypatch, signed_post, 
                 assert "demo" in db.messages[outbound_id]["body"].lower()
             else:
                 assert outbound_id is None
+
+
+@pytest.mark.parametrize("first", [
+    "parar, obrigado", "parar 🙏", "parar agora", "pode parar",
+    "stop now", "stop sending me messages",
+    "quero sair dessa lista", "quero me remover da lista", "descadastrar meu número",
+    "quero parar de receber essas mensagens", "quero parar de receber isso",
+    "parar de enviar, por favor",
+])
+def test_stop_request_prevents_later_sales(monkeypatch, signed_post, first):
+    db = FakeDB()
+    monkeypatch.setattr(main, "enqueue", lambda messages: enqueue(messages, conn=db))
+    for index, text in enumerate([first, "quanto custa?", "qual o preço?"]):
+        provider_id = f"demo-{index}"
+        assert signed_post(notification(text, provider_id)).json() == {"enqueued": 1}
+        assert run_once(conn=db)
+        assert db.jobs[index + 1]["status"] == "done"
+        assert db.contacts[1]["opted_out_at"] or db.conversations[1]["mode"] == "human"
+        if index:
+            assert db.messages_by_provider[provider_id] not in db.outbound_by_reply_to
+
+
+@pytest.mark.parametrize("first", [
+    "Talvez seja melhor parar por enquanto, quanto custa?",
+    "quero parar de mandar mensagens na mão, vocês automatizam?",
+    "tem como o sistema parar de enviar mensagem fora do horário?",
+])
+def test_uncertain_stop_is_silent_and_reversible(monkeypatch, signed_post, first):
+    db = FakeDB()
+    monkeypatch.setattr(main, "enqueue", lambda messages: enqueue(messages, conn=db))
+    for i, text in enumerate((first, "quanto custa?", "quero comprar")):
+        assert signed_post(notification(text, f"review-{i}")).json() == {"enqueued": 1}
+        assert run_once(conn=db)
+        assert db.jobs[i + 1]["status"] == "done"
+        assert db.conversations[1]["mode"] == "human"
+        assert db.contacts[1]["opted_out_at"] is None
+        assert not db.outbound_by_reply_to

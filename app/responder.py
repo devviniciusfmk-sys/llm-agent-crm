@@ -25,6 +25,9 @@ def generate_reply(state: AgentState) -> dict:
     confidence = state["confidence"]
     name = state["lead"].get("name") or "there"
 
+    if intent == "stop_review":
+        return {"reply": None, "escalate": True}
+
     if intent == "human_handoff":
         return {"reply": "Of course! Transferring you to a specialist right now.", "escalate": True}
 

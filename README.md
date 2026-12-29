@@ -18,7 +18,7 @@ The API verifies the Meta subscription challenge on `GET /webhook`. For a POST i
 
 The API commits the inbound messages and their jobs together before returning 200. The worker takes the earliest ready job for a contact and records its reply in the database. Unique message IDs prevent a redelivery from queuing another turn. The reply and job completion commit together.
 
-The worker handles opt-out and handoff before sending any further sales replies. Opt-out persists on the contact. A conversation in human mode stays silent until returned to agent mode. Neither event moves a deal. Replies use rules and templates. Outbound messages stay in the local outbox. The demo does not contact WhatsApp or an LLM.
+The worker handles opt-out and handoff before sending any further sales replies. A clear request to stop persists on the contact. An ambiguous stop request switches the conversation to human mode without sending a reply or permanently unsubscribing the contact. Cancelling an order or payment keeps the contact active. A conversation in human mode stays silent until returned to agent mode. Neither event moves a deal. Replies use rules and templates. Outbound messages stay in the local outbox. The demo does not contact WhatsApp or an LLM.
 
 ## Offline tests
 
