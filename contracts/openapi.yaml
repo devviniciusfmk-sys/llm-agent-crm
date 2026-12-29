@@ -135,7 +135,7 @@ components:
   securitySchemes: {cookie: {type: apiKey, in: cookie, name: crm_session}}
   parameters: {Id: {name: id, in: path, required: true, schema: {type: integer}}}
   responses:
-    Session: {description: Current user, content: {application/json: {schema: {type: object, required: [user, csrf_token], properties: {user: {$ref: '#/components/schemas/User'}, csrf_token: {type: string}}}}}}
+    Session: {description: Current user, content: {application/json: {schema: {type: object, required: [user, csrf_token, recorded_replies], properties: {user: {$ref: '#/components/schemas/User'}, csrf_token: {type: string}, recorded_replies: {type: boolean}}}}}}
     Deal: {description: The deal after the change, content: {application/json: {schema: {$ref: '#/components/schemas/Deal'}}}}
     Error: {description: Error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
     Forbidden: {description: "Only a manager changes the owner of a card. A seller may claim a card with no owner and undo that claim. Code: forbidden.", content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

@@ -79,6 +79,8 @@ services:
       <<: *env
       SIMULATOR: "1"
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      # Only the model name, so the screens can say when replies are recorded. Never the key.
+      LLM_MODEL: ${LLM_MODEL:-fake}
     ports:
       - "127.0.0.1:8000:8000"
 

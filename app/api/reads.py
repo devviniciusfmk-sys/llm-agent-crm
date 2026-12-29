@@ -1,6 +1,7 @@
 """Sign-in, session and every read of the board and the conversations."""
 from __future__ import annotations
 
+import os
 import secrets
 import threading
 import time
@@ -70,6 +71,9 @@ def _session_body(user: User, token: str) -> dict[str, Any]:
     return {
         "user": {"id": user.id, "name": user.name, "role": user.role},
         "csrf_token": csrf_token(token),
+        # No AI behind the replies: the screen says so.
+        "recorded_replies": bool(os.environ.get("LLM_RECORDED_FILE"))
+        or os.environ.get("LLM_MODEL") == "fake",
     }
 
 
