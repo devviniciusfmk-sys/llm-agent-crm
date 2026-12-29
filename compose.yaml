@@ -1,0 +1,41 @@
+x-app: &app
+  build: .
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: on-failure
+
+x-db-client: &db-client
+  DATABASE_URL: postgresql://crm@db/crm
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - crm_data:/var/lib/postgresql/data
+      - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "crm", "-d", "crm"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    <<: *app
+    environment:
+      <<: *db-client
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:?set WHATSAPP_APP_SECRET}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:?set WHATSAPP_VERIFY_TOKEN}
+    ports:
+      - "127.0.0.1:8000:8000"
+  worker:
+    <<: *app
+    environment: *db-client
+    command: ["python", "-m", "app.worker"]
+
+volumes:
+  crm_data:

@@ -1,62 +1,31 @@
 # LLM Agent CRM
 
-[![CI](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml)
+A local WhatsApp intake demo with synthetic contacts, PostgreSQL and a rule-based LangGraph worker.
 
-A small LangGraph state machine for sales conversations: it reads a message, decides the intent, replies, and moves the lead to the right stage or to a person.
+## Run locally
 
-This is a from-scratch reference build of the conversation flow. **It does not call an LLM yet.** Intent comes from rules and replies come from templates, so every path is predictable and easy to test. The reply step is the place where a model would plug in.
+Supply three environment variables in your shell or local Compose environment: `POSTGRES_PASSWORD` for the database, `WHATSAPP_APP_SECRET` for signed deliveries and a separate `WHATSAPP_VERIFY_TOKEN` for the subscription handshake. For an isolated demo generate fresh local values. Keep the values out of Git.
 
-## How it works
-
-```mermaid
-flowchart LR
-  W["POST /webhook"] --> C["classify_intent<br/>regex rules + confidence"]
-  C --> E["enrich_context<br/>placeholder"]
-  E --> R["generate_reply<br/>template or escalate"]
-  R --> U["update_crm<br/>history + lead stage"]
-  U --> DB[("In-memory CRM")]
+```sh
+docker compose up --build
 ```
 
-| Intent | What happens |
-|---|---|
-| `sales_interest` | Sends the offer reply and moves the lead to qualifying |
-| `support` | Confirms the issue and asks for details |
-| `human_handoff` | Escalates to a person |
-| `opt_out` | Confirms and marks the lead as opted out |
-| `unclear` | Asks a question and escalates, because confidence is below 0.5 |
+The API listens at `http://127.0.0.1:8000`. PostgreSQL initializes the schema on the first start with a new volume. `GET /health` reports the number of conversations waiting for a person.
 
-Opt-out is checked first, so a message that also mentions price still unsubscribes the person.
+## How I built it
 
-## Run it
+The API verifies the Meta subscription challenge on `GET /webhook`. For a POST it checks the raw body against `X-Hub-Signature-256` with the app secret. An invalid or missing signature returns 401. It reads text messages from `entry[].changes[].value.messages[]`, matches contact names by WhatsApp ID, and acknowledges status notifications without creating jobs.
 
-```bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+The API commits the inbound messages and their jobs together before returning 200. The worker takes the earliest ready job for a contact and records its reply in the database. Unique message IDs prevent a redelivery from queuing another turn. The reply and job completion commit together.
+
+The worker handles opt-out and handoff before sending any further sales replies. Opt-out persists on the contact. A conversation in human mode stays silent until returned to agent mode. Neither event moves a deal. Replies use rules and templates. Outbound messages stay in the local outbox. The demo does not contact WhatsApp or an LLM.
+
+## Offline tests
+
+With the dependencies from `requirements.txt` and `requirements-dev.txt` installed:
+
+```sh
+python -m pytest -q
 ```
 
-No API key is needed.
-
-```bash
-curl -X POST http://localhost:8000/webhook \
-  -H "Content-Type: application/json" \
-  -d '{"phone": "+5553999990000", "name": "Ana", "message": "Quanto custa o plano?"}'
-```
-
-## Tests
-
-```bash
-pip install -r requirements.txt -r requirements-dev.txt
-pytest -q
-```
-
-21 tests cover the rules, the graph, the replies, the CRM and the API. CI runs them with Ruff on every push.
-
-## What is missing
-
-- **LLM:** no model call for unclear messages or for writing replies.
-- **WhatsApp:** `GET /webhook` answers Meta's verification request, but `POST /webhook` takes the simple JSON above, not Meta's real payload, and does not check its signature.
-- **Storage:** leads live in memory and are lost on restart. The CRM is behind an interface, so a PostgreSQL version can replace it.
-
-## Stack
-
-Python, LangGraph, FastAPI, Pydantic, pytest.
+The suite uses synthetic signed payloads, an in-process HTTP client and a queue test double. A live PostgreSQL run is a separate integration check.
