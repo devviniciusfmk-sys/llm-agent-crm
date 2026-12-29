@@ -5,10 +5,21 @@ import re
 
 from .state import AgentState
 
-OPT_OUT = re.compile(r"\b(parar|sair|descadastrar|stop|unsubscribe|remover)\b", re.IGNORECASE)
+STOP_VERB = r"(?:parar|parem?|sair|descadastrar|stop|unsubscribe|remover|cancelar)"
+OPT_OUT = re.compile(
+    rf"(?:^\s*(?:por favor[, ]+)?{STOP_VERB}\s*[!.]?\s*$"
+    rf"|\b(?:quero|vou)\s+{STOP_VERB}\b"
+    r"|\b(?:parem?|parar) de (?:me )?(?:mandar|enviar) (?:mais )?mensage(?:m|ns)\b"
+    r"|\b(?:cancelar|remover) (?:meu cadastro|meu contato|minha inscri[çc][ãa]o)\b"
+    r"|\b(?:unsubscribe|stop messages)\b)", re.IGNORECASE,
+)
+CONDITIONAL_STOP = re.compile(
+    r"\bse (?:voc[êe]s? )?n[ãa]o parar(?:em)? de (?:me )?"
+    r"(?:mandar|enviar) (?:mais )?mensage(?:m|ns)\b", re.IGNORECASE,
+)
 NEGATED_OPT_OUT = re.compile(
     r"\b(?:n[aã]o (?:quero |vou )?|don't (?:want to )?|no quiero )"
-    r"(?:parar|sair|descadastrar|stop|unsubscribe|remover)\b", re.IGNORECASE,
+    rf"{STOP_VERB}\b", re.IGNORECASE,
 )
 HUMAN_REQUEST = re.compile(
     r"\b(falar com (um|uma) (atendente|humano|pessoa|vendedor)|atendente|"
@@ -31,7 +42,7 @@ def classify_intent(state: AgentState) -> dict:
     handles messages the rules cannot confidently bucket."""
     msg = state["inbound_message"]
 
-    if OPT_OUT.search(NEGATED_OPT_OUT.sub("", msg)):
+    if CONDITIONAL_STOP.search(msg) or OPT_OUT.search(NEGATED_OPT_OUT.sub("", msg)):
         return {"intent": "opt_out", "confidence": 0.99}
     if HUMAN_REQUEST.search(msg):
         return {"intent": "human_handoff", "confidence": 0.95}

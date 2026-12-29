@@ -9,8 +9,8 @@ TEMPLATES: dict[str, str] = {
         "R$97/month. Would you like a quick demo this week?"
     ),
     "support": (
-        "Sorry to hear you are having trouble, {name}. I have logged your issue — "
-        "a specialist will follow up shortly. Could you share more details?"
+        "Sorry to hear you are having trouble, {name}. "
+        "Could you share more details?"
     ),
     "unclear": (
         "Thanks for reaching out, {name}! Could you tell me a bit more about "
@@ -20,12 +20,7 @@ TEMPLATES: dict[str, str] = {
 
 
 def generate_reply(state: AgentState) -> dict:
-    """Intent-templated reply with confidence-based escalation.
-
-    In production the unclear branch calls the LLM with a response policy
-    (no promises, no pricing below floor, always one question). The template
-    below demonstrates the deterministic path.
-    """
+    """Ask for clarification on uncertain turns and honor explicit handoffs."""
     intent = state["intent"]
     confidence = state["confidence"]
     name = state["lead"].get("name") or "there"
@@ -37,6 +32,6 @@ def generate_reply(state: AgentState) -> dict:
         return {"reply": "You have been unsubscribed. No further messages will be sent.", "escalate": False}
 
     if confidence < 0.5:
-        return {"reply": TEMPLATES["unclear"].format(name=name), "escalate": True}
+        return {"reply": TEMPLATES["unclear"].format(name=name), "escalate": False}
 
     return {"reply": TEMPLATES.get(intent, TEMPLATES["unclear"]).format(name=name), "escalate": False}

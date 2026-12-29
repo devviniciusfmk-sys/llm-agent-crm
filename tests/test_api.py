@@ -80,3 +80,35 @@ def test_status_only_is_acknowledged(signed_post):
     event = notification("", "unused")
     event["entry"][0]["changes"][0]["value"] = {"statuses": [{"id": "wamid.demo"}]}
     assert signed_post(event).json() == {"enqueued": 0}
+
+
+@pytest.mark.parametrize("first,expected", [
+    ("oi", "agent"),
+    ("olá, bom dia", "agent"),
+    ("se não parar de mandar mensagem, vou denunciar", "opt_out"),
+    ("pare de me mandar mensagem", "opt_out"),
+    ("parem de me enviar mensagem", "opt_out"),
+    ("cancelar", "opt_out"),
+    ("não quero cancelar, quero comprar", "agent"),
+    ("não quero parar, quero comprar", "agent"),
+    ("preciso sair agora, falamos depois", "agent"),
+    ("como remover um item?", "agent"),
+    ("quero falar com um atendente", "human"),
+])
+def test_next_price_question_respects_customer_choice(monkeypatch, signed_post, first, expected):
+    db = FakeDB()
+    monkeypatch.setattr(main, "enqueue", lambda messages: enqueue(messages, conn=db))
+    for index, text in enumerate([first, "quanto custa o plano?", "qual o preço?"]):
+        assert signed_post(notification(text, f"demo-{index}")).json() == {"enqueued": 1}
+        assert run_once(conn=db)
+        assert db.jobs[index + 1]["status"] == "done"
+        assert bool(db.contacts[1]["opted_out_at"]) == (expected == "opt_out")
+        if expected != "opt_out":
+            assert db.conversations[1]["mode"] == expected
+        if index:
+            inbound_id = db.messages_by_provider[f"demo-{index}"]
+            outbound_id = db.outbound_by_reply_to.get(inbound_id)
+            if expected == "agent":
+                assert "demo" in db.messages[outbound_id]["body"].lower()
+            else:
+                assert outbound_id is None

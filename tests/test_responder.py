@@ -18,9 +18,10 @@ def test_opt_out_does_not_escalate():
     assert r["escalate"] is False
 
 
-def test_low_confidence_escalates_for_review():
+def test_low_confidence_asks_for_clarification():
     r = generate_reply(make_state("unclear", 0.40))
-    assert r["escalate"] is True
+    assert r["escalate"] is False
+    assert "?" in r["reply"]
 
 
 def test_sales_reply_mentions_demo():
