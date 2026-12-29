@@ -1,18 +1,17 @@
 """Shared agent state and lead domain model."""
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, NotRequired, TypedDict
 
 
 class LeadStage(StrEnum):
     NEW = "new"
     QUALIFYING = "qualifying"
     FOLLOW_UP = "follow_up"
-    HANDOFF = "handoff"
     WON = "won"
     LOST = "lost"
-    OPTED_OUT = "opted_out"
 
 
 class Lead(TypedDict):
@@ -22,6 +21,8 @@ class Lead(TypedDict):
     stage: LeadStage
     history: list[dict[str, str]]
     tags: list[str]
+    mode: NotRequired[str]
+    opted_out_at: NotRequired[datetime]
 
 
 class AgentState(TypedDict):

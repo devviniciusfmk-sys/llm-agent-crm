@@ -25,7 +25,7 @@ def test_get_by_phone():
 def test_stage_and_handoff_count():
     crm = InMemoryCRM()
     lead = crm.upsert(make_lead())
-    crm.set_stage(lead["id"], LeadStage.HANDOFF)
+    crm.set_mode(lead["id"], "human")
     assert crm.count_handoffs() == 1
 
 

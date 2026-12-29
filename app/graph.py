@@ -1,5 +1,7 @@
-"""LangGraph state machine: the heart of the agent."""
+"""Shared conversation rules for the queue and the in-memory adapter."""
 from __future__ import annotations
+
+from functools import cache
 
 from langgraph.graph import END, StateGraph
 
@@ -8,64 +10,41 @@ from .responder import generate_reply
 from .state import AgentState, Lead, LeadStage
 
 
-def build_graph(crm):
-    """Build the conversation graph.
+@cache
+def build_graph():
+    graph = StateGraph(AgentState)
+    graph.add_node("classify_intent", classify_intent)
+    graph.add_node("generate_reply", generate_reply)
+    graph.set_entry_point("classify_intent")
+    graph.add_edge("classify_intent", "generate_reply")
+    graph.add_edge("generate_reply", END)
+    return graph.compile()
 
-    crm: CRMStore adapter (InMemoryCRM or PostgresCRM)
-    """
-    def enrich_context(state: AgentState) -> dict:
-        # history is already on the lead; stage transitions happen at the end
-        return {}
 
-    def update_crm(state: AgentState) -> dict:
-        lead = state["lead"]
-        crm.append_history(lead["id"], "assistant", state["reply"])
-        if state["escalate"]:
-            crm.set_stage(lead["id"], LeadStage.HANDOFF)
-        elif state["intent"] == "sales_interest":
-            crm.set_stage(lead["id"], LeadStage.QUALIFYING)
-        elif state["intent"] == "opt_out":
-            crm.set_stage(lead["id"], LeadStage.OPTED_OUT)
-        return {}
-
-    g = StateGraph(AgentState)
-
-    g.add_node("classify_intent", classify_intent)
-    g.add_node("enrich_context", enrich_context)
-    g.add_node("generate_reply", generate_reply)
-    g.add_node("update_crm", update_crm)
-
-    g.set_entry_point("classify_intent")
-    g.add_edge("classify_intent", "enrich_context")
-    g.add_edge("enrich_context", "generate_reply")
-    g.add_edge("generate_reply", "update_crm")
-    g.add_edge("update_crm", END)
-
-    return g.compile()
+def decide_turn(*, message: str, name: str, opted_out: bool, mode: str) -> dict:
+    if opted_out:
+        return {"intent": "opt_out", "reply": None, "escalate": True}
+    if mode == "human":
+        intent = classify_intent({"inbound_message": message})["intent"]
+        return {"intent": intent, "reply": None, "escalate": False}
+    result = build_graph().invoke({"inbound_message": message, "lead": {"name": name}})
+    return {k: result[k] for k in ("intent", "reply", "escalate")}
 
 
 def process_message(crm, phone: str, message: str, name: str | None = None) -> dict:
-    """Full turn: get-or-create lead, run the graph, persist, return reply."""
     lead = crm.get_by_phone(phone)
     if lead is None:
-        lead = Lead(
-            id="", phone=phone, name=name or "", stage=LeadStage.NEW,
-            history=[], tags=[],
-        )
-        lead = crm.upsert(lead)
-
+        lead = crm.upsert(Lead(id="", phone=phone, name=name or "", stage=LeadStage.NEW,
+                               history=[], tags=[]))
     crm.append_history(lead["id"], "user", message)
-    lead = crm.get_by_phone(phone)
-
-    graph = build_graph(crm)
-    result: AgentState = graph.invoke({
-        "lead": lead,
-        "inbound_message": message,
-        "intent": "",
-        "reply": "",
-        "confidence": 0.0,
-        "escalate": False,
-        "tool_results": [],
-    })
-
-    return {"reply": result["reply"], "escalate": result["escalate"], "intent": result["intent"]}
+    result = decide_turn(message=message, name=lead["name"], opted_out=bool(lead.get("opted_out_at")),
+                         mode=lead.get("mode", "agent"))
+    if result["reply"]:
+        crm.append_history(lead["id"], "assistant", result["reply"])
+    if result["intent"] == "opt_out":
+        crm.opt_out(lead["id"])
+    if result["escalate"]:
+        crm.set_mode(lead["id"], "human")
+    if result["intent"] == "sales_interest" and result["reply"]:
+        crm.set_stage(lead["id"], LeadStage.QUALIFYING)
+    return result

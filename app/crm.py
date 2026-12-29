@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+from datetime import UTC, datetime
 
 from .state import Lead, LeadStage
 
@@ -15,6 +16,8 @@ class CRMStore:
     def append_history(self, lead_id: str, role: str, content: str) -> None: ...
     def set_stage(self, lead_id: str, stage: LeadStage) -> None: ...
     def count_handoffs(self) -> int: ...
+    def opt_out(self, lead_id: str) -> None: ...
+    def set_mode(self, lead_id: str, mode: str) -> None: ...
 
 
 class InMemoryCRM(CRMStore):
@@ -41,6 +44,14 @@ class InMemoryCRM(CRMStore):
         with self._lock:
             self._leads[lead_id]["stage"] = stage
 
+    def opt_out(self, lead_id: str) -> None:
+        with self._lock:
+            self._leads[lead_id].setdefault("opted_out_at", datetime.now(UTC))
+
+    def set_mode(self, lead_id: str, mode: str) -> None:
+        with self._lock:
+            self._leads[lead_id]["mode"] = mode
+
     def count_handoffs(self) -> int:
         with self._lock:
-            return sum(1 for lead in self._leads.values() if lead["stage"] == LeadStage.HANDOFF)
+            return sum(1 for lead in self._leads.values() if lead.get("mode") == "human")
