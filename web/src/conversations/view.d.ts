@@ -1,1 +1,1 @@
-export function mountConversations(root: HTMLElement, api: object, options?: { simulator?: boolean }): { destroy(): void };
+export function mountConversations(root: HTMLElement, api: object, options?: { simulator?: boolean }): Promise<{ destroy(): void }>;
