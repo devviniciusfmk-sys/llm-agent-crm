@@ -83,6 +83,23 @@ def test_status_only_is_acknowledged(signed_post):
 
 
 @pytest.mark.parametrize("first,expected", [
+    ("para!", "opt_out"),
+    ("para com isso", "opt_out"),
+    ("chega de mensagem", "opt_out"),
+    ("cancela", "opt_out"),
+    ("cancela minha inscrição", "opt_out"),
+    ("me remove da lista", "opt_out"),
+    ("remove meu número", "opt_out"),
+    ("me tira da lista", "opt_out"),
+    ("tira meu número daí", "opt_out"),
+    ("sai da minha conversa", "opt_out"),
+    ("me exclui da lista", "opt_out"),
+    ("não me mande mais nada", "opt_out"),
+    ("não quero receber mais nada de vocês", "opt_out"),
+    ("quanto custa para minha empresa?", "agent"),
+    ("quanto sai o plano?", "agent"),
+    ("me tira uma dúvida?", "agent"),
+    ("para que serve o sistema?", "agent"),
     ("oi", "agent"),
     ("parar", "opt_out"),
     ("PARAR!!", "opt_out"),
@@ -135,6 +152,8 @@ def test_next_price_question_respects_customer_choice(monkeypatch, signed_post, 
         assert bool(db.contacts[1]["opted_out_at"]) == (expected == "opt_out")
         if expected != "opt_out":
             assert db.conversations[1]["mode"] == expected
+        if expected == "agent":
+            assert db.messages_by_provider[f"demo-{index}"] in db.outbound_by_reply_to
         if index:
             inbound_id = db.messages_by_provider[f"demo-{index}"]
             outbound_id = db.outbound_by_reply_to.get(inbound_id)
@@ -165,6 +184,9 @@ def test_stop_request_prevents_later_sales(monkeypatch, signed_post, first):
 
 
 @pytest.mark.parametrize("first", [
+    "como faço para remover contato duplicado no CRM?",
+    "dá para remover o contato depois de importar?",
+    "quero parar de enviar mensagens uma a uma",
     "Talvez seja melhor parar por enquanto, quanto custa?",
     "quero parar de mandar mensagens na mão, vocês automatizam?",
     "tem como o sistema parar de enviar mensagem fora do horário?",
