@@ -1,5 +1,5 @@
 // Board state without React or DOM: loading, optimistic move, rollback, 409 and live refetch.
-import { applyMove, explain, findDeal, isNoop, localizeStages, neighbours, replaceDeal } from "./logic.js";
+import { applyMove, cardDeal, explain, findDeal, isNoop, localizeStages, neighbours, replaceDeal } from "./logic.js";
 
 export function createBoardStore(api, { stageNames = {} } = {}) {
   let state = { status: "loading", stages: [], users: [], pending: new Set(), alert: "", announce: "" };
@@ -20,7 +20,7 @@ export function createBoardStore(api, { stageNames = {} } = {}) {
       const data = await api.board();
       if (seq !== loadSeq) return; // a newer load wins
       if (state.pending.size) { stale = true; return; }
-      set({ status: "ready", stages: localizeStages(data.stages, stageNames), users: data.users });
+      set({ status: "ready", stages: localizeStages(data.stages, stageNames).map((s) => ({ ...s, deals: s.deals.map(cardDeal) })), users: data.users });
     } catch (err) {
       if (seq !== loadSeq) return;
       if (err?.status === 401) set({ status: "signed-out" });
@@ -40,7 +40,7 @@ export function createBoardStore(api, { stageNames = {} } = {}) {
     set({ alert: "", pending: new Set(state.pending).add(dealId), stages: applyMove(state.stages, dealId, stageId, index) });
     let failure = null;
     try {
-      const deal = await api.moveDeal(dealId, body);
+      const deal = cardDeal(await api.moveDeal(dealId, body));
       set({ stages: replaceDeal(state.stages, deal), announce: `${deal.title} movido para ${target.name}.` });
     } catch (err) {
       failure = explain(err);

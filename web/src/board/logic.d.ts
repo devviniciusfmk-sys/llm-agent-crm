@@ -20,3 +20,4 @@ export function stageAge(enteredAt: string, now?: number): string;
 export function slotFromY(midYs: number[], y: number): number;
 export function columnFromX(rects: { left: number; right: number }[], x: number): number;
 export function explain(err: unknown): { refresh: boolean; text: string };
+export function cardDeal(deal: Deal): Deal;

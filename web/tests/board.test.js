@@ -156,6 +156,17 @@ test("signed-out button opens the login screen's own route", async () => {
   const route = (await read("../src/screens/login.tsx")).match(/route = \{ path: "([^"]+)"/)[1];
   eq((await read("../src/board/Board.tsx")).match(/href="([^"]+)">Entrar</)[1], route);
 });
+test("contact without name shows the phone or Sem nome, also after a move", async () => {
+  const board = makeBoard();
+  const [a, b] = board.stages[0].deals;
+  a.contact = { ...a.contact, name: "", phone: "+5553900000001" };
+  b.contact = { ...b.contact, name: "  ", phone: null };
+  const { store } = await ready({ board });
+  const names = () => store.getState().stages.flatMap((s) => s.deals).filter((d) => d.id <= 2).map((d) => d.contact.name);
+  eq(names(), ["+5553900000001", "Sem nome"]);
+  await store.move(a.id, 2, 0);
+  eq(names().sort(), ["+5553900000001", "Sem nome"]);
+});
 const results = [];
 for (const [name, fn] of tests) {
   try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: String(e.message || e) }); }

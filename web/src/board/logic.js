@@ -53,6 +53,12 @@ export function localizeStages(stages, names) {
   return stages.map((s) => ({ ...s, name: names[s.key] ?? s.name }));
 }
 
+// What a card shows. The API name is "" when the customer never sent one.
+export function cardDeal(deal) {
+  const name = deal.contact.name.trim() || deal.contact.phone || "Sem nome";
+  return { ...deal, contact: { ...deal.contact, name } };
+}
+
 export function stageAge(enteredAt, now = Date.now()) {
   const h = Math.floor((now - new Date(enteredAt).getTime()) / 3.6e6);
   if (Number.isNaN(h)) return "";
