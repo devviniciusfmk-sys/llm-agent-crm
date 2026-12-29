@@ -6,12 +6,17 @@ import re
 from .state import AgentState
 
 STOP_VERB = r"(?:parar|parem?|sair|descadastrar|stop|unsubscribe|remover|cancelar)"
+COURTESY = r"(?:por favor|please)"
+COMMAND_END = rf"(?:[\s,]+{COURTESY})?[\s.!?]*$"
 OPT_OUT = re.compile(
-    rf"(?:^\s*(?:por favor[, ]+)?{STOP_VERB}\s*[!.]?\s*$"
-    rf"|\b(?:quero|vou)\s+{STOP_VERB}\b"
-    r"|\b(?:parem?|parar) de (?:me )?(?:mandar|enviar) (?:mais )?mensage(?:m|ns)\b"
-    r"|\b(?:cancelar|remover) (?:meu cadastro|meu contato|minha inscri[çc][ãa]o)\b"
-    r"|\b(?:unsubscribe|stop messages)\b)", re.IGNORECASE,
+    rf"(?:^\s*(?:{COURTESY}[\s,]+)?{STOP_VERB}{COMMAND_END}"
+    rf"|\b(?:quero|vou)\s+{STOP_VERB}{COMMAND_END}"
+    r"|\b(?:me descadastrar|unsubscribe|stop messages|sair da lista)\b"
+    r"|\b(?:para|parem?|parar) de (?:me )?(?:mandar|enviar) (?:mais )?mensage(?:m|ns)\b"
+    r"|\bparar de receber(?:\s+mensage(?:m|ns)\b|\s*$)"
+    r"|\bn[ãa]o (?:me mande mais|quero mais receber) mensage(?:m|ns)\b"
+    r"|\b(?:cancelar|remover) (?:meu (?:cadastro|contato|n[úu]mero)|(?:minha )?inscri[çc][ãa]o)\b)",
+    re.IGNORECASE,
 )
 CONDITIONAL_STOP = re.compile(
     r"\bse (?:voc[êe]s? )?n[ãa]o parar(?:em)? de (?:me )?"
@@ -19,7 +24,7 @@ CONDITIONAL_STOP = re.compile(
 )
 NEGATED_OPT_OUT = re.compile(
     r"\b(?:n[aã]o (?:quero |vou )?|don't (?:want to )?|no quiero )"
-    rf"{STOP_VERB}\b", re.IGNORECASE,
+    rf"(?:me )?{STOP_VERB}\b", re.IGNORECASE,
 )
 HUMAN_REQUEST = re.compile(
     r"\b(falar com (um|uma) (atendente|humano|pessoa|vendedor)|atendente|"
