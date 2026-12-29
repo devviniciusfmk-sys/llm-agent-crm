@@ -28,10 +28,12 @@ const timeShort = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', m
  */
 export async function mountConversations(root, api, { simulator = false, recordedReplies = false, now = () => Date.now() } = {}) {
   const doc = root.ownerDocument;
+  const narrow = doc.defaultView.matchMedia('(max-width: 760px)'); // the only place with this width
   const state = {
     list: [], messages: [], selected: null, older: null, error: '', query: '', busy: false,
     loadingList: true, listLoaded: false, loadingThread: false, restoreOlder: false, shown: null,
     pane: 'list', // narrow screens show one of 'list', 'thread' or 'sim'
+    narrow: narrow.matches, // updated only by onBreakpoint
     drafts: new Map(), // one draft per conversation, so text never reaches the wrong contact
     sim: { phone: '5551990000001', body: '' },
   };
@@ -258,7 +260,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
       // Outside the panes, so a narrow screen shows it on every one of them.
       el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, 'Conversas'),
         recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, 'Resposta gravada, sem IA') : null),
-      el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane }, listView(), threadView(), simulator ? simulatorView() : null));
+      el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane, 'data-narrow': state.narrow }, listView(), threadView(), simulator ? simulatorView() : null));
     root.querySelector('.cx-list').scrollTop = listTop;
     const next = key ? root.querySelector(`[data-key="${key}"]`) : null;
     if (next) {
@@ -277,26 +279,22 @@ export async function mountConversations(root, api, { simulator = false, recorde
     state.shown = state.loadingThread ? null : state.selected;
   }
 
-  // Crossing the breakpoint hides controls. Move the focus only when the CSS hid the one that had it.
-  const narrow = doc.defaultView.matchMedia('(max-width: 760px)'); // same width as conversations.css
-  const visible = (node) => node?.getClientRects().length > 0;
-  let focused = null; // kept because the browser may drop the focus before the media event
-  const onFocusIn = (ev) => { focused = ev.target; };
-  const onFocusOut = (ev) => { if (visible(ev.target)) focused = null; }; // the person left it
+  // Only this handler changes the narrow layout, so no control hides before the focus is read,
+  // whenever the browser sends the media event.
   function onBreakpoint() {
-    const active = doc.activeElement;
-    const held = active && active !== doc.body ? active : focused;
-    if (!held?.isConnected || !root.contains(held) || visible(held)) return;
-    const next = narrow.matches
+    const held = doc.activeElement;
+    state.narrow = narrow.matches;
+    root.querySelector('.cx-chat')?.toggleAttribute('data-narrow', state.narrow);
+    if (!root.contains(held) || held.getClientRects().length > 0) return;
+    const next = state.narrow
       ? { list: 'search', thread: 'back', sim: 'sim-back' }[state.pane]
       : {
         back: `conv-${state.selected}`, 'sim-back': 'sim-body', 'open-sim': 'sim-body',
         'retry-list': 'retry', 'retry-sim': 'retry',
       }[held.getAttribute('data-key')];
-    (visible(byKey(next)) ? byKey(next) : byKey('search'))?.focus();
+    const target = byKey(next);
+    (target?.getClientRects().length > 0 ? target : byKey('search'))?.focus();
   }
-  root.addEventListener('focusin', onFocusIn);
-  root.addEventListener('focusout', onFocusOut);
   narrow.addEventListener('change', onBreakpoint);
 
   const unsubscribe = api.subscribe?.(refresh);
@@ -304,8 +302,6 @@ export async function mountConversations(root, api, { simulator = false, recorde
   await refresh();
   const destroy = () => {
     narrow.removeEventListener('change', onBreakpoint);
-    root.removeEventListener('focusin', onFocusIn);
-    root.removeEventListener('focusout', onFocusOut);
     unsubscribe?.();
   };
   return { state, refresh, select, render, destroy };

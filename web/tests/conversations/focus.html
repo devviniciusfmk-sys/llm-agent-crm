@@ -10,7 +10,8 @@ const lines = [];
 const check = (name, cond) => lines.push(`${cond ? 'PASS' : 'FAIL'} ${name}`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function setup() {
+// manual: the test sends the breakpoint notice itself, so it chooses the order.
+async function setup({ manual = false } = {}) {
   const frame = document.body.appendChild(document.createElement('iframe'));
   frame.style.cssText = 'width:1280px;height:740px;border:0';
   const doc = frame.contentDocument;
@@ -26,7 +27,13 @@ async function setup() {
   // Count the media listeners the screen holds.
   const listeners = new Set();
   const real = view.matchMedia.bind(view);
+  const fake = {
+    matches: false,
+    addEventListener: (type, fn) => listeners.add(fn),
+    removeEventListener: (type, fn) => listeners.delete(fn),
+  };
   view.matchMedia = (query) => {
+    if (manual) return fake;
     const list = real(query);
     const add = list.addEventListener.bind(list);
     const remove = list.removeEventListener.bind(list);
@@ -49,7 +56,17 @@ async function setup() {
   };
   const at = () => doc.activeElement?.getAttribute('data-key') ?? doc.activeElement?.tagName;
   const onScreen = (k) => at() === k && doc.activeElement.getClientRects().length > 0;
-  return { frame, doc, root, screen, key, resize, at, onScreen, listeners };
+  // 'notice first': the screen hears about the width before the layout changes. 'layout first': after.
+  const cross = async (width, order) => {
+    const notify = () => { fake.matches = width <= 760; for (const fn of listeners) fn({ matches: fake.matches }); };
+    const relayout = async () => {
+      frame.style.width = `${width}px`;
+      root.getClientRects();
+      await wait(150);
+    };
+    if (order === 'notice first') { notify(); await relayout(); } else { await relayout(); notify(); }
+  };
+  return { frame, doc, root, screen, key, resize, cross, at, onScreen, listeners };
 }
 
 try {
@@ -92,6 +109,30 @@ try {
   d.key('conv-1').blur();
   await d.resize(360);
   check(`nothing focused: the screen takes no focus (${d.at()})`, d.at() === 'BODY');
+
+  for (const order of ['notice first', 'layout first']) {
+    const f = await setup({ manual: true });
+    await f.screen.select(1);
+    await f.cross(360, order);
+    f.key('back').click();
+    f.key('open-sim').click();
+    f.key('sim-back').focus();
+    await f.cross(1280, order);
+    check(`${order}: widening with the simulator goes to its field (${f.at()})`, f.onScreen('sim-body'));
+    await f.cross(360, order);
+    check(`${order}: the field keeps the focus back on a phone width (${f.at()})`, f.onScreen('sim-body'));
+
+    const g = await setup({ manual: true });
+    await g.screen.select(1);
+    g.key('conv-1').focus();
+    await g.cross(360, order);
+    check(`${order}: narrowing from the list item goes to Voltar (${g.at()})`, g.onScreen('back'));
+    await g.cross(1280, order);
+    check(`${order}: widening from Voltar goes to the conversation (${g.at()})`, g.onScreen('conv-1'));
+    g.key('sim-phone').focus();
+    await g.cross(360, order);
+    check(`${order}: narrowing from a simulator field goes to Voltar (${g.at()})`, g.onScreen('back'));
+  }
 
   const e = await setup();
   await e.screen.select(1);
