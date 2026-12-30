@@ -236,15 +236,13 @@ def _handoff_reply(language: str | None) -> str:
     return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["pt"])
 
 
-def unrecorded_confirmation(text: str | None) -> str | None:
-    """Handoff sentence when this reply is a confirmation and nothing was saved."""
-    if text is None:
-        return None
-    stripped = text.strip()
-    for language, ack in _PROPOSAL_ACK.items():
-        if stripped == ack:
-            return _handoff_reply(language)
-    return None
+def handoff_when_unrecorded(customer_text: str | None) -> str:
+    """Handoff sentence when a requested change was not stored.
+
+    The model reply is not consulted. The caller decides from the save result.
+    The language follows the customer message.
+    """
+    return _handoff_reply(customer_language(customer_text))
 
 
 def _silent(

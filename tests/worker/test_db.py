@@ -645,6 +645,104 @@ def test_unsaved_confirmation_hands_off_in_that_language(database_url):
             assert deals == 0
 
 
+def test_free_text_and_empty_reply_follow_the_save(database_url):
+    """Support and other, with free text and with an empty reply, plus the quote control.
+
+    The two free-text sentences are the ones from the package-1 report. A saved
+    proposal still sends the confirmation and stays with the agent.
+    """
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    free = "Registrei sua proposta para a equipe avaliar."
+    ack = "Anotei o pedido e deixei a sugestão para uma pessoa confirmar."
+    house = "Quero um orçamento para a minha casa."
+    support_free = "Qual é a garantia dos painéis? Pode registrar o pedido de proposta?"
+    other_free = "Quero registrar uma proposta para painéis. Qual é a garantia dos painéis?"
+    routes = {
+        "+5511977600001": ("Pode registrar meu interesse no plano azul?", "support", "empty"),
+        "+5511977600002": ("Quero registrar meu interesse no plano verde.", "other", "empty"),
+        "+5511977600003": (support_free, "support", "free"),
+        "+5511977600004": (other_free, "other", "free"),
+        "+5511977600005": (house, "sales_interest", "saved"),
+    }
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            intent, kind = next(
+                (item[1], item[2]) for item in routes.values() if item[0] == body
+            )
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            answer = {
+                "intent": intent,
+                "language": "pt",
+                "reply": free if kind == "free" else None,
+                "changes": [
+                    {
+                        "action": "move_stage",
+                        "stage_key": "proposal",
+                        "evidence_message_id": turn["message_id"],
+                        "evidence_quote": body,
+                    }
+                ],
+            }
+            if kind == "free":
+                answer["source_chunk_ids"] = [6]
+            return json.dumps(answer, ensure_ascii=False)
+
+    class _Hit:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Garantia", "Prazo", "A garantia é de 25 anos.", 0.9)]
+
+    with connect(database_url) as conn:
+        for phone, (body, _intent, _kind) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 10, search=_Hit()) == 10
+        for phone, (body, _intent, kind) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            deals = conn.execute(
+                """
+                SELECT s.key
+                FROM deals AS d
+                JOIN stages AS s ON s.id = d.stage_id
+                JOIN contacts AS ct ON ct.id = d.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchall()
+            proposals = conn.execute(
+                """
+                SELECT p.action, p.status, p.evidence_quote
+                FROM proposals AS p
+                JOIN contacts AS ct ON ct.id = p.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchall()
+            assert count == 1
+            assert outbound["status"] == "sent"
+            if kind == "saved":
+                assert len(deals) == 1
+                assert deals[0]["key"] == "new"
+                assert len(proposals) == 1
+                assert proposals[0]["action"] == "move_stage"
+                assert proposals[0]["status"] == "pending"
+                assert proposals[0]["evidence_quote"] == body
+                assert outbound["body"] == ack
+                assert mode == "agent"
+            else:
+                assert deals == []
+                assert proposals == []
+                assert outbound["body"] == PT_HANDOFF
+                assert free not in outbound["body"]
+                assert mode == "human"
+
+
 def test_fixed_rule_person_request_stays_silent(database_url):
     """The fixed rule calls a person and sends nothing. Portuguese and English only; Spanish is not in that rule."""
     import json

@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from app.agent.policy import unrecorded_confirmation
+from app.agent.policy import handoff_when_unrecorded
 from app.worker.policy import (
     HANDOFF_MARK,
     DealSnapshot,
@@ -333,15 +333,17 @@ def apply_plan(conn, job: dict, state: dict, plan: Plan, sources: list[dict]) ->
             _insert_task(conn, deal_id, plan.task)
     sending = plan
     cited = sources
-    if saved == 0 and plan.outbound is not None:
-        replacement = unrecorded_confirmation(plan.outbound.body)
-        if replacement is not None:
-            sending = replace(
-                plan,
-                outbound=OutboundSpec(body=replacement, chunk_ids=()),
-                handoff_after_send=True,
-            )
-            cited = []
+    # Planned changes that the write dropped are the same as a change never stored.
+    if saved == 0 and plan.proposals and plan.outbound is not None:
+        sending = replace(
+            plan,
+            outbound=OutboundSpec(
+                body=handoff_when_unrecorded(state["body"]),
+                chunk_ids=(),
+            ),
+            handoff_after_send=True,
+        )
+        cited = []
     if sending.outbound is not None:
         _enqueue_reply(conn, state["conversation_id"], sending, cited)
     mark_done(conn, job, None)

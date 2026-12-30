@@ -191,24 +191,30 @@ def test_a_saved_suggestion_keeps_the_confirmation():
 
 
 @pytest.mark.parametrize(
-    ("ack", "handoff"),
+    ("body", "reply", "handoff"),
     [
         (
-            "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+            "quiero una propuesta",
+            "Registré su propuesta para que el equipo la evalúe.",
             "Voy a llamar a una persona del equipo para ocuparse de esto.",
         ),
         (
-            "I noted the request and left the suggestion for a person to confirm.",
+            "I need a proposal",
+            "I registered your proposal for the team to review.",
             "I will call someone from the team to take care of this.",
+        ),
+        (
+            "quiero una propuesta",
+            "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+            "Voy a llamar a una persona del equipo para ocuparse de esto.",
         ),
     ],
 )
-def test_an_unsaved_confirmation_calls_a_person_in_that_language(ack, handoff):
-    body = "quero uma proposta"
+def test_an_unsaved_change_calls_a_person_in_the_customer_language(body, reply, handoff):
     plan = plan_from_agent(
         AgentResult(
             intent="other",
-            reply=ack,
+            reply=reply,
             changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
         ),
         open_deal=None,
@@ -220,7 +226,51 @@ def test_an_unsaved_confirmation_calls_a_person_in_that_language(ack, handoff):
     assert plan.outbound is not None
     assert plan.outbound.body == handoff
     assert plan.handoff_after_send is True
-    assert plan.outbound.body != HANDOFF
+    assert reply not in plan.outbound.body
+
+
+@pytest.mark.parametrize("intent", ["support", "other"])
+def test_free_text_is_not_sent_when_the_change_is_not_saved(intent):
+    body = "Qual é a garantia dos painéis? Pode registrar o pedido de proposta?"
+    reply = "Registrei sua proposta para a equipe avaliar."
+    plan = plan_from_agent(
+        AgentResult(
+            intent=intent,
+            reply=reply,
+            changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
+        ),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.create_deal is False
+    assert plan.proposals == ()
+    assert plan.outbound is not None
+    assert plan.outbound.body == HANDOFF
+    assert plan.handoff_after_send is True
+    assert reply not in plan.outbound.body
+
+
+def test_a_saved_change_keeps_the_model_text():
+    body = "Quero um orçamento para a minha casa."
+    reply = "Registrei sua proposta para a equipe avaliar."
+    plan = plan_from_agent(
+        AgentResult(
+            intent="sales_interest",
+            reply=reply,
+            changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
+        ),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.create_deal is True
+    assert len(plan.proposals) == 1
+    assert plan.outbound is not None
+    assert plan.outbound.body == reply
+    assert plan.handoff_after_send is False
 
 
 def test_repeated_and_invalid_proposals():
@@ -341,6 +391,8 @@ def test_support_without_a_deal_does_not_invent_one():
     assert plan.proposals == ()
     assert plan.task is None
     assert plan.outbound is not None
+    assert plan.outbound.body == HANDOFF
+    assert plan.handoff_after_send is True
 
 
 def test_queue_keeps_one_conversation_in_order():

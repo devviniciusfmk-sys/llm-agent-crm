@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from app.agent.policy import unrecorded_confirmation
+from app.agent.policy import handoff_when_unrecorded
 from contracts.interfaces import AgentResult
 
 HANDOFF_MARK = "after_send=handoff"
@@ -315,6 +315,16 @@ def align_proposal(proposal: ProposalSpec, *, stage_id: int, value_cents: int) -
     return replace(proposal, before=before)
 
 
+def _customer_body(messages: dict[int, MessageSnap], conversation_id: int) -> str | None:
+    latest: MessageSnap | None = None
+    for message in messages.values():
+        if message.conversation_id != conversation_id or message.direction != "in":
+            continue
+        if latest is None or message.id > latest.id:
+            latest = message
+    return None if latest is None else latest.body
+
+
 def plan_from_agent(
     result: AgentResult,
     *,
@@ -362,12 +372,13 @@ def plan_from_agent(
         outbound = OutboundSpec(body=result.reply, chunk_ids=tuple(result.source_chunk_ids))
 
     handoff = bool(result.handoff or result.intent == "human_handoff")
-    # A confirmation names a suggestion. If this write will not store one, call a person.
-    if outbound is not None and not proposals:
-        replacement = unrecorded_confirmation(outbound.body)
-        if replacement is not None:
-            outbound = OutboundSpec(body=replacement, chunk_ids=())
-            handoff = True
+    # The model asked for a change this plan will not store. The reply is not sent.
+    if result.changes and not proposals:
+        outbound = OutboundSpec(
+            body=handoff_when_unrecorded(_customer_body(messages, conversation_id)),
+            chunk_ids=(),
+        )
+        handoff = True
     return Plan(
         create_deal=create_deal,
         deal_id=None if open_deal is None else open_deal.id,
