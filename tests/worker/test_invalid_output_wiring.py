@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from contextlib import nullcontext
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -47,14 +47,24 @@ INVALID = {
 class Db:
     """One chat and its queue. A statement it does not know is recorded and fails the test."""
 
-    def __init__(self, language: str) -> None:
+    def __init__(self, language: str, *, current: str | None = None, before=(), after=()) -> None:
+        """before and after are (author, body) rows already in the chat, around the current one."""
         self.mode = "agent"
+        self.last_inbound_at = datetime.now(UTC)
         self.opted_out_at = None
         self.messages: list[dict] = []
         self.jobs: list[dict] = []
         self.unknown: list[str] = []
         self.clock = 0
-        self.receive(QUESTION[language])
+        for author, body in before:
+            self._history(author, body)
+        self.receive(current or QUESTION[language])
+        for author, body in after:
+            self._history(author, body)
+
+    def _history(self, author: str, body: str) -> None:
+        direction = "in" if author == "customer" else "out"
+        self._message(body, direction, author, "history")
 
     def receive(self, body: str) -> None:
         message = self._message(body, "in", "customer", "received")
@@ -88,7 +98,7 @@ class Db:
         return next(m for m in self.messages if m["id"] == message_id)
 
     def outbound(self) -> list[dict]:
-        return [m for m in self.messages if m["direction"] == "out"]
+        return [m for m in self.messages if m["direction"] == "out" and m["status"] != "history"]
 
     def transaction(self):
         return nullcontext()
@@ -103,7 +113,7 @@ class Db:
             "conversation_id": 1,
             "contact_id": 1,
             "mode": self.mode,
-            "last_inbound_at": datetime.now(UTC),
+            "last_inbound_at": self.last_inbound_at,
             "opted_out": self.opted_out_at is not None,
             "messages": {
                 m["id"]: MessageSnap(m["id"], 1, m["direction"], m["author"], m["body"])
@@ -111,7 +121,7 @@ class Db:
             },
             "stages": {},
             "open_deal": None,
-            "history": [Turn(message_id, "customer", message["body"])],
+            "history": [Turn(m["id"], m["author"], m["body"]) for m in self.messages],
             "deal_view": None,
         }
 
@@ -124,7 +134,7 @@ class Db:
             "status": message["status"],
             "conversation_id": 1,
             "mode": self.mode,
-            "last_inbound_at": datetime.now(UTC),
+            "last_inbound_at": self.last_inbound_at,
             "opted_out_at": self.opted_out_at,
             "phone": "+5511999990001",
             "wa_user_id": None,
@@ -274,3 +284,101 @@ def test_quota_and_timeout_try_three_times_and_stay_silent(monkeypatch, language
     assert model.calls == 3
     assert db.mode == "human"
     assert db.outbound() == [] and sender.sent == []
+
+
+def notice_for(monkeypatch, db: Db) -> list[str]:
+    """Runs the chat with an invalid answer that claims English, and returns what was sent."""
+    model = Model(INVALID["greeting"])
+    _step, drain, sender = worker(monkeypatch, db, model)
+    drain()
+    assert model.calls == 1
+    assert db.mode == "human"
+    return [item["body"] for item in sender.sent]
+
+
+CLEAR = [
+    # reported by the A+B review as answered in Portuguese
+    ("es", "Aceptan tarjeta de crédito?"),
+    ("es", "Pueden venir mañana por la tarde?"),
+    ("en", "Do you accept credit cards?"),
+    ("en", "Water drips every time it rains"),
+    # Portuguese controls
+    ("pt", "Vocês aceitam cartão de crédito?"),
+    ("pt", "Podem vir amanhã à tarde?"),
+    ("pt", "A água pinga toda vez que chove"),
+    # further cases
+    ("es", "Cuánto cuesta la instalación?"),
+    ("es", "Se moja la sala cuando llueve"),
+    ("en", "How much does the installation cost?"),
+    ("en", "My ceiling is leaking"),
+    ("pt", "Quanto custa a instalação?"),
+]
+
+
+@pytest.mark.parametrize(("language", "body"), CLEAR)
+def test_notice_follows_the_language_of_a_clear_message(monkeypatch, language, body):
+    db = Db(language, current=body)
+    assert notice_for(monkeypatch, db) == [NOTICE[language]]
+
+
+AMBIGUOUS = ["ok", "OK!", "2", "1500"]
+OTHER = {"pt": "es", "es": "en", "en": "es"}
+
+
+@pytest.mark.parametrize("current", AMBIGUOUS)
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_ambiguous_reply_uses_the_earlier_customer_turn(monkeypatch, language, current):
+    other = QUESTION[OTHER[language]]
+    db = Db(
+        language,
+        current=current,
+        before=[("customer", QUESTION[language]), ("agent", other), ("user", other)],
+        after=[("customer", other)],
+    )
+    assert notice_for(monkeypatch, db) == [NOTICE[language]]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_an_earlier_ambiguous_turn_is_passed_over(monkeypatch, language):
+    before = [("customer", QUESTION[language]), ("customer", "ok")]
+    db = Db(language, current="2", before=before)
+    assert notice_for(monkeypatch, db) == [NOTICE[language]]
+
+
+@pytest.mark.parametrize("current", ["ok", "2"])
+@pytest.mark.parametrize("language", ["es", "en"])
+def test_without_an_earlier_customer_turn_others_do_not_set_the_language(
+    monkeypatch, language, current
+):
+    """Model, seller and later turns are ignored, so the default Portuguese stays."""
+    text = QUESTION[language]
+    db = Db(
+        "pt",
+        current=current,
+        before=[("agent", text), ("user", text)],
+        after=[("customer", text)],
+    )
+    assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+
+
+@pytest.mark.parametrize(("language", "earlier"), [("pt", "es"), ("es", "en"), ("en", "pt")])
+def test_clear_current_language_beats_the_history(monkeypatch, language, earlier):
+    db = Db(language, before=[("customer", QUESTION[earlier])])
+    assert notice_for(monkeypatch, db) == [NOTICE[language]]
+
+
+@pytest.mark.parametrize("change", ["opt-out", "window-closed"])
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_queued_notice_is_not_sent_after_opt_out_or_closed_window(monkeypatch, language, change):
+    db = Db(language)
+    step, drain, sender = worker(monkeypatch, db, Model(INVALID["not-json"]))
+    assert step()
+    assert [m["status"] for m in db.outbound()] == ["queued"]
+    if change == "opt-out":
+        db.opted_out_at = datetime.now(UTC)
+    else:
+        db.last_inbound_at = datetime.now(UTC) - timedelta(hours=25)
+    drain()
+    assert sender.sent == []
+    assert [m["status"] for m in db.outbound()] == ["failed"]
+    assert db.mode == "human"
