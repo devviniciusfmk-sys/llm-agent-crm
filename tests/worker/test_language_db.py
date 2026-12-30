@@ -36,7 +36,7 @@ class _Model:
 
     def complete(self, messages):
         body = json.loads(messages[-1]["content"])["customer_message"]
-        answer = {"intent": "other", "reply": None, "handoff": True}
+        answer = {"intent": "other", "reply": None, "handoff": True, "customer_request": "none"}
         if self.report:
             answer["language"] = next(language for text, language, _ in SENTENCES if text == body)
         return json.dumps(answer)

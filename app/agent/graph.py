@@ -39,6 +39,11 @@ Never mark a deal won or lost, never grant a discount, never promise a deadline:
 You change nothing yourself. You may request changes, each with evidence_quote copied character by character
 from a customer message and that message's id in evidence_message_id.
 Allowed actions: move_stage (stage_key: new, qualifying, proposal, negotiation) and set_value (value_cents).
+Set customer_request on every answer. Use none when the customer did not ask to register,
+change or schedule anything. Use change when they asked to register or change a deal, a proposal
+or their data. Use follow_up when they asked for a later contact, with follow_up_title and
+follow_up_in_hours. Never say in reply that something was registered, scheduled or changed:
+the system writes that sentence after it saves.
 Return only a JSON object that follows this JSON Schema:
 """
 
@@ -194,15 +199,15 @@ def _grounded(output: ModelOutput, passages: list[Passage]) -> ModelOutput:
     unanswered = (
         reply is None and output.intent in ("sales_interest", "support") and not output.changes
     )
-    # A missing field means the model did not say. The sentence below is the code's, so it is
-    # "none" and can be sent. A half follow-up still wins over that, and over none or change.
-    customer_request = output.customer_request
+    # Same rule as language: a field the model did not send is not the default.
+    # Null is not none either. Opt-out and human_handoff return above and skip this.
+    named = "customer_request" in output.model_fields_set and output.customer_request is not None
+    customer_request = output.customer_request if named else None
     if unbacked or unanswered:
         reply, ids, handoff = DONT_KNOW[output.language], [], True
-        if customer_request is None:
-            customer_request = "none"
     title = (output.follow_up_title or "").strip() or None
     hours = output.follow_up_in_hours
+    # One half of a follow-up is still a follow-up, even when the field was missing, none or change.
     if (title is None) ^ (hours is None):
         customer_request = "follow_up"
     if title is None or hours is None:

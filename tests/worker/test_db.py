@@ -575,11 +575,17 @@ def test_model_and_policy_handoff_uses_the_customer_language(database_url):
                         "language": language,
                         "reply": replies[language],
                         "source_chunk_ids": [1],
+                        "customer_request": "none",
                     },
                     ensure_ascii=False,
                 )
             return json.dumps(
-                {"intent": "support", "reply": "Claro.", "source_chunk_ids": [99]},
+                {
+                    "intent": "support",
+                    "reply": "Claro.",
+                    "source_chunk_ids": [99],
+                    "customer_request": "none",
+                },
                 ensure_ascii=False,
             )
 
@@ -1778,19 +1784,53 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
 
 @pytest.mark.known_limit
 def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_url):
-    """Explicit none still sends a claim the list misses. Absent and null call a person."""
+    """Explicit none. The frozen list misses this sentence, so the model text is sent."""
     import json
 
     from app.agent.graph import GraphAgent
     from contracts.interfaces import Passage
 
-    none_body = "qual e a garantia dos paineis"
+    phone = "+5511977810203"
+
+    class _Search:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            return json.dumps(
+                {
+                    "intent": "support",
+                    "language": "pt",
+                    "reply": _MISSED,
+                    "source_chunk_ids": [6],
+                    "customer_request": "none",
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        _seed(conn, "qual e a garantia dos paineis", phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 2, search=_Search()) == 2
+        sent, sent_mode, sent_count = _out_mode(conn, phone)
+        assert sent_count == 1
+        assert sent["body"] == _MISSED
+        assert sent_mode == "agent"
+
+
+def test_a_missing_customer_request_calls_a_person(database_url):
+    """Absent and null are not none. The fixed handoff sentence goes out, not the model text."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
     absent_body = "qual e a garantia do inversor"
     null_body = "qual e a garantia da estrutura"
-    none_phone = "+5511977810203"
     absent_phone = "+5511977810207"
     null_phone = "+5511977810208"
-    field = {none_body: "none", absent_body: "omit", null_body: None}
+    field = {absent_body: "omit", null_body: None}
 
     class _Search:
         def find(self, question, *, limit=5):
@@ -1811,15 +1851,10 @@ def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_ur
             return json.dumps(data, ensure_ascii=False)
 
     with connect(database_url) as conn:
-        _seed(conn, none_body, phone=none_phone)
         _seed(conn, absent_body, phone=absent_phone)
         _seed(conn, null_body, phone=null_phone)
         conn.commit()
-        assert _drain(conn, GraphAgent(_Model()), 6, search=_Search()) == 6
-        sent, sent_mode, sent_count = _out_mode(conn, none_phone)
-        assert sent_count == 1
-        assert sent["body"] == _MISSED
-        assert sent_mode == "agent"
+        assert _drain(conn, GraphAgent(_Model()), 4, search=_Search()) == 4
         for phone in (absent_phone, null_phone):
             outbound, mode, count = _out_mode(conn, phone)
             deals, proposals = _counts(conn, phone)

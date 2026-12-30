@@ -30,5 +30,13 @@ class ModelOutput(BaseModel):
     follow_up_title: str | None = Field(default=None, max_length=200)
     follow_up_in_hours: StrictInt | None = Field(default=None, ge=1, le=720)
     handoff: StrictBool = False
-    # Missing and null mean the model did not say. "none" means it said there was no write.
-    customer_request: CustomerRequest | None = None
+    # Missing and null are not none. The description is part of the schema sent to the model.
+    customer_request: CustomerRequest | None = Field(
+        default=None,
+        description=(
+            "none: the customer asked for no registration, change or follow-up. "
+            "change: they asked to register or change a deal, a proposal or their data. "
+            "follow_up: they asked to be contacted later. "
+            "The reply must not say that anything was registered, scheduled or changed."
+        ),
+    )

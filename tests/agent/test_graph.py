@@ -237,6 +237,29 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     )
     assert half_omitted.customer_request == "follow_up"
     assert half_omitted.follow_up_in_hours is None
+    raw = ModelOutput.model_validate_json(
+        '{"intent": "support", "reply": "São 12 anos.", "source_chunk_ids": [7]}'
+    )
+    assert "customer_request" not in raw.model_fields_set
+    assert _grounded(raw, [PASSAGE]).customer_request is None
+    named = ModelOutput.model_validate_json(
+        '{"intent": "support", "reply": "São 12 anos.", "source_chunk_ids": [7],'
+        ' "customer_request": "none"}'
+    )
+    assert _grounded(named, [PASSAGE]).customer_request == "none"
+
+
+def test_the_prompt_names_customer_request():
+    from app.agent.graph import SYSTEM_PROMPT
+    from app.agent.output import ModelOutput
+
+    schema = ModelOutput.model_json_schema()
+    description = schema["properties"]["customer_request"]["description"]
+    for word in ("none", "change", "follow_up"):
+        assert word in SYSTEM_PROMPT
+        assert word in description
+    assert "registered" in SYSTEM_PROMPT
+    assert "registered" in description
 
 
 def test_half_a_follow_up_is_dropped():
