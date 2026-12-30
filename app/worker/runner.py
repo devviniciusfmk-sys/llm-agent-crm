@@ -6,10 +6,13 @@ import logging
 from app.worker.policy import (
     Plan,
     Settings,
+    asks_for_attendant,
     backoff_delay,
-    block_reason,
+    confirm_marked,
     delivery_target,
-    keep_handoff_mark,
+    keep_retry_note,
+    notice_marked,
+    outbound_block,
     plan_from_agent,
     plan_without_agent,
     should_call_agent,
@@ -113,7 +116,13 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
             if fresh is None:
                 mark_dead(conn, job, "message missing")
                 return
-            plan = _plan(fresh, rule, result)
+            plan = _plan(
+                fresh,
+                rule,
+                result,
+                confirm=_should_confirm(job, fresh, rule),
+                release=_should_release(job, fresh, rule),
+            )
             rows: list[dict] = []
             if plan.outbound is not None:
                 chunks = load_chunks(conn, plan.outbound.chunk_ids)
@@ -133,11 +142,23 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
         _retry(conn, job, settings, str(exc), hand_off=False)
 
 
-def _plan(state: dict, rule: str | None, result) -> Plan:
+def _plan(state: dict, rule: str | None, result, confirm: bool = False, release: bool = False) -> Plan:
     if result is None:
-        return plan_without_agent(opted_out=state["opted_out"], mode=state["mode"], rule=rule)
+        return plan_without_agent(
+            opted_out=state["opted_out"],
+            mode=state["mode"],
+            rule=rule,
+            body=state["body"],
+            confirm=confirm,
+            release=release,
+        )
     if state["opted_out"] or state["mode"] != "agent":
-        return plan_without_agent(opted_out=state["opted_out"], mode=state["mode"], rule=None)
+        return plan_without_agent(
+            opted_out=state["opted_out"],
+            mode=state["mode"],
+            rule=None,
+            body=state["body"],
+        )
     return plan_from_agent(
         result,
         open_deal=state["open_deal"],
@@ -160,7 +181,10 @@ def _process_send(conn, job, sender, settings: Settings) -> None:
             if row["status"] != "queued":
                 mark_done(conn, job, f"not queued: {row['status']}")
                 return
-            reason = block_reason(
+            note = job.get("last_error")
+            reason = outbound_block(
+                confirming=confirm_marked(note),
+                releasing=notice_marked(note),
                 opted_out_at=row["opted_out_at"],
                 mode=row["mode"],
                 author=row["author"],
@@ -217,7 +241,7 @@ def _retry(conn, job, settings: Settings, error: str, *, hand_off: bool, dead_on
                 mark_dead(conn, job, error)
             return
         delay = backoff_delay(job["attempts"], settings.backoff_base_seconds)
-        release_retry(conn, job, delay, keep_handoff_mark(job.get("last_error"), error))
+        release_retry(conn, job, delay, keep_retry_note(job.get("last_error"), error))
 
 
 def _give_up_send(conn, job, error: str) -> None:
@@ -243,6 +267,26 @@ def _close_without_effect(conn, job, error: str) -> None:
                 mark_done(conn, job, error)
     except LostLock:
         log.info("job %s lost its lock", job["id"])
+
+
+def _should_confirm(job: dict, state: dict, rule: str | None) -> bool:
+    """The arrival mark covers a chat a person already holds. A fresh agent chat too."""
+    if rule != "opt_out":
+        return False
+    if confirm_marked(job.get("last_error")):
+        return True
+    return not state["opted_out"] and state["mode"] == "agent"
+
+
+def _should_release(job: dict, state: dict, rule: str | None) -> bool:
+    """One notice for the message that asked for a person. A later message has no mark."""
+    if state["opted_out"] or rule != "human_handoff":
+        return False
+    if not asks_for_attendant(state["body"]):
+        return False
+    if notice_marked(job.get("last_error")):
+        return True
+    return state["mode"] == "agent"
 
 
 def _rule_for(fixed_rule, body: str):

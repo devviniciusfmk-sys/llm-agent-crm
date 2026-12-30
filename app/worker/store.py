@@ -9,7 +9,9 @@ from psycopg.types.json import Jsonb
 
 from app.agent.policy import confirmation_for_saved, handoff_when_unrecorded
 from app.worker.policy import (
+    CONFIRM_MARK,
     HANDOFF_MARK,
+    NOTICE_MARK,
     DealSnapshot,
     MessageSnap,
     OutboundSpec,
@@ -529,7 +531,14 @@ def _insert_task(conn, deal_id: int, task: TaskSpec) -> None:
 
 def _enqueue_reply(conn, conversation_id: int, plan: Plan, sources: list[dict]) -> None:
     assert plan.outbound is not None
-    note = HANDOFF_MARK if plan.handoff_after_send else None
+    if plan.handoff_after_send:
+        note = HANDOFF_MARK
+    elif plan.confirm_opt_out:
+        note = CONFIRM_MARK
+    elif plan.release_notice:
+        note = NOTICE_MARK
+    else:
+        note = None
     created = conn.execute(
         """
         INSERT INTO messages (conversation_id, direction, author, body, status, sources)

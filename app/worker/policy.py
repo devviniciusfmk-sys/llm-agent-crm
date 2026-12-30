@@ -4,13 +4,18 @@ The database applies these results. Nothing here opens a connection.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Literal
 
-from app.agent.policy import handoff_when_unrecorded
+from app.agent.policy import customer_language, handoff_when_unrecorded
+from app.rules import HUMAN_REQUEST, MEDIA_BODY
 from contracts.interfaces import AgentResult
 
 HANDOFF_MARK = "after_send=handoff"
+CONFIRM_MARK = "opt_out_confirm"
+NOTICE_MARK = "attendant_notice"
 QUOTE_LIMIT = 200
 
 
@@ -93,6 +98,8 @@ class Plan:
     set_opted_out: bool = False
     mode_human: bool = False
     handoff_after_send: bool = False
+    confirm_opt_out: bool = False
+    release_notice: bool = False
     create_deal: bool = False
     deal_id: int | None = None
     proposals: tuple[ProposalSpec, ...] = ()
@@ -227,6 +234,171 @@ def keep_handoff_mark(last_error: str | None, error: str | None) -> str | None:
     return error
 
 
+def confirm_marked(last_error: str | None) -> bool:
+    return bool(last_error) and (
+        last_error == CONFIRM_MARK or last_error.startswith(CONFIRM_MARK + " ")
+    )
+
+
+def notice_marked(last_error: str | None) -> bool:
+    return bool(last_error) and (
+        last_error == NOTICE_MARK or last_error.startswith(NOTICE_MARK + " ")
+    )
+
+
+def keep_retry_note(last_error: str | None, error: str | None) -> str | None:
+    """A retry keeps the handoff mark, the opt-out confirmation or the attendant notice."""
+    if handoff_marked(last_error):
+        return keep_handoff_mark(last_error, error)
+    if confirm_marked(last_error):
+        if error:
+            return f"{CONFIRM_MARK} {error}"
+        return CONFIRM_MARK
+    if notice_marked(last_error):
+        if error:
+            return f"{NOTICE_MARK} {error}"
+        return NOTICE_MARK
+    return error
+
+
+def expired_send_leaves_human(last_error: str | None) -> bool:
+    """A failed confirmation does not move the chat. The notice already did."""
+    return handoff_marked(last_error)
+
+
+def outbound_block(
+    *,
+    confirming: bool,
+    releasing: bool = False,
+    opted_out_at: datetime | None,
+    mode: str,
+    author: str,
+    last_inbound_at: datetime | None,
+    now: datetime,
+    window: timedelta | None = None,
+) -> str | None:
+    """The opt-out confirmation may leave after the contact is already out.
+
+    It may also leave when a person already holds the chat. The one attendant
+    notice may leave after that move. Every other automatic message stays
+    blocked. A closed window still blocks both.
+    """
+    reason = block_reason(
+        opted_out_at=opted_out_at,
+        mode=mode,
+        author=author,
+        last_inbound_at=last_inbound_at,
+        now=now,
+        window=window,
+    )
+    if confirming and reason in ("opted_out", "wrong_mode"):
+        if not window_open(last_inbound_at, now, window):
+            return "window_closed"
+        return None
+    if releasing and reason == "wrong_mode":
+        if not window_open(last_inbound_at, now, window):
+            return "window_closed"
+        return None
+    return reason
+
+
+# One short confirmation. No price, no product, no second sentence of sales.
+_CONFIRM = {
+    "pt": "Certo. Você não vai receber mais mensagens.",
+    "es": "Listo. No va a recibir más mensajes.",
+    "en": "All set. You will not get more messages.",
+}
+# Fixed notice. A person will take the chat. No deadline.
+_ATTENDANT = {
+    "pt": "Uma pessoa da equipe vai atender.",
+    "es": "Una persona del equipo va a atender.",
+    "en": "Someone from the team will take care of this.",
+}
+_WORD = re.compile(r"[^\W\d_]+")
+_EN_COMMAND = frozenset({"stop", "unsubscribe"})
+_ES_COMMAND = frozenset({"baja", "salir"})
+_PT_HINT = frozenset(
+    {"nao", "não", "quero", "parar", "pare", "mensagem", "mensagens", "lista"}
+)
+
+
+def client_language(body: str | None) -> Literal["pt", "es", "en"]:
+    """Language of this message. It does not decide opt-out or handoff.
+
+    A one-word English or Spanish command is enough. The shared word list misses
+    those commands, so they are named here. Everything else uses the reader that
+    already ships on this base.
+    """
+    raw = body or ""
+    if "¿" in raw or "¡" in raw:
+        return "es"
+    words = set(_WORD.findall(raw.casefold()))
+    if words & _ES_COMMAND:
+        return "es"
+    if words & _EN_COMMAND and not (words & _PT_HINT):
+        return "en"
+    return customer_language(raw)
+
+
+def opt_out_confirmation(body: str) -> str:
+    """The single confirmation for a command the rule already accepted."""
+    return _CONFIRM[client_language(body)]
+
+
+def attendant_notice(body: str | None) -> str:
+    """Fixed notice that a person will take the chat. No deadline and no offer."""
+    return _ATTENDANT[client_language(body)]
+
+
+def asks_for_attendant(body: str | None) -> bool:
+    """True when the existing attendant phrase matches. Media and an exit doubt do not."""
+    if not body or body.strip().casefold() in MEDIA_BODY:
+        return False
+    return HUMAN_REQUEST.search(body) is not None
+
+
+def defer_human_mode(
+    *,
+    rule: str | None,
+    conflict: bool,
+    handoff: bool,
+    already_out: bool,
+    mode: str,
+    body: str | None,
+) -> bool:
+    """The chat moves to a person on arrival, including an attendant request.
+
+    The one notice is allowed through wrong_mode afterwards. Media, an exit
+    doubt, a conflict and someone already out also move on arrival and get no
+    new sentence, so a later message cannot be answered by the agent.
+    """
+    del rule, conflict, handoff, already_out, mode, body
+    return False
+
+
+def arrival_note(
+    *,
+    fresh_opt_out: bool,
+    rule: str | None,
+    body: str | None,
+    mode: str,
+    conflict: bool,
+    already_out: bool,
+) -> str | None:
+    """Mark the inbound job once. A repeat has no mark and stays silent."""
+    if fresh_opt_out:
+        return CONFIRM_MARK
+    if (
+        rule == "human_handoff"
+        and mode == "agent"
+        and not conflict
+        and not already_out
+        and asks_for_attendant(body)
+    ):
+        return NOTICE_MARK
+    return None
+
+
 def should_call_agent(*, opted_out: bool, mode: str, rule: str | None) -> bool:
     if opted_out or mode != "agent":
         return False
@@ -241,17 +413,39 @@ def _known_rule(rule: str | None) -> str | None:
     return None
 
 
-def plan_without_agent(*, opted_out: bool, mode: str, rule: str | None) -> Plan:
-    """Fixed rules never get an automatic reply.
+def plan_without_agent(
+    *,
+    opted_out: bool,
+    mode: str,
+    rule: str | None,
+    body: str | None = None,
+    confirm: bool = False,
+    release: bool = False,
+) -> Plan:
+    """A clear opt-out confirms once. An attendant request notifies once.
 
-    The first clear opt-out only records the date and leaves the current mode.
-    The next message, while that date is set, moves the conversation to a person.
+    confirm is true only for the message that unsubscribed. A later command,
+    and anyone already out, gets no text. release is true only for the message
+    that moved the chat from the agent to a person because the customer asked
+    for one. Media and an exit doubt stay silent. The model is not involved.
     """
     rule = _known_rule(rule)
-    if opted_out:
+    if release and rule == "human_handoff" and not opted_out:
+        return Plan(
+            mode_human=True,
+            release_notice=True,
+            outbound=OutboundSpec(body=attendant_notice(body), chunk_ids=()),
+        )
+    if opted_out and not confirm:
         return Plan(mode_human=True)
     if rule == "opt_out":
-        return Plan(set_opted_out=True)
+        if not confirm:
+            return Plan(set_opted_out=not opted_out)
+        return Plan(
+            set_opted_out=not opted_out,
+            confirm_opt_out=True,
+            outbound=OutboundSpec(body=opt_out_confirmation(body or ""), chunk_ids=()),
+        )
     if rule == "human_handoff" or mode == "human":
         return Plan(mode_human=True)
     return Plan()

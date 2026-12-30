@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 
 from app.inbound.parse import Inbound
 from app.rules import fixed_rule
+from app.worker.policy import arrival_note, defer_human_mode
 
 
 class MissingDatabase(Exception):
@@ -27,7 +28,7 @@ def store_messages(items: list[Inbound]) -> int:
 
 def _store_one(conn: psycopg.Connection, cur: psycopg.Cursor, item: Inbound) -> int:
     contact_id, conflict, already_out = _contact(conn, cur, item)
-    conversation_id = _conversation(cur, contact_id)
+    conversation_id, mode = _conversation(cur, contact_id)
     cur.execute(
         """
         INSERT INTO messages (
@@ -48,7 +49,8 @@ def _store_one(conn: psycopg.Connection, cur: psycopg.Cursor, item: Inbound) -> 
     )
     rule = fixed_rule(item.body)
     # Two different people sharing one payload are not merged, and neither is unsubscribed.
-    if rule == "opt_out" and not conflict:
+    fresh_opt_out = rule == "opt_out" and not conflict and not already_out
+    if fresh_opt_out:
         cur.execute(
             """
             UPDATE contacts
@@ -58,19 +60,37 @@ def _store_one(conn: psycopg.Connection, cur: psycopg.Cursor, item: Inbound) -> 
             (contact_id,),
         )
     # A later message from someone who left calls a person and stays opted out.
+    # The move happens now. The worker still sends the one notice or confirmation.
     call_person = conflict or item.handoff or rule == "human_handoff" or already_out
-    if call_person:
+    if call_person and not defer_human_mode(
+        rule=rule,
+        conflict=conflict,
+        handoff=item.handoff,
+        already_out=already_out,
+        mode=mode,
+        body=item.body,
+    ):
         cur.execute(
             "UPDATE conversations SET mode = 'human' WHERE id = %s",
             (conversation_id,),
         )
     cur.execute(
         """
-        INSERT INTO jobs (kind, message_id)
-        VALUES ('process_inbound', %s)
+        INSERT INTO jobs (kind, message_id, last_error)
+        VALUES ('process_inbound', %s, %s)
         ON CONFLICT (kind, message_id) DO NOTHING
         """,
-        (inserted["id"],),
+        (
+            inserted["id"],
+            arrival_note(
+                fresh_opt_out=fresh_opt_out,
+                rule=rule,
+                body=item.body,
+                mode=mode,
+                conflict=conflict,
+                already_out=already_out,
+            ),
+        ),
     )
     return 1
 
@@ -151,21 +171,22 @@ def _lock(cur: psycopg.Cursor, column: str, value: str | None) -> dict | None:
     return cur.fetchone()
 
 
-def _conversation(cur: psycopg.Cursor, contact_id: int) -> int:
+def _conversation(cur: psycopg.Cursor, contact_id: int) -> tuple[int, str]:
     cur.execute(
         """
         INSERT INTO conversations (contact_id)
         VALUES (%s)
         ON CONFLICT (contact_id) DO NOTHING
-        RETURNING id
+        RETURNING id, mode
         """,
         (contact_id,),
     )
     row = cur.fetchone()
     if row is not None:
-        return row["id"]
+        return row["id"], row["mode"]
     cur.execute(
-        "SELECT id FROM conversations WHERE contact_id = %s FOR UPDATE",
+        "SELECT id, mode FROM conversations WHERE contact_id = %s FOR UPDATE",
         (contact_id,),
     )
-    return cur.fetchone()["id"]
+    row = cur.fetchone()
+    return row["id"], row["mode"]
