@@ -21,7 +21,14 @@ from app.worker import runner, store
 from contracts.interfaces import AgentResult, Passage, Turn
 from tests.agent.test_source_backed_reply import answer, plain
 from tests.worker.test_conflict_wiring import Cursor
-from tests.worker.test_source_wiring import CHUNK, SourceConn, person_called, run, turn_state
+from tests.worker.test_source_wiring import (
+    CHUNK,
+    INTENTS,
+    SourceConn,
+    person_called,
+    run,
+    turn_state,
+)
 
 PATHS = ["graph", "worker"]
 LANGUAGES = ["pt", "es", "en"]
@@ -256,16 +263,17 @@ CONDITIONED = {
 
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("path", PATHS)
-def test_last_sentence_goes_out_with_the_condition_before_it(monkeypatch, path, language):
+@pytest.mark.parametrize("intent", INTENTS)
+def test_last_sentence_goes_out_with_the_condition_before_it(monkeypatch, intent, path, language):
     condition, fact = CONDITIONED[language]
     body = f"{condition} {fact}"
     if path == "graph":
-        result = answer(language, fact, body)
+        result = answer(language, fact, body, intent=intent)
         assert result.reply == body
         assert result.source_chunk_ids == (CHUNK,)
         assert not result.handoff
         return
-    plan, sources, conn = run(monkeypatch, language, "support", fact, body, (CHUNK,))
+    plan, sources, conn = run(monkeypatch, language, intent, fact, body, (CHUNK,))
     assert conn.queued == [body]
     assert plan.outbound is not None and plan.outbound.chunk_ids == (CHUNK,)
     assert [item["chunk_id"] for item in sources] == [CHUNK]
@@ -293,7 +301,8 @@ TITLE = {"pt": "Aceitam cartão?", "es": "¿Aceptan tarjeta?", "en": "Do you tak
     ids=["pt", "es", "en-course", "en-we-do"],
 )
 @pytest.mark.parametrize("path", PATHS)
-def test_a_lone_affirmative_body_confirms_nothing(monkeypatch, path, language, body):
+@pytest.mark.parametrize("intent", INTENTS)
+def test_a_lone_affirmative_body_confirms_nothing(monkeypatch, intent, path, language, body):
     title, question = TITLE[language], ASKED[language]
     cited = (CHUNK,)
 
@@ -304,7 +313,7 @@ def test_a_lone_affirmative_body_confirms_nothing(monkeypatch, path, language, b
     if path == "graph":
         raw = json.dumps(
             {
-                "intent": "support",
+                "intent": intent,
                 "language": language,
                 "reply": body,
                 "source_chunk_ids": list(cited),
@@ -331,7 +340,7 @@ def test_a_lone_affirmative_body_confirms_nothing(monkeypatch, path, language, b
         class Agent:
             def answer(self, history, deal, search) -> AgentResult:
                 return AgentResult(
-                    intent="support",
+                    intent=intent,
                     reply=body,
                     source_chunk_ids=cited,
                     language=language,
