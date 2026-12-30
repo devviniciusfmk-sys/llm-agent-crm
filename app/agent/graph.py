@@ -122,7 +122,15 @@ class GraphAgent:
         """
         intent = self._label(state["question"])
         if intent == "human_handoff":
-            return {"output": ModelOutput(intent=intent), "passages": []}
+            from app.agent.policy import customer_language  # block B2
+
+            # No model call, so the default language would always be Portuguese.
+            return {
+                "output": ModelOutput(
+                    intent=intent, language=customer_language(state["question"])
+                ),
+                "passages": [],
+            }
         return {}
 
     def _retrieve(self, state: _State) -> _State:
@@ -158,7 +166,14 @@ class GraphAgent:
             raise AgentUnavailable("model answer does not follow the schema") from None
 
     def _check(self, state: _State) -> _State:
-        output = _grounded(state["output"], state["passages"])
+        output = state["output"]
+        if output.language == "pt":
+            from app.agent.policy import customer_language  # block B2
+
+            detected = customer_language(state["question"])
+            if detected != "pt":
+                output = output.model_copy(update={"language": detected})
+        output = _grounded(output, state["passages"])
         result = self._guard(output, state["history"], state["deal"])
         if result.reply != output.reply:
             # The policy wrote its own text, so the documents do not back it.

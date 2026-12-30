@@ -30,6 +30,15 @@ _PROPOSAL_ACK = {
     "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
     "en": "I noted the request and left the suggestion for a person to confirm.",
 }
+# Words that do not appear in an ordinary Portuguese sentence of this CRM.
+_SPANISH_TEXT = re.compile(
+    r"\b(quiero|necesito|hablar|asesor|gracias|hola|usted|buenos|puede)\b",
+    re.IGNORECASE,
+)
+_ENGLISH_TEXT = re.compile(
+    r"\b(speak|talk|please|person|someone|hello|need)\b",
+    re.IGNORECASE,
+)
 
 _DISCOUNT_GRANT = re.compile(
     r"("
@@ -151,10 +160,11 @@ def apply_policy(
     language: str = "pt",
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
+    spoken = handoff_language(language, history)
     if intent == "opt_out":
         return _silent(intent, source_chunk_ids, handoff=False)
     if intent == "human_handoff":
-        return _silent(intent, (), handoff=True, reply=_handoff_reply(language))
+        return _silent(intent, (), handoff=True, reply=_handoff_reply(spoken))
 
     kept: list[ProposedChange] = []
     records: list[ProposalRecord] = []
@@ -171,14 +181,14 @@ def apply_policy(
         records.append(decision.record)
 
     if _reply_must_stop(reply):
-        reply = _handoff_reply(language)
+        reply = _handoff_reply(spoken)
         handoff = True
     # What remains after the refusal, not what the model asked for.
     # Nothing left and no text calls a person. A kept change with no text is only a confirmation
     # when nobody has to take over. A discount, a close, a deadline or a person request is not that.
     if not (reply and reply.strip()):
         if handoff or not kept:
-            reply = _handoff_reply(language)
+            reply = _handoff_reply(spoken)
             handoff = True
         else:
             reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
@@ -200,6 +210,26 @@ class _Decision:
     change: ProposedChange | None = None
     record: ProposalRecord | None = None
     reason: str | None = None
+
+
+def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
+    """Language of the customer message when the model was not asked."""
+    sample = text or ""
+    if _SPANISH_TEXT.search(sample):
+        return "es"
+    if _ENGLISH_TEXT.search(sample):
+        return "en"
+    return "pt"
+
+
+def handoff_language(language: str | None, history: Sequence[Turn]) -> str:
+    """An explicit es/en choice wins. Otherwise read the customer message."""
+    if language in _HANDOFF_REPLY and language != "pt":
+        return language
+    for turn in reversed(history):
+        if turn.author == "customer":
+            return customer_language(turn.body)
+    return "pt"
 
 
 def _handoff_reply(language: str | None) -> str:

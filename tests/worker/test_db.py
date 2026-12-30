@@ -386,6 +386,335 @@ def test_handoff_is_sent_in_the_customer_language(database_url):
                 assert portuguese not in outbound["body"]
 
 
+PT_HANDOFF = "Vou chamar uma pessoa da equipe para cuidar disso."
+ES_HANDOFF = "Voy a llamar a una persona del equipo para ocuparse de esto."
+EN_HANDOFF = "I will call someone from the team to take care of this."
+_HANDOFF_TEXT = {"pt": PT_HANDOFF, "es": ES_HANDOFF, "en": EN_HANDOFF}
+
+
+def _out_mode(conn, phone: str):
+    outbound = conn.execute(
+        """
+        SELECT m.body, m.status
+        FROM messages AS m
+        JOIN conversations AS c ON c.id = m.conversation_id
+        JOIN contacts AS ct ON ct.id = c.contact_id
+        WHERE ct.phone = %s AND m.direction = 'out'
+        """,
+        (phone,),
+    ).fetchone()
+    mode = conn.execute(
+        """
+        SELECT c.mode
+        FROM conversations AS c
+        JOIN contacts AS ct ON ct.id = c.contact_id
+        WHERE ct.phone = %s
+        """,
+        (phone,),
+    ).fetchone()["mode"]
+    count = conn.execute(
+        """
+        SELECT count(*) AS n
+        FROM messages AS m
+        JOIN conversations AS c ON c.id = m.conversation_id
+        JOIN contacts AS ct ON ct.id = c.contact_id
+        WHERE ct.phone = %s AND m.direction = 'out'
+        """,
+        (phone,),
+    ).fetchone()["n"]
+    return outbound, mode, count
+
+
+def _drain(conn, agent, limit: int, *, rule=_rule, search=None):
+    worked = 0
+    while _run(conn, agent, rule=rule, search=search):
+        worked += 1
+        assert worked <= limit
+    return worked
+
+
+def test_person_request_outside_the_fixed_rule_uses_the_customer_language(database_url):
+    """Graph label, no model: the sent sentence and the mode come from the database."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from app.rules import fixed_rule
+
+    # These miss the fixed rule, so the label settles them before the model.
+    routes = {
+        "+5511977100001": ("quero falar com vendedor", "pt"),
+        "+5511977100002": ("Quiero hablar con una persona", "es"),
+        "+5511977100003": ("I need to speak to a person", "en"),
+        "+5511977100004": ("Talk to a person please", "en"),
+        "+5511977100005": ("Necesito hablar con un humano", "es"),
+        "+5511977100006": ("Quiero hablar con un asesor", "es"),
+    }
+
+    class _Model:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, messages):
+            self.calls += 1
+            return json.dumps({"intent": "other", "language": "pt", "reply": "nao devia"})
+
+    model = _Model()
+    with connect(database_url) as conn:
+        for phone, (body, _language) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(model), 12, rule=fixed_rule) == 12
+        assert model.calls == 0
+        for phone, (_body, language) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == _HANDOFF_TEXT[language]
+            assert mode == "human"
+
+
+def test_model_and_policy_handoff_uses_the_customer_language(database_url):
+    """Model intent, omitted language, handoff flag, forbidden reply, and an unbacked answer."""
+    import json
+
+    from app.agent.graph import DONT_KNOW, GraphAgent
+
+    routes = {
+        "+5511977200001": ("pode revisar o pedido do telhado", "human", "pt"),
+        "+5511977200002": ("Puede revisar el pedido del techo", "human", "es"),
+        "+5511977200003": ("Please review the roof order", "human", "en"),
+        "+5511977200004": ("pode revisar a papelada do telhado", "unknown", "pt"),
+        "+5511977200005": ("Necesito revisar el pedido del techo", "unknown", "es"),
+        "+5511977200006": ("Please review the roof paperwork", "unknown", "en"),
+        "+5511977200007": ("quero uma proposta para o telhado", "flag", "pt"),
+        "+5511977200008": ("Necesito una propuesta para el techo", "flag", "es"),
+        "+5511977200009": ("I need a quote for the shed", "flag", "en"),
+        "+5511977200010": ("pode revisar o orcamento do telhado", "discount", "pt"),
+        "+5511977200011": ("Necesito revisar el presupuesto", "discount", "es"),
+        "+5511977200012": ("Please review the roof price", "discount", "en"),
+        "+5511977200013": ("pode explicar o telhado", "unsure", "pt"),
+        "+5511977200014": ("Necesito una explicacion del techo", "unsure", "es"),
+        "+5511977200015": ("Please explain the roof", "unsure", "en"),
+    }
+    replies = {
+        "pt": "Te dou 10% de desconto.",
+        "es": "Hay un descuento de 10 hoy.",
+        "en": "I will give you a discount.",
+    }
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            kind, language = next(
+                (item[1], item[2]) for item in routes.values() if item[0] == body
+            )
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            if kind == "human":
+                return json.dumps(
+                    {"intent": "human_handoff", "language": language, "reply": None},
+                    ensure_ascii=False,
+                )
+            if kind == "unknown":
+                # Language omitted on purpose: the customer text has to decide.
+                return json.dumps(
+                    {
+                        "intent": "support",
+                        "reply": None,
+                        "changes": [
+                            {
+                                "action": "move_stage",
+                                "stage_key": "arquivo",
+                                "evidence_message_id": turn["message_id"],
+                                "evidence_quote": body,
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                )
+            if kind == "flag":
+                return json.dumps(
+                    {
+                        "intent": "sales_interest",
+                        "language": language,
+                        "reply": None,
+                        "handoff": True,
+                        "changes": [
+                            {
+                                "action": "move_stage",
+                                "stage_key": "proposal",
+                                "evidence_message_id": turn["message_id"],
+                                "evidence_quote": body,
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                )
+            if kind == "discount":
+                return json.dumps(
+                    {
+                        "intent": "support",
+                        "language": language,
+                        "reply": replies[language],
+                        "source_chunk_ids": [1],
+                    },
+                    ensure_ascii=False,
+                )
+            return json.dumps(
+                {"intent": "support", "reply": "Claro.", "source_chunk_ids": [99]},
+                ensure_ascii=False,
+            )
+
+    class _Hit:
+        def find(self, question, *, limit=5):
+            from contracts.interfaces import Passage
+
+            return [Passage(1, "Garantia", "Prazo", "A garantia é de 25 anos.", 0.9)]
+
+    with connect(database_url) as conn:
+        for phone, (body, _kind, _language) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 30, search=_Hit()) == 30
+        for phone, (_body, kind, language) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert mode == "human"
+            if kind == "unsure":
+                assert outbound["body"] == DONT_KNOW[language]
+            else:
+                assert outbound["body"] == _HANDOFF_TEXT[language]
+            if language != "pt":
+                assert PT_HANDOFF not in outbound["body"]
+
+
+def test_unsaved_confirmation_hands_off_in_that_language(database_url):
+    """Worker path: a confirmation with nothing stored becomes a handoff in the same language."""
+    acks = {
+        "pt": "Anotei o pedido e deixei a sugestão para uma pessoa confirmar.",
+        "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+        "en": "I noted the request and left the suggestion for a person to confirm.",
+    }
+    routes = {
+        "+5511977300001": ("quero uma proposta no suporte", "pt"),
+        "+5511977300002": ("quiero una propuesta de soporte", "es"),
+        "+5511977300003": ("I need a proposal from support", "en"),
+    }
+    with connect(database_url) as conn:
+        seeded = []
+        for phone, (body, language) in routes.items():
+            _seed(conn, body, phone=phone)
+            seeded.append((phone, body, language))
+        conn.commit()
+        results = []
+        for phone, body, language in seeded:
+            inbound = conn.execute(
+                """
+                SELECT m.id
+                FROM messages AS m
+                JOIN conversations AS c ON c.id = m.conversation_id
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s AND m.direction = 'in'
+                """,
+                (phone,),
+            ).fetchone()
+            results.append(
+                AgentResult(
+                    intent="support",
+                    reply=acks[language],
+                    changes=(ProposedChange("move_stage", "proposal", None, inbound["id"], body),),
+                )
+            )
+        assert _drain(conn, Scripted(results), 6) == 6
+        for phone, (_body, language) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            deals = conn.execute(
+                """
+                SELECT count(*) AS n
+                FROM deals AS d
+                JOIN contacts AS ct ON ct.id = d.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()["n"]
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == _HANDOFF_TEXT[language]
+            assert mode == "human"
+            assert deals == 0
+
+
+def test_fixed_rule_person_request_stays_silent(database_url):
+    """The fixed rule calls a person and sends nothing. Portuguese and English only; Spanish is not in that rule."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from app.rules import fixed_rule
+
+    routes = {
+        "+5511977400001": "quero falar com um atendente",
+        "+5511977400002": "I need a human",
+    }
+
+    class _Model:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, messages):
+            self.calls += 1
+            return json.dumps({"intent": "other", "language": "pt", "reply": PT_HANDOFF})
+
+    model = _Model()
+    with connect(database_url) as conn:
+        for phone, body in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(model), 2, rule=fixed_rule) == 2
+        assert model.calls == 0
+        for phone in routes:
+            outbound, mode, count = _out_mode(conn, phone)
+            assert count == 0
+            assert outbound is None
+            assert mode == "human"
+
+
+def test_model_failure_calls_a_person_and_sends_nothing(database_url):
+    """Unavailable model and a broken answer: human mode, no automatic sentence, in three languages."""
+    from app.agent.graph import GraphAgent
+
+    scripted = {
+        "+5511977500001": "quero revisar o telhado",
+        "+5511977500002": "Necesito revisar el techo",
+        "+5511977500003": "Please review the roof",
+    }
+    broken = {
+        "+5511977500004": "pode olhar o telhado de novo",
+        "+5511977500005": "Necesito mirar el techo otra vez",
+        "+5511977500006": "Please look at the roof again",
+    }
+
+    class _Broken:
+        def complete(self, messages):
+            return "not json"
+
+    with connect(database_url) as conn:
+        for phone, body in scripted.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        failures = [AgentUnavailable("quota")] * (3 * len(scripted))
+        assert _drain(conn, Scripted(failures), 9) == 9
+        for phone, body in broken.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Broken()), 9) == 9
+        for phone in {**scripted, **broken}:
+            outbound, mode, count = _out_mode(conn, phone)
+            assert count == 0
+            assert outbound is None
+            assert mode == "human"
+
+
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):
     agent = Scripted([
         AgentResult(
