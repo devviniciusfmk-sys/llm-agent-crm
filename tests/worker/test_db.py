@@ -219,6 +219,7 @@ def test_unsaved_suggestion_is_not_confirmed_and_a_person_takes_the_chat(databas
                     "intent": intent,
                     "language": "pt",
                     "reply": None,
+                    "customer_request": "none",
                     "changes": [
                         {
                             "action": "move_stage",
@@ -703,6 +704,7 @@ def test_free_text_and_empty_reply_follow_the_save(database_url):
                 "intent": intent,
                 "language": "pt",
                 "reply": free if kind == "free" else None,
+                "customer_request": "none",
                 "changes": [
                     {
                         "action": "move_stage",
@@ -1387,6 +1389,7 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                 "language": "pt",
                 "reply": plain if kind == "plain" else free,
                 "source_chunk_ids": [6],
+                "customer_request": "none",
                 "changes": [] if change is None else [change],
             }
             return json.dumps(answer, ensure_ascii=False)
@@ -1775,13 +1778,19 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
 
 @pytest.mark.known_limit
 def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_url):
-    """The same sentence, with the field absent. The frozen list does not catch it, so it is sent."""
+    """Explicit none still sends a claim the list misses. Absent and null call a person."""
     import json
 
     from app.agent.graph import GraphAgent
     from contracts.interfaces import Passage
 
-    phone = "+5511977810203"
+    none_body = "qual e a garantia dos paineis"
+    absent_body = "qual e a garantia do inversor"
+    null_body = "qual e a garantia da estrutura"
+    none_phone = "+5511977810203"
+    absent_phone = "+5511977810207"
+    null_phone = "+5511977810208"
+    field = {none_body: "none", absent_body: "omit", null_body: None}
 
     class _Search:
         def find(self, question, *, limit=5):
@@ -1789,27 +1798,37 @@ def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_ur
 
     class _Model:
         def complete(self, messages):
-            return json.dumps(
-                {
-                    "intent": "support",
-                    "language": "pt",
-                    "reply": _MISSED,
-                    "source_chunk_ids": [6],
-                },
-                ensure_ascii=False,
-            )
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            data = {
+                "intent": "support",
+                "language": "pt",
+                "reply": _MISSED,
+                "source_chunk_ids": [6],
+            }
+            if field[body] != "omit":
+                data["customer_request"] = field[body]
+            return json.dumps(data, ensure_ascii=False)
 
     with connect(database_url) as conn:
-        _seed(conn, "qual é a garantia dos painéis", phone=phone)
+        _seed(conn, none_body, phone=none_phone)
+        _seed(conn, absent_body, phone=absent_phone)
+        _seed(conn, null_body, phone=null_phone)
         conn.commit()
-        assert _drain(conn, GraphAgent(_Model()), 2, search=_Search()) == 2
-        outbound, mode, count = _out_mode(conn, phone)
-        deals, proposals = _counts(conn, phone)
-        assert count == 1
-        assert outbound["body"] == _MISSED
-        assert mode == "agent"
-        assert deals == 0
-        assert proposals == 0
+        assert _drain(conn, GraphAgent(_Model()), 6, search=_Search()) == 6
+        sent, sent_mode, sent_count = _out_mode(conn, none_phone)
+        assert sent_count == 1
+        assert sent["body"] == _MISSED
+        assert sent_mode == "agent"
+        for phone in (absent_phone, null_phone):
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["body"] == PT_HANDOFF
+            assert _MISSED not in outbound["body"]
+            assert mode == "human"
+            assert deals == 0
+            assert proposals == 0
 
 
 def test_customer_request_is_compared_with_what_was_stored_by_type(database_url):
@@ -1930,3 +1949,141 @@ def test_customer_request_is_compared_with_what_was_stored_by_type(database_url)
         assert full_deals == 1
         assert full_proposals == 0
         assert _task_count(conn, full_phone) == 1
+
+
+def test_half_a_follow_up_never_sends_the_model_text(database_url):
+    """Title only, hours only, a blank title, and a half request next to a saved proposal.
+
+    The path is the graph, the policy, the plan and the save. A complete follow-up on an
+    open deal sends only the code sentence. The model text does not leave, and no deadline
+    is invented.
+    """
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    leak = "Atendemos das 9h às 18h. Vamos te ligar amanhã, já está na agenda da equipe."
+    marked = "Atendemos das 9h às 18h. Seu retorno ficou marcado para amanhã."
+    noted = "Atendemos das 9h às 18h. Já anotei o seu retorno."
+    plain = "Atendemos das 9h às 18h."
+    follow = "Registrei o retorno para a equipe."
+    title_body = "qual o horario de atendimento"
+    hours_body = "voces atendem no sabado"
+    blank_body = "o escritorio abre cedo"
+    partial_body = "mova o card desta casa para a etapa de proposta"
+    complete_body = "me conta o horario de funcionamento"
+    title_phone = "+5511977810211"
+    hours_phone = "+5511977810212"
+    blank_phone = "+5511977810213"
+    partial_phone = "+5511977810214"
+    complete_phone = "+5511977810215"
+    routes = {
+        title_body: {"reply": leak, "follow_up_title": "Ligar"},
+        hours_body: {"reply": marked, "follow_up_in_hours": 24},
+        blank_body: {"reply": noted, "follow_up_title": "", "follow_up_in_hours": 24},
+        partial_body: {"reply": leak, "follow_up_title": "Ligar", "change": True},
+        complete_body: {
+            "reply": plain,
+            "follow_up_title": "Ligar",
+            "follow_up_in_hours": 24,
+            "intent": "support",
+        },
+    }
+
+    class _Search:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Horario", "Atendimento", plain, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            spec = routes[body]
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            data = {
+                "intent": "sales_interest" if spec.get("change") else "support",
+                "language": "pt",
+                "reply": spec["reply"],
+                "source_chunk_ids": [6],
+                "customer_request": "none",
+            }
+            if "follow_up_title" in spec:
+                data["follow_up_title"] = spec["follow_up_title"]
+            if "follow_up_in_hours" in spec:
+                data["follow_up_in_hours"] = spec["follow_up_in_hours"]
+            if spec.get("change"):
+                data["changes"] = [
+                    {
+                        "action": "move_stage",
+                        "stage_key": "proposal",
+                        "evidence_message_id": turn["message_id"],
+                        "evidence_quote": body,
+                    }
+                ]
+            return json.dumps(data, ensure_ascii=False)
+
+    with connect(database_url) as conn:
+        _seed(conn, title_body, phone=title_phone)
+        _seed(conn, hours_body, phone=hours_phone)
+        _seed(conn, blank_body, phone=blank_phone)
+        _seed(conn, partial_body, phone=partial_phone)
+        contact, _conversation, _message, _job = _seed(conn, complete_body, phone=complete_phone)
+        stage_new = conn.execute("SELECT id FROM stages WHERE key = 'new'").fetchone()["id"]
+        conn.execute(
+            """
+            INSERT INTO deals (contact_id, title, stage_id, position)
+            VALUES (%s, 'Aberto', %s, 1)
+            """,
+            (contact, stage_new),
+        )
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 10, search=_Search()) == 10
+
+        for phone, spoken in (
+            (title_phone, leak),
+            (hours_phone, marked),
+            (blank_phone, noted),
+        ):
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["body"] == PT_HANDOFF
+            assert spoken not in outbound["body"]
+            assert "amanhã" not in outbound["body"]
+            assert mode == "human"
+            assert deals == 0
+            assert proposals == 0
+            assert _task_count(conn, phone) == 0
+
+        partial_out, partial_mode, partial_count = _out_mode(conn, partial_phone)
+        _partial_deals, partial_proposals = _counts(conn, partial_phone)
+        assert partial_count == 1
+        assert partial_out["body"] == _ACK_TEXT["pt"] + _REST_TEXT["pt"]
+        assert leak not in partial_out["body"]
+        assert partial_mode == "human"
+        assert partial_proposals == 1
+        assert _task_count(conn, partial_phone) == 0
+        assert _stage_key(conn, partial_phone) == "new"
+
+        complete_out, complete_mode, complete_count = _out_mode(conn, complete_phone)
+        complete_deals, complete_proposals = _counts(conn, complete_phone)
+        assert complete_count == 1
+        assert complete_out["body"] == follow
+        assert plain not in complete_out["body"]
+        assert "amanhã" not in complete_out["body"]
+        assert complete_mode == "agent"
+        assert complete_deals == 1
+        assert complete_proposals == 0
+        assert _task_count(conn, complete_phone) == 1
+        stored = conn.execute(
+            """
+            SELECT t.title
+            FROM tasks AS t
+            JOIN deals AS d ON d.id = t.deal_id
+            JOIN contacts AS ct ON ct.id = d.contact_id
+            WHERE ct.phone = %s
+            """,
+            (complete_phone,),
+        ).fetchone()
+        assert stored["title"] == "Ligar"

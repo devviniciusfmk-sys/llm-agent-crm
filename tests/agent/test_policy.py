@@ -32,6 +32,17 @@ def _move(stage_key: str, message_id: int = 10, quote: str = QUOTE) -> ChangeDra
     )
 
 
+def test_an_absent_customer_request_stays_absent():
+    reply = "São 12 anos."
+    absent = apply_policy("support", reply, [], HISTORY, None, customer_request=None)
+    assert absent.result.customer_request is None
+    assert absent.result.reply == reply
+    explicit = apply_policy("support", reply, [], HISTORY, None, customer_request="none")
+    assert explicit.result.customer_request == "none"
+    omitted = apply_policy("support", reply, [], HISTORY, None)
+    assert omitted.result.customer_request == "none"
+
+
 def test_seed_ids_match_the_contract_example():
     by_key = {stage.key: stage.id for stage in CONTRACT_STAGES}
     assert by_key == {"new": 1, "qualifying": 2, "proposal": 3, "negotiation": 4, "won": 5, "lost": 6}

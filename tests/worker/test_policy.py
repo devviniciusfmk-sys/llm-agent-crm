@@ -596,6 +596,26 @@ def test_a_named_write_with_no_draft_drops_the_model_text():
     assert kept.compose_after_save is False
     assert kept.outbound is not None
     assert kept.outbound.body == reply
+    missing = plan_from_agent(
+        AgentResult(intent="support", reply=reply, source_chunk_ids=(6,), customer_request=None),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert missing.compose_after_save is True
+    assert missing.outbound is None
+    assert missing.handoff_after_send is True
+    sentence, person = confirmation_for_saved(
+        saved_proposals=0,
+        saved_follow_up=False,
+        asked_proposals=missing.asked_proposals,
+        asked_follow_up=missing.asked_follow_up,
+        language="pt",
+    )
+    assert sentence == HANDOFF
+    assert person is True
+    assert reply not in sentence
 
 
 def test_queue_keeps_one_conversation_in_order():

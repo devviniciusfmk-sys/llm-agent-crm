@@ -189,6 +189,54 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     assert both.customer_request == "change"
     assert both.follow_up_title == "Ligar"
     assert both.follow_up_in_hours == 4
+    blank = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_title="",
+            follow_up_in_hours=4,
+            customer_request="none",
+        ),
+        [PASSAGE],
+    )
+    assert blank.customer_request == "follow_up"
+    assert blank.follow_up_title is None
+    assert blank.follow_up_in_hours is None
+    spaces = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_title="   ",
+            follow_up_in_hours=4,
+            customer_request="change",
+        ),
+        [PASSAGE],
+    )
+    assert spaces.customer_request == "follow_up"
+    assert spaces.follow_up_title is None
+    assert spaces.follow_up_in_hours is None
+    omitted = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+        ),
+        [PASSAGE],
+    )
+    assert omitted.customer_request is None
+    half_omitted = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_in_hours=4,
+        ),
+        [PASSAGE],
+    )
+    assert half_omitted.customer_request == "follow_up"
+    assert half_omitted.follow_up_in_hours is None
 
 
 def test_half_a_follow_up_is_dropped():

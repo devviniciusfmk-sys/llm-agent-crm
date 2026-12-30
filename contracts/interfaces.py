@@ -58,8 +58,9 @@ class AgentResult:
     handoff: bool = False
     language: Literal["pt", "es", "en"] | None = None  # None: the worker reads the customer text
     unstored: int = 0  # drafts the policy discarded; the worker counts them as asked
-    # none: no write was asked. change or follow_up counts even when no draft was returned.
-    customer_request: Literal["none", "change", "follow_up"] = "none"
+    # none: no write was asked. None: the model did not say, so its text is not sent.
+    # change or follow_up counts even when no draft was returned. Code and fakes stay none.
+    customer_request: Literal["none", "change", "follow_up"] | None = "none"
 
 
 class Agent(Protocol):

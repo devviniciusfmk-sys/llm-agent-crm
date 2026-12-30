@@ -40,21 +40,37 @@ def decide(payload: dict) -> dict:
     question = payload["customer_message"]
     if _PROPOSAL.search(question):
         if _NOT_A_QUOTE.search(question):
-            return {"intent": "human_handoff", "reply": None, "handoff": True}
+            return {
+                "intent": "human_handoff",
+                "reply": None,
+                "handoff": True,
+                "customer_request": "none",
+            }
         change = _proposal_change(payload)
         # Stay silent. The policy confirms the request: no price, no deadline, no document
         # that does not answer the question. A new customer is sales interest so a card opens.
         if payload.get("deal") is not None:
-            return {"intent": "other", "reply": None, "changes": [change]}
-        return {"intent": "sales_interest", "reply": None, "changes": [change]}
+            return {
+                "intent": "other",
+                "reply": None,
+                "changes": [change],
+                "customer_request": "change",
+            }
+        return {
+            "intent": "sales_interest",
+            "reply": None,
+            "changes": [change],
+            "customer_request": "change",
+        }
     if payload["documents"]:
         best = payload["documents"][0]
         return {
             "intent": "support",
             "reply": best["body"],
             "source_chunk_ids": [best["chunk_id"]],
+            "customer_request": "none",
         }
-    return {"intent": "support", "reply": None, "handoff": True}
+    return {"intent": "support", "reply": None, "handoff": True, "customer_request": "none"}
 
 
 class Handler(BaseHTTPRequestHandler):

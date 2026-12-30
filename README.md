@@ -111,8 +111,10 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
 - A reply with no valid source, such as `obrigado` or `Claro.`, is already replaced and a person
   is called. A silent intent is not, and neither is a change request that has no reply. A reply
   that cites a real source and also says `registrei`, in a shape the frozen list misses
-  (`A garantia é de 25 anos. registrei`), still goes out when `customer_request` is absent or
-  `none`. That limit is marked `known_limit`. A follow-up with only a title or only a number of
+  (`A garantia é de 25 anos. registrei`), still goes out when `customer_request` is `none`.
+  That limit is marked `known_limit`. A missing or null field is not `none`: the model's text
+  is not sent and a person is called. A fixed warning, an opt-out and a fake result stay `none`.
+  A follow-up with only a title or only a number of
   hours is `follow_up` even if the model said `none` or `change`. The field is compared by type:
   `follow_up` with no saved follow-up, or `change` with no saved proposal, sends only the code
   sentence and calls a person, even when the other type was saved. Nothing stored is the handoff

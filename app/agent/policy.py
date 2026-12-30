@@ -383,7 +383,7 @@ def apply_policy(
     follow_up_in_hours: int | None = None,
     handoff: bool = False,
     language: str | None = None,
-    customer_request: str | None = None,
+    customer_request: str | None = "none",
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
     spoken = handoff_language(language, history)
@@ -439,7 +439,11 @@ def apply_policy(
         handoff=handoff,
         language=informed,
         unstored=len(discarded),
-        customer_request=customer_request if customer_request in ("change", "follow_up") else "none",
+        # Absent stays absent. Only the three words are kept, and a caller that omits the
+        # argument is code, so it stays "none".
+        customer_request=(
+            customer_request if customer_request in ("none", "change", "follow_up", None) else None
+        ),
     )
     return PolicyOutcome(result=result, proposals=tuple(records), discarded=tuple(discarded))
 
@@ -629,6 +633,7 @@ def _silent(
         changes=(),
         handoff=handoff,
         language=language if language in _HANDOFF_REPLY else None,
+        customer_request="none",
     )
     return PolicyOutcome(result=result, proposals=(), discarded=())
 

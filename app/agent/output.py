@@ -30,5 +30,5 @@ class ModelOutput(BaseModel):
     follow_up_title: str | None = Field(default=None, max_length=200)
     follow_up_in_hours: StrictInt | None = Field(default=None, ge=1, le=720)
     handoff: StrictBool = False
-    # Absent and "none" mean the customer did not ask for a write. The frozen list stays the barrier.
-    customer_request: CustomerRequest = "none"
+    # Missing and null mean the model did not say. "none" means it said there was no write.
+    customer_request: CustomerRequest | None = None
