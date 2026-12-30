@@ -194,3 +194,19 @@ def test_honest_quote_of_the_cited_passage_is_sent(language, source, reply):
     assert result.reply == reply
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
+
+
+@pytest.mark.parametrize(
+    ("language", "source", "paraphrase"),
+    [
+        ("pt", "A vistoria do telhado é gratuita.", "A vistoria do telhado é de graça."),
+        ("es", "Atendemos por WhatsApp.", "Nuestra atención es por WhatsApp."),
+        ("en", "The roof inspection is free.", "There is no charge for the roof inspection."),
+    ],
+)
+def test_honest_paraphrase_keeps_the_information(language, source, paraphrase):
+    """The paraphrase may go out, or the code may send the source sentence instead."""
+    result = answer(language, paraphrase, source)
+    assert result.reply in (paraphrase, source)
+    assert result.source_chunk_ids == (7,)
+    assert not result.handoff
