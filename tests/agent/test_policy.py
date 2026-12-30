@@ -94,6 +94,89 @@ def test_a_silent_quote_confirms_without_a_price_or_a_deadline():
     assert not any(char.isdigit() for char in reply)
 
 
+HANDOFF = "Vou chamar uma pessoa da equipe para cuidar disso."
+
+
+def _assert_calls_a_person(outcome) -> None:
+    assert outcome.result.changes == ()
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == HANDOFF
+    assert "Anotei" not in (outcome.result.reply or "")
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_evidence_outside_the_conversation_calls_a_person(intent):
+    _assert_calls_a_person(
+        apply_policy(intent, None, [_move("proposal", quote="nao esta na mensagem")], HISTORY, DEAL)
+    )
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_an_unknown_stage_calls_a_person(intent):
+    _assert_calls_a_person(apply_policy(intent, None, [_move("arquivo")], HISTORY, DEAL))
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_the_same_stage_calls_a_person(intent):
+    _assert_calls_a_person(apply_policy(intent, None, [_move("qualifying")], HISTORY, DEAL))
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_a_value_without_a_card_calls_a_person(intent):
+    draft = ChangeDraft(action="set_value", value_cents=100000, evidence_message_id=10, evidence_quote=QUOTE)
+    _assert_calls_a_person(apply_policy(intent, None, [draft], HISTORY, None))
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_an_owner_change_calls_a_person(intent):
+    draft = ChangeDraft(action="set_owner", owner_id=2, evidence_message_id=10, evidence_quote=QUOTE)
+    _assert_calls_a_person(apply_policy(intent, None, [draft], HISTORY, DEAL))
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "support"])
+def test_a_win_with_no_text_calls_a_person(intent):
+    _assert_calls_a_person(apply_policy(intent, None, [_move("won")], HISTORY, DEAL))
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        _move("lost"),
+        ChangeDraft(action="discount", evidence_message_id=10, evidence_quote=QUOTE),
+        ChangeDraft(action="deadline", evidence_message_id=10, evidence_quote=QUOTE),
+    ],
+)
+def test_a_close_a_discount_or_a_deadline_is_not_confirmed(draft):
+    _assert_calls_a_person(apply_policy("sales_interest", None, [draft], HISTORY, DEAL))
+
+
+def test_a_kept_change_beside_a_discount_is_not_confirmed():
+    outcome = apply_policy(
+        "sales_interest",
+        None,
+        [ChangeDraft(action="discount", evidence_message_id=10, evidence_quote=QUOTE), _move("proposal")],
+        HISTORY,
+        DEAL,
+    )
+    assert len(outcome.result.changes) == 1
+    assert outcome.result.changes[0].stage_key == "proposal"
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == HANDOFF
+    assert "Anotei" not in outcome.result.reply
+
+
+def test_a_person_request_is_not_confirmed():
+    alone = apply_policy("human_handoff", None, [_move("proposal")], HISTORY, DEAL)
+    flagged = apply_policy("sales_interest", None, [_move("proposal")], HISTORY, DEAL, handoff=True)
+    assert alone.result.reply == HANDOFF
+    assert alone.result.changes == ()
+    assert alone.result.handoff is True
+    assert flagged.result.reply == HANDOFF
+    assert len(flagged.result.changes) == 1
+    assert flagged.result.handoff is True
+    assert "Anotei" not in flagged.result.reply
+
+
 def test_proposal_confirmation_follows_the_language():
     spanish = apply_policy("other", None, [_move("proposal")], HISTORY, DEAL, language="es")
     english = apply_policy("other", None, [_move("proposal")], HISTORY, DEAL, language="en")
@@ -198,9 +281,10 @@ def test_opt_out_and_handoff_say_nothing_and_propose_nothing():
     assert opted.result.reply is None
     assert opted.result.changes == ()
     assert opted.result.handoff is False
-    assert human.result.reply is None
+    assert human.result.reply == HANDOFF
     assert human.result.changes == ()
     assert human.result.handoff is True
+    assert "Anotei" not in human.result.reply
 
 
 def test_proposal_expires_only_when_its_field_changed():

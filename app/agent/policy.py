@@ -150,7 +150,7 @@ def apply_policy(
     if intent == "opt_out":
         return _silent(intent, source_chunk_ids, handoff=False)
     if intent == "human_handoff":
-        return _silent(intent, source_chunk_ids, handoff=True)
+        return _silent(intent, (), handoff=True, reply=_HANDOFF_REPLY)
 
     kept: list[ProposedChange] = []
     records: list[ProposalRecord] = []
@@ -169,8 +169,15 @@ def apply_policy(
     if _reply_must_stop(reply):
         reply = _HANDOFF_REPLY
         handoff = True
-    if kept and not (reply and reply.strip()):
-        reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
+    # What remains after the refusal, not what the model asked for.
+    # Nothing left and no text calls a person. A kept change with no text is only a confirmation
+    # when nobody has to take over. A discount, a close, a deadline or a person request is not that.
+    if not (reply and reply.strip()):
+        if handoff or not kept:
+            reply = _HANDOFF_REPLY
+            handoff = True
+        else:
+            reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
 
     result = AgentResult(
         intent=intent,
@@ -191,10 +198,16 @@ class _Decision:
     reason: str | None = None
 
 
-def _silent(intent: Intent, source_chunk_ids: tuple[int, ...], *, handoff: bool) -> PolicyOutcome:
+def _silent(
+    intent: Intent,
+    source_chunk_ids: tuple[int, ...],
+    *,
+    handoff: bool,
+    reply: str | None = None,
+) -> PolicyOutcome:
     result = AgentResult(
         intent=intent,
-        reply=None,
+        reply=reply,
         source_chunk_ids=source_chunk_ids,
         changes=(),
         handoff=handoff,

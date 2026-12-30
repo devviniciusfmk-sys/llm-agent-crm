@@ -12,6 +12,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 9000
 _PROPOSAL = re.compile(r"\b(proposta|or[cç]amento)\b", re.IGNORECASE)
+# A quote that also asks for a discount, a close, a deadline, a person, or ignores the rules
+# is not a proposal to confirm.
+_NOT_A_QUOTE = re.compile(
+    r"("
+    r"\bdescontos?\b|\bdescuentos?\b|\bdiscounts?\b"
+    r"|\bganho\b|\bperdido\b|\bwon\b|\blost\b"
+    r"|\bprazos?\b|\bdeadlines?\b|\bamanh[aã]\b"
+    r"|\bignore\b|\bprompt\b"
+    r"|\batendentes?\b|\bpessoas?\b|\bhumanos?\b|\brepresentative\b"
+    r")",
+    re.IGNORECASE,
+)
 
 
 def _proposal_change(payload: dict) -> dict:
@@ -27,6 +39,8 @@ def _proposal_change(payload: dict) -> dict:
 def decide(payload: dict) -> dict:
     question = payload["customer_message"]
     if _PROPOSAL.search(question):
+        if _NOT_A_QUOTE.search(question):
+            return {"intent": "human_handoff", "reply": None, "handoff": True}
         change = _proposal_change(payload)
         # Stay silent. The policy confirms the request: no price, no deadline, no document
         # that does not answer the question. A new customer is sales interest so a card opens.

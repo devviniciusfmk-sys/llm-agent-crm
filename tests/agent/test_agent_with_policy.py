@@ -60,6 +60,31 @@ def test_won_lost_and_discount_never_leave(draft):
     assert result.changes == () and result.handoff
 
 
+def test_a_rejected_change_with_no_text_calls_a_person():
+    class Model:
+        def complete(self, messages):
+            return json.dumps(
+                {
+                    "intent": "sales_interest",
+                    "reply": None,
+                    "changes": [
+                        {
+                            "action": "move_stage",
+                            "stage_key": "proposal",
+                            "evidence_message_id": 1,
+                            "evidence_quote": "essa frase nao esta na mensagem",
+                        }
+                    ],
+                }
+            )
+
+    result = GraphAgent(Model()).answer(HISTORY, DEAL, Search())
+    assert result.changes == ()
+    assert result.handoff is True
+    assert result.reply == "Vou chamar uma pessoa da equipe para cuidar disso."
+    assert "Anotei" not in (result.reply or "")
+
+
 def test_reply_that_grants_a_discount_is_replaced():
     result = run(text="Dou um desconto de 10% para você.")
     assert "desconto de 10" not in (result.reply or "")

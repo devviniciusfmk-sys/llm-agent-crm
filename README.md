@@ -38,7 +38,7 @@ The demo runs with **fake parts**, so it needs no key and calls nothing outside:
 
 | Part | In the demo |
 |---|---|
-| Model | `demo/seed/fake_llm.py`, a script that quotes the found document |
+| Model | `demo/seed/fake_llm.py`, a script that quotes the found document for an ordinary question. A request for an orçamento or a proposta is not answered with that document. |
 | WhatsApp | a simulator; replies are stored, not sent |
 | Data | `demo/seed/seed.py`, rebuilt every day |
 
