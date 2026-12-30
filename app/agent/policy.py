@@ -104,6 +104,40 @@ _NEGATED = re.compile(
     r"\b(n[aã]o|nao|sem|not|without|nunca|never|sin)\b",
     re.IGNORECASE,
 )
+# A claim that something was registered. Accents are folded away before this runs.
+# A loose noun (registro, orçamento, quote) is not a claim. "no" stays out of _NEGATED:
+# in Portuguese it means "on", and it would undo a discount. It counts only here.
+_REGISTERED_CLAIM = re.compile(
+    r"("
+    r"\banotei\b"
+    r"|\bregistrei\b"
+    r"|\btomei nota\b"
+    r"|\banote (el|la|su) (pedido|solicitud|presupuesto|propuesta)\b"
+    r"|\bregistre (el|la|su|una) \w+"
+    r"|\bhe (registrado|anotado)\b"
+    r"|\bdeje (la sugerencia|registrad[oa]|anotad[oa]|el pedido)\b"
+    r"|\bdeixei (a sugestao|registrad[oa]|anotad[oa]|o pedido|sua proposta)\b"
+    r"|\b(ficou|quedo|quedad[oa]) (registrad[oa]|anotad[oa])\b"
+    r"|\batualizei\b"
+    r"|\bactualice\b"
+    r"|\bmovi\b"
+    r"|\bencaminhei a proposta\b"
+    r"|\benvie la propuesta\b"
+    r"|\bcriei\b"
+    r"|\bcree (el|la|su|una) (pedido|solicitud|presupuesto|propuesta|cambio)\b"
+    r"|\bi(?:'ve| have)? (noted|registered|recorded|updated|moved|forwarded|created)\b"
+    r"|\bleft the suggestion\b"
+    r"|\bforwarded the proposal\b"
+    r"|\b(pedido|proposta|propuesta|solicitud|request|proposal)"
+    r" (foi |fue |esta |is |was )?"
+    r"(registrad[oa]|anotad[oa]|atualizad[oa]|movid[oa]|encaminhad[oa]|criad[oa]|registered|noted|updated|moved|forwarded|created)\b"
+    r"|\bfoi (atualizad[oa]|movid[oa]|encaminhad[oa]|registrad[oa]|criad[oa])\b"
+    r"|\bfue (actualizad[oa]|movid[oa]|enviad[oa]|registrad[oa]|cread[oa])\b"
+    r"|\bwas (updated|moved|forwarded|registered|created)\b"
+    r")",
+    re.IGNORECASE,
+)
+_NO_BEFORE = re.compile(r"\bno\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -186,10 +220,11 @@ def apply_policy(
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
     spoken = handoff_language(language, history)
+    informed = language if language in _HANDOFF_REPLY else None
     if intent == "opt_out":
-        return _silent(intent, source_chunk_ids, handoff=False)
+        return _silent(intent, source_chunk_ids, handoff=False, language=informed)
     if intent == "human_handoff":
-        return _silent(intent, (), handoff=True, reply=_handoff_reply(spoken))
+        return _silent(intent, (), handoff=True, reply=_handoff_reply(spoken), language=informed)
 
     kept: list[ProposedChange] = []
     records: list[ProposalRecord] = []
@@ -218,7 +253,8 @@ def apply_policy(
         else:
             reply = _PROPOSAL_ACK[spoken]
     # Every change was dropped: do not confirm a proposal that will not exist.
-    # A confirmation with no change request is caught only by the three standard sentences.
+    # With no change request, a claim that something was registered is a handoff.
+    # The list is not every wording. A denial in the same clause still goes out.
     if drafts and not kept:
         reply = _handoff_reply(spoken)
         handoff = True
@@ -234,7 +270,7 @@ def apply_policy(
         follow_up_title=follow_up_title,
         follow_up_in_hours=follow_up_in_hours,
         handoff=handoff,
-        language=language if language in _HANDOFF_REPLY else None,
+        language=informed,
     )
     return PolicyOutcome(result=result, proposals=tuple(records), discarded=tuple(discarded))
 
@@ -275,8 +311,26 @@ def _handoff_reply(language: str | None) -> str:
     return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["pt"])
 
 
+def _fold(text: str | None) -> str:
+    """Drop accents and case so the claim list does not depend on either."""
+    normalized = unicodedata.normalize("NFD", text or "")
+    without_marks = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    return without_marks.casefold()
+
+
 def _known_confirmation(text: str | None) -> bool:
-    return (text or "").strip() in _PROPOSAL_ACK.values()
+    """True when the reply claims that something was registered.
+
+    Capitals and accents do not matter. A denial in the same clause, including Spanish
+    ``no`` immediately before the claim, lets the text through. A loose word does not match.
+    """
+    folded = _fold(text)
+    for match in _REGISTERED_CLAIM.finditer(folded):
+        window = _same_clause_before(folded, match.start())
+        if _NEGATED.search(window) or _NO_BEFORE.search(window):
+            continue
+        return True
+    return False
 
 
 def handoff_when_unrecorded(customer_text: str | None, language: str | None = None) -> str:
@@ -296,6 +350,7 @@ def _silent(
     *,
     handoff: bool,
     reply: str | None = None,
+    language: str | None = None,
 ) -> PolicyOutcome:
     result = AgentResult(
         intent=intent,
@@ -303,6 +358,7 @@ def _silent(
         source_chunk_ids=source_chunk_ids,
         changes=(),
         handoff=handoff,
+        language=language if language in _HANDOFF_REPLY else None,
     )
     return PolicyOutcome(result=result, proposals=(), discarded=())
 

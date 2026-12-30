@@ -407,6 +407,88 @@ def test_another_wording_without_a_change_stays():
     assert outcome.result.reply == reply
 
 
+@pytest.mark.parametrize(
+    ("reply", "language", "expected"),
+    [
+        ("ANOTEI O PEDIDO.", "pt", HANDOFF),
+        ("Anote el pedido.", "es", SPANISH_HANDOFF),
+        ("REGISTRÉ SU PROPUESTA.", "en", ENGLISH_HANDOFF),
+        ("I REGISTERED your proposal.", "en", ENGLISH_HANDOFF),
+        ("Registrei sua proposta para a equipe avaliar.", "en", ENGLISH_HANDOFF),
+        ("Dejé la sugerencia.", "pt", HANDOFF),
+        ("Ficou registrado.", "es", SPANISH_HANDOFF),
+        ("Quedó registrada.", "en", ENGLISH_HANDOFF),
+        ("ATUALIZEI A PROPOSTA.", "pt", HANDOFF),
+        ("Movi o pedido.", "es", SPANISH_HANDOFF),
+        ("Encaminhei a proposta.", "en", ENGLISH_HANDOFF),
+        ("A proposta foi encaminhada.", "pt", HANDOFF),
+        ("Actualicé el pedido.", "es", SPANISH_HANDOFF),
+        ("I updated the proposal.", "en", ENGLISH_HANDOFF),
+        ("The proposal was moved.", "pt", HANDOFF),
+        ("CRIEI O ORÇAMENTO.", "pt", HANDOFF),
+        ("Cree la propuesta.", "es", SPANISH_HANDOFF),
+        ("I CREATED the proposal.", "en", ENGLISH_HANDOFF),
+        ("A mudança foi criada.", "en", ENGLISH_HANDOFF),
+        ("El presupuesto fue creado.", "pt", HANDOFF),
+        ("The quote was created.", "es", SPANISH_HANDOFF),
+        (
+            "I noted the request and left the suggestion for a person to confirm.",
+            "es",
+            SPANISH_HANDOFF,
+        ),
+    ],
+)
+def test_a_registration_claim_calls_a_person_in_the_informed_language(reply, language, expected):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language=language)
+    assert outcome.result.changes == ()
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == expected
+    assert outcome.result.language == language
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Não registrei a proposta.",
+        "I have not registered the proposal.",
+        "I did not register the proposal.",
+        "No registré la propuesta.",
+        "Não atualizei a proposta.",
+        "Não movi o pedido.",
+        "Não criei a proposta.",
+        "No creé la propuesta.",
+    ],
+)
+def test_a_denial_in_the_same_sentence_is_not_a_registration(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="en")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+    assert outcome.result.language == "en"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "O registro funciona quando a equipe confere o pedido. O orçamento sai do tamanho do telhado.",
+        "Como o orçamento funciona: medimos o telhado.",
+    ],
+)
+def test_an_explanation_of_a_quote_or_a_registration_stays(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+
+
+def test_opt_out_and_a_person_request_keep_the_informed_language():
+    opted = apply_policy("opt_out", "stop", [], HISTORY, None, language="en")
+    human = apply_policy("human_handoff", None, [], HISTORY, None, language="es")
+    assert opted.result.language == "en"
+    assert opted.result.reply is None
+    assert opted.result.handoff is False
+    assert human.result.language == "es"
+    assert human.result.reply == SPANISH_HANDOFF
+
+
 def test_a_missing_language_is_read_from_the_history():
     history = (Turn(1, "customer", "¿Pueden revisar el plan amarillo?"),)
     assert handoff_language(None, history) == "es"

@@ -93,11 +93,18 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   `app/rules.py` know, such as `parar`, `sair`, `me tira da lista` or `não me mande mais mensagens`,
   stop the messages. Another wording, such as `não me procure mais`, can pass them, and the customer
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
-- A confirmation in other words, when the model asked for no change, is still sent. Only these
-  three sentences are turned into a handoff: "Anotei o pedido e deixei a sugestão para uma pessoa
-  confirmar.", "Anoté el pedido y dejé la sugerencia para que una persona la confirme." and
-  "I noted the request and left the suggestion for a person to confirm." If the model did ask for a
-  change and every change was discarded, the customer is handed off whatever the wording.
+- With no change request, a claim that something was registered, updated, moved or forwarded
+  becomes a handoff. The check covers Portuguese, Spanish and English (registrei, anotei,
+  atualizei, movi, criei, encaminhei a proposta, and the same ideas, including the passive voice),
+  whichever language was informed, with or without accents and in any capitals. A denial in the
+  same clause lets the text through. A loose word stays a loose word: an answer that explains how
+  a quote or a registration works is still sent. Coverage is not total, so a rare wording can
+  still be sent. When the model did ask for a change and every change was discarded, the customer
+  is handed off whatever the wording.
+- When one change is saved and another is discarded, free text can still confirm both.
+- Without a card, the follow-up the model asked for is not saved
+  (`app/worker/policy.py:369`, `task = build_task(...) if has_deal else None`) and the text can
+  still say it was scheduled.
 - One installation per company.
 - Messages are not sent through Meta: the sender is local.
 - Document search combines PostgreSQL text search with a lexical hash vector, not a neural

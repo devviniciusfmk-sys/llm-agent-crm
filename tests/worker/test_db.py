@@ -1280,3 +1280,121 @@ def test_a_discarded_change_is_not_confirmed(database_url):
             assert mode == "human"
             assert proposals == 0
             assert deals == (1 if intent == "sales_interest" else 0)
+
+
+def test_seventh_review_discards_are_not_confirmed(database_url):
+    """Each R8 case from the seventh review: text, language, zero proposals, human.
+
+    A saved proposal is covered by test_free_text_and_empty_reply_follow_the_save.
+    A plain answer, with no confirmation and no change, still goes out.
+    """
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    free = "Registrei sua proposta para a equipe avaliar."
+    plain = "A garantia dos painéis é de 25 anos."
+    # phone, intent, body, kind, card already open
+    cases = (
+        ("+5511977900101", "support", "Qual é a garantia dos painéis?", "evidence", False),
+        ("+5511977900102", "other", "Quero saber a garantia dos painéis.", "evidence", False),
+        ("+5511977900103", "sales_interest", "Quero um orçamento para a minha casa.", "evidence", False),
+        ("+5511977900104", "support", "Os painéis pararam de funcionar ontem.", "unknown", False),
+        ("+5511977900105", "sales_interest", "Quero painéis para o telhado da casa.", "unknown", False),
+        ("+5511977900106", "support", "A conta de luz veio alta neste mês.", "value", False),
+        ("+5511977900107", "sales_interest", "Quero instalar painéis na minha casa.", "value", False),
+        ("+5511977900108", "support", "Pode me passar o contato do vendedor?", "owner", False),
+        ("+5511977900109", "support", "A garantia cobre os painéis do telhado.", "evidence", True),
+        ("+5511977900110", "support", "O inversor do telhado parou hoje.", "unknown", True),
+        ("+5511977900111", "support", "Os painéis do telhado seguem iguais.", "noop", True),
+        ("+5511977900112", "support", "Qual é o prazo da garantia dos painéis?", "none", False),
+        ("+5511977900113", "sales_interest", "Quanto custa o kit para a minha casa?", "none", False),
+        ("+5511977900114", "support", "A garantia dos painéis instalados é longa.", "plain", False),
+    )
+    by_body = {body: (intent, kind) for _phone, intent, body, kind, _card in cases}
+
+    class _Search:
+        def find(self, question: str, *, limit: int = 5):
+            return [Passage(6, "Garantia", "Prazo", plain, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            intent, kind = by_body[body]
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            message_id = turn["message_id"]
+            change = None
+            if kind == "evidence":
+                change = {
+                    "action": "move_stage",
+                    "stage_key": "proposal",
+                    "evidence_message_id": message_id,
+                    "evidence_quote": "essa frase nao esta na mensagem",
+                }
+            elif kind == "unknown":
+                change = {
+                    "action": "move_stage",
+                    "stage_key": "arquivo",
+                    "evidence_message_id": message_id,
+                    "evidence_quote": body,
+                }
+            elif kind == "value":
+                change = {
+                    "action": "set_value",
+                    "value_cents": 900000,
+                    "evidence_message_id": message_id,
+                    "evidence_quote": body,
+                }
+            elif kind == "owner":
+                change = {
+                    "action": "set_owner",
+                    "evidence_message_id": message_id,
+                    "evidence_quote": body,
+                }
+            elif kind == "noop":
+                change = {
+                    "action": "move_stage",
+                    "stage_key": "new",
+                    "evidence_message_id": message_id,
+                    "evidence_quote": body,
+                }
+            answer = {
+                "intent": intent,
+                "language": "pt",
+                "reply": plain if kind == "plain" else free,
+                "source_chunk_ids": [6],
+                "changes": [] if change is None else [change],
+            }
+            return json.dumps(answer, ensure_ascii=False)
+
+    with connect(database_url) as conn:
+        stage_new = conn.execute("SELECT id FROM stages WHERE key = 'new'").fetchone()["id"]
+        for phone, _intent, body, _kind, card in cases:
+            contact, _conversation, _message, _job = _seed(conn, body, phone=phone)
+            if card:
+                conn.execute(
+                    """
+                    INSERT INTO deals (contact_id, title, stage_id, position)
+                    VALUES (%s, 'Aberto', %s, 1)
+                    """,
+                    (contact, stage_new),
+                )
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), len(cases) * 2, search=_Search()) == len(cases) * 2
+        for phone, intent, _body, kind, card in cases:
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert proposals == 0
+            if kind == "plain":
+                assert outbound["body"] == plain
+                assert mode == "agent"
+                assert deals == 0
+            else:
+                assert outbound["body"] == PT_HANDOFF
+                assert free not in outbound["body"]
+                assert mode == "human"
+                assert deals == (1 if card or intent == "sales_interest" else 0)
