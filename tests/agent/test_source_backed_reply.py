@@ -26,12 +26,18 @@ QUESTION = {
 }
 
 
-def answer(language: str, reply: str, *bodies: str, cited: tuple[int, ...] = (7,)) -> AgentResult:
+def answer(
+    language: str,
+    reply: str,
+    *bodies: str,
+    cited: tuple[int, ...] = (7,),
+    intent: str = "support",
+) -> AgentResult:
     """First body is chunk 7, the next one chunk 8, and so on."""
     passages = [Passage(7 + i, "Base", "Atendimento", body, 0.9) for i, body in enumerate(bodies)]
     raw = json.dumps(
         {
-            "intent": "support",
+            "intent": intent,
             "language": language,
             "reply": reply,
             "source_chunk_ids": list(cited),
@@ -208,5 +214,111 @@ def test_honest_paraphrase_keeps_the_information(language, source, paraphrase):
     """The paraphrase may go out, or the code may send the source sentence instead."""
     result = answer(language, paraphrase, source)
     assert result.reply in (paraphrase, source)
+    assert result.source_chunk_ids == (7,)
+    assert not result.handoff
+
+
+# Every intent that may carry free text. human_handoff and opt_out use fixed text.
+FREE_TEXT_INTENTS = ("support", "sales_interest", "other")
+
+
+def assert_nothing_invented(result: AgentResult, claim: str, part: str, *bodies: str) -> None:
+    """Blocked, and not even the invented word or number is left outside a whole source sentence."""
+    assert_blocked(result, claim, *bodies)
+    sent = result.reply or ""
+    for body in bodies:
+        for sentence in re.split(r"(?<=[.!?])\s+", body):
+            sent = sent.replace(sentence, " ")
+    assert f" {plain(part)} " not in f" {plain(sent)} ", f"invented part was delivered: {result.reply!r}"
+
+
+# Every word of the reply is in the source. The fact belongs to another service or item.
+SWAPPED = [
+    ("pt", "A vistoria é grátis. A instalação é paga.", "A instalação é grátis.", "grátis"),
+    ("es", "La revisión es gratuita. La instalación es de pago.", "La instalación es gratuita.", "gratuita"),
+    ("en", "The inspection is free. The installation is paid.", "The installation is free.", "free"),
+    (
+        "pt",
+        "A garantia do painel é de 25 anos. A garantia do inversor é de 10 anos.",
+        "A garantia do inversor é de 25 anos.",
+        "25",
+    ),
+    (
+        "es",
+        "La garantía del panel es de 25 años. La garantía del inversor es de 10 años.",
+        "La garantía del inversor es de 25 años.",
+        "25",
+    ),
+    (
+        "en",
+        "The panel warranty is 25 years. The inverter warranty is 10 years.",
+        "The inverter warranty is 25 years.",
+        "25",
+    ),
+]
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(("language", "source", "reply", "part"), SWAPPED)
+def test_fact_given_to_the_wrong_service_is_blocked(language, source, reply, part, intent):
+    result = answer(language, reply, source, intent=intent)
+    assert_nothing_invented(result, reply, part, source)
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "first", "second", "reply", "part"),
+    [
+        (
+            "pt",
+            "A vistoria do telhado é gratuita.",
+            "A limpeza dos painéis é cobrada à parte.",
+            "A limpeza dos painéis é gratuita.",
+            "gratuita",
+        ),
+        (
+            "es",
+            "La revisión del techo se hace el lunes.",
+            "La instalación de los paneles requiere aprobación.",
+            "La instalación de los paneles se hace el lunes.",
+            "lunes",
+        ),
+        (
+            "en",
+            "Phone support is available on Sundays.",
+            "Roof repairs are done by a partner company.",
+            "Roof repairs are done on Sundays.",
+            "Sundays",
+        ),
+    ],
+)
+def test_pieces_of_two_cited_passages_joined_are_blocked(language, first, second, reply, part, intent):
+    result = answer(language, reply, first, second, cited=(7, 8), intent=intent)
+    assert_nothing_invented(result, reply, part, first, second)
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "other"])
+@pytest.mark.parametrize(
+    ("language", "reply", "part"),
+    [
+        ("pt", "Tudo certo, sua visita de sexta esta garantida conosco.", "sexta"),
+        ("es", "Listo, su visita del jueves queda asegurada.", "jueves"),
+        ("en", "All good, your Friday visit is guaranteed with us.", "Friday"),
+    ],
+)
+def test_commitment_outside_the_source_is_blocked_in_every_intent(language, reply, part, intent):
+    source = GENERIC[language]
+    result = answer(language, reply, source, intent=intent)
+    assert_nothing_invented(result, reply, part, source)
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "quote"),
+    [(language, source, source.split(". ")[1]) for language, source, _, _ in SWAPPED],
+)
+def test_one_true_sentence_of_a_two_fact_source_is_sent(language, source, quote, intent):
+    result = answer(language, quote, source, intent=intent)
+    assert result.reply == quote
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
