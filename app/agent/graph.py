@@ -167,12 +167,11 @@ class GraphAgent:
 
     def _check(self, state: _State) -> _State:
         output = state["output"]
-        if output.language == "pt":
+        # A language the model gave is kept. The words of the message only fill a missing one.
+        if "language" not in output.model_fields_set:
             from app.agent.policy import customer_language  # block B2
 
-            detected = customer_language(state["question"])
-            if detected != "pt":
-                output = output.model_copy(update={"language": detected})
+            output = output.model_copy(update={"language": customer_language(state["question"])})
         output = _grounded(output, state["passages"])
         result = self._guard(output, state["history"], state["deal"])
         if result.reply != output.reply:

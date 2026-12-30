@@ -145,3 +145,13 @@ def test_customer_text_is_sent_as_data_and_search_uses_it():
 def test_no_customer_message_means_nothing_to_say():
     result = agent(Model(AssertionError("called"))).answer([Turn(1, "user", "oi")], None, Search())
     assert result == AgentResult(intent="other", reply=None)
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [({"language": "pt"}, "pt"), ({"language": "es"}, "es"), ({}, "en")],
+)
+def test_only_a_missing_language_is_read_from_the_message(fields, expected):
+    history = [Turn(1, "customer", "Can you check my roof")]
+    result = agent(Model(reply(source_chunk_ids=[99], **fields))).answer(history, None, Search())
+    assert result.reply == DONT_KNOW[expected]

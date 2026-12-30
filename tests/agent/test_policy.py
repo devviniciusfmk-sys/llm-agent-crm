@@ -6,6 +6,8 @@ from app.agent.policy import (
     CONTRACT_STAGES,
     ChangeDraft,
     apply_policy,
+    customer_language,
+    handoff_language,
     proposal_expired,
 )
 from contracts.interfaces import DealView, Turn
@@ -326,3 +328,57 @@ def test_proposal_expires_only_when_its_field_changed():
     assert proposal_expired({"owner_id": 2}, {"owner_id": 4}) is True
     with pytest.raises(ValueError):
         proposal_expired({"stage_id": 3, "value_cents": 1}, {"stage_id": 3})
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Exact sentences from the two reviews.
+        ("Could you review the green plan?", "en"),
+        ("¿Pueden revisar el plan amarillo?", "es"),
+        ("Me gustaría saber sobre el techo de mi casa", "es"),
+        ("Can you check my roof", "en"),
+        ("O inversor mostra please wait na tela", "pt"),
+        ("Tenho uma casa em Buenos Aires e outra aqui", "pt"),
+        ("Me ajuda com o telhado, please", "pt"),
+        ("Hello, quero falar com vendedor", "pt"),
+        ("I need to speak to a person", "en"),
+        ("Talk to a person please", "en"),
+        ("Necesito hablar con un humano", "es"),
+        ("Quiero hablar con un asesor", "es"),
+        ("Quiero hablar con una persona", "es"),
+        ("Pode revisar o plano cinza?", "pt"),
+        ("Gostaria de falar com pessoa da equipe.", "pt"),
+        # New sentences.
+        ("A tela mostra check the grid e não liga", "pt"),
+        ("Meu filho mora em Los Angeles, quanto custa o painel?", "pt"),
+        ("Qual o valor do sistema Smart Home?", "pt"),
+        ("Hi, tudo bem?", "pt"),
+        ("Gracias, mas quero falar com uma pessoa", "pt"),
+        ("How much does it cost for my house?", "en"),
+        ("What is the warranty of your panels?", "en"),
+        ("I'm moving next month, can we talk?", "en"),
+        ("¿Cuánto cuesta instalar paneles?", "es"),
+        ("Tengo una casa y quiero un presupuesto", "es"),
+        ("hola", "es"),
+        ("Thanks", "en"),
+        ("obrigado", "pt"),
+        # In doubt, Portuguese.
+        ("casa de campo", "pt"),
+        ("ok 123", "pt"),
+        ("", "pt"),
+    ],
+)
+def test_the_whole_message_decides_the_language(text, expected):
+    assert customer_language(text) == expected
+
+
+@pytest.mark.parametrize("language", ["pt", "es", "en"])
+def test_a_given_language_wins_over_the_words_of_the_history(language):
+    history = (Turn(1, "customer", "Could you review the green plan?"),)
+    assert handoff_language(language, history) == language
+
+
+def test_a_missing_language_is_read_from_the_history():
+    history = (Turn(1, "customer", "¿Pueden revisar el plan amarillo?"),)
+    assert handoff_language(None, history) == "es"

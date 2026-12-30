@@ -11,6 +11,7 @@ or ``owner_id``. A proposal expires only when that field changed.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -30,15 +31,39 @@ _PROPOSAL_ACK = {
     "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
     "en": "I noted the request and left the suggestion for a person to confirm.",
 }
-# Words that do not appear in an ordinary Portuguese sentence of this CRM.
-_SPANISH_TEXT = re.compile(
-    r"\b(quiero|necesito|hablar|asesor|gracias|hola|usted|buenos|puede)\b",
-    re.IGNORECASE,
-)
-_ENGLISH_TEXT = re.compile(
-    r"\b(speak|talk|please|person|someone|hello|need)\b",
-    re.IGNORECASE,
-)
+# Words that point to one language only. A word that two of them share (de, para, que, casa,
+# me, no, do, plan) stays out, so it never decides.
+_LANGUAGE_WORDS = {
+    "pt": frozenset(
+        """
+        não nao você voce vocês voces eu meu minha meus seu sua com em uma um na nas nos da das
+        dos ao pelo pela é são tem tenho temos estou está quero queria gostaria preciso posso pode
+        podem falar fazer ajuda ajudar mostra quanto qual quais onde quando como outra outro aqui
+        também muito mais isso esse essa este esta telhado orçamento orcamento preço preco proposta
+        plano painel painéis paineis vendedor atendente pessoa obrigado obrigada olá oi bom boa
+        dia tarde noite tudo bem então mas
+        """.split()
+    ),
+    "es": frozenset(
+        """
+        ¿ ¡ el la los las una unos con en y pero del al mi mis su usted ustedes yo quiero quisiera
+        necesito puedo puede pueden gustaría gustaria hablar hacer ayuda ayudar cuánto cuanto
+        cuesta precio presupuesto propuesta techo paneles revisar amarillo asesor persona gracias
+        hola buenos buenas días dias tardes noches tengo tiene está estoy muy también cómo dónde
+        cuándo cuál
+        """.split()
+    ),
+    "en": frozenset(
+        """
+        i you your my we our the this that it is are am can could would will have has need want
+        please hello hi thanks thank speak talk to with for of and on about how much what when
+        where does review check roof quote price proposal wait someone person agent human
+        representative help know like
+        """.split()
+    ),
+}
+# "¿" and "¡" count as words: only Spanish writes them.
+_WORD = re.compile(r"[^\W\d_]+|[¿¡]")
 
 _DISCOUNT_GRANT = re.compile(
     r"("
@@ -157,7 +182,7 @@ def apply_policy(
     follow_up_title: str | None = None,
     follow_up_in_hours: int | None = None,
     handoff: bool = False,
-    language: str = "pt",
+    language: str | None = None,
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
     spoken = handoff_language(language, history)
@@ -191,7 +216,7 @@ def apply_policy(
             reply = _handoff_reply(spoken)
             handoff = True
         else:
-            reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
+            reply = _PROPOSAL_ACK[spoken]
 
     result = AgentResult(
         intent=intent,
@@ -213,18 +238,23 @@ class _Decision:
 
 
 def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
-    """Language of the customer message when the model was not asked."""
-    sample = text or ""
-    if _SPANISH_TEXT.search(sample):
-        return "es"
-    if _ENGLISH_TEXT.search(sample):
-        return "en"
+    """Language of the customer message when the model did not say, read from all its words.
+
+    Spanish or English needs more than twice the Portuguese words and at least two of its own,
+    unless the message is that single word. Anything in doubt is Portuguese.
+    """
+    words = _WORD.findall(unicodedata.normalize("NFC", text or "").casefold())
+    score = {name: sum(word in known for word in words) for name, known in _LANGUAGE_WORDS.items()}
+    best, other = ("es", "en") if score["es"] >= score["en"] else ("en", "es")
+    enough = score[best] >= 2 or (len(words) == 1 and score[best] == 1)
+    if enough and score[best] > score[other] and score[best] > 2 * score["pt"]:
+        return best
     return "pt"
 
 
 def handoff_language(language: str | None, history: Sequence[Turn]) -> str:
-    """An explicit es/en choice wins. Otherwise read the customer message."""
-    if language in _HANDOFF_REPLY and language != "pt":
+    """A language that was given wins. Otherwise read the customer message."""
+    if language in _HANDOFF_REPLY:
         return language
     for turn in reversed(history):
         if turn.author == "customer":
