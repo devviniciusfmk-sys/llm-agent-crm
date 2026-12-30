@@ -19,7 +19,8 @@ function el(doc, tag, attrs = {}, ...kids) {
 }
 
 // Same output as initials() and timeShort() in lib/format.ts, which plain JS cannot import.
-const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+export const initials = (name) =>
+  name.normalize('NFC').replace(/\([^()]*\)/g, ' ').split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join('');
 const timeShort = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 
 /**
