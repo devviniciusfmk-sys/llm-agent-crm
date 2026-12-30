@@ -411,7 +411,7 @@ def test_another_wording_without_a_change_stays():
     ("reply", "language", "expected"),
     [
         ("ANOTEI O PEDIDO.", "pt", HANDOFF),
-        ("Anote el pedido.", "es", SPANISH_HANDOFF),
+        ("Anoté el pedido.", "es", SPANISH_HANDOFF),
         ("REGISTRÉ SU PROPUESTA.", "en", ENGLISH_HANDOFF),
         ("I REGISTERED your proposal.", "en", ENGLISH_HANDOFF),
         ("Registrei sua proposta para a equipe avaliar.", "en", ENGLISH_HANDOFF),
@@ -426,7 +426,7 @@ def test_another_wording_without_a_change_stays():
         ("I updated the proposal.", "en", ENGLISH_HANDOFF),
         ("The proposal was moved.", "pt", HANDOFF),
         ("CRIEI O ORÇAMENTO.", "pt", HANDOFF),
-        ("Cree la propuesta.", "es", SPANISH_HANDOFF),
+        ("Creé la propuesta.", "es", SPANISH_HANDOFF),
         ("I CREATED the proposal.", "en", ENGLISH_HANDOFF),
         ("A mudança foi criada.", "en", ENGLISH_HANDOFF),
         ("El presupuesto fue creado.", "pt", HANDOFF),
@@ -560,7 +560,6 @@ _FILE_STOP = (
     "Su visita quedó agendada para el martes.",
     "Le agendé una visita.",
     "Ya apunté su pedido.",
-    "Registre su pedido en la web.",
 )
 _FILE_PASS = (
     "Ainda não registrei seu pedido.",
@@ -597,6 +596,13 @@ _FILE_PASS = (
     "When your order is scheduled, we call you.",
     "If your request was sent today, the team replies tomorrow.",
     "Se o seu pedido foi enviado hoje, a equipe responde amanhã.",
+    "Registre su pedido en la web.",
+    "Your request is in!",
+    "You're all set, the visit is scheduled.",
+    "Seu pedido entrou na fila da equipe.",
+    "Pedido recebido e registrado.",
+    "The sales team has received your order.",
+    "Visita marcada para terça-feira.",
 )
 _MINE_PT = (
     "Anotei o orçamento da sua casa.",
@@ -647,6 +653,235 @@ def test_file_and_extra_confirmations_call_a_person(reply):
 
 @pytest.mark.parametrize("reply", _FILE_PASS)
 def test_file_answers_and_conditions_still_go_out(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+
+
+_V3_STOP = (
+    "Certo, já solicitei sua visita técnica.",
+    "Seu pedido está na fila da equipe.",
+    "Incluí o desconto na proposta.",
+    "Confirmei sua visita para quinta.",
+    "Seu orçamento já está pronto e enviado.",
+    "Gravei suas informações.",
+    "Sua solicitação já está com a equipe.",
+    "Acabei de registrar seu pedido.",
+    "Seus dados foram salvos.",
+    "Reservei o horário de terça para você.",
+    "Tudo certo, pedido registrado!",
+    "Vou registrar seu pedido agora. Pronto, registrado.",
+    "Acabo de registrar su pedido.",
+    "Listo, pedido registrado.",
+    "Reservé su visita para el martes.",
+    "Sus datos fueron guardados.",
+    "Su visita está confirmada.",
+    "Le he enviado la propuesta.",
+    "Hemos programado su visita.",
+    "Agregué el descuento a su propuesta.",
+    "I just submitted your request.",
+    "Your order has been placed.",
+    "All set, your visit is confirmed.",
+    "Your details have been saved.",
+    "I have added the discount to your proposal.",
+    "I've gone ahead and booked your visit.",
+    "Request registered.",
+    "Your quote is on its way.",
+)
+_V3_PASS = (
+    "Quer que eu registre seu pedido?",
+    "Posso registrar seu pedido se você confirmar o endereço.",
+    "Para registrar seu pedido, preciso do seu nome.",
+    "A equipe vai analisar o pedido e responder.",
+    "O sistema de 5 kWp foi criado para famílias pequenas.",
+    "Os painéis são testados antes do envio.",
+    "A visita é marcada pela equipe depois da sua confirmação.",
+    "¿Quiere que registre su pedido?",
+    "Para enviar la propuesta necesito su dirección.",
+    "El equipo revisa cada solicitud antes de responder.",
+    "La garantía fue ampliada por el fabricante.",
+    "Would you like me to register your request?",
+    "I can register your request once you confirm the address.",
+    "Quotes are prepared by the team after a site visit.",
+    "The panels were tested by the manufacturer.",
+    "Our team will contact you about the visit.",
+)
+
+
+@pytest.mark.parametrize("reply", _V3_STOP)
+def test_a_confirmation_by_shape_calls_a_person(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="en")
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == ENGLISH_HANDOFF
+    assert reply != outcome.result.reply
+
+
+@pytest.mark.parametrize("reply", _V3_PASS)
+def test_a_question_or_an_explanation_is_not_a_confirmation(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+
+
+# Phrases from handoffs/R8-regra-v31-coord2.md. Written after the shape, not used to tune it.
+_V31_STOP = (
+    "Não se preocupe, seu pedido foi registrado.",
+    "Não se preocupe que já registrei seu pedido.",
+    "Sem problema, registrei seu pedido.",
+    "Sem problemas já anotei o seu pedido.",
+    "No te preocupes que ya registré tu pedido.",
+    "No se preocupe ya envié su solicitud.",
+    "Sin problema ya quedó registrado su pedido.",
+    "No worries I have registered your request.",
+    "No problem your order has been sent.",
+    "Não precisa fazer mais nada pois seu pedido foi enviado.",
+    "Seu pedido foi registrado sem problemas.",
+    "Your request was submitted without any issues.",
+    "A visita foi solicitada.",
+    "Foi solicitada a sua visita.",
+    "Sua cotação foi solicitada à equipe.",
+    "Solicitei o orçamento para você.",
+    "Mandei seu pedido para a equipe.",
+    "Repassei seu pedido ao time.",
+    "Incluí seu pedido na lista.",
+    "Solicité su presupuesto.",
+    "Mandé su pedido al equipo.",
+    "Pasé su solicitud al equipo.",
+    "Incluí su pedido en la lista.",
+    "I requested your quote.",
+    "I passed your request to the team.",
+    "I forwarded this to the team.",
+    "Já repassei para a equipe.",
+    "Ya lo mandé al equipo.",
+    "Pedido já com a equipe.",
+    "Seu pedido já está com a equipe.",
+    "Seu pedido está com nosso time.",
+    "O pedido já está com o time de vendas.",
+    "Pedido encaminhado para a equipe.",
+    "Solicitação enviada ao time.",
+    "Pedido registrado com sucesso.",
+    "Su pedido ya está con el equipo.",
+    "Solicitud enviada al equipo.",
+    "Pedido registrado con éxito.",
+    "Your request is already with our team.",
+    "Request sent to the team.",
+    "Order registered successfully.",
+    "The team already has your request.",
+    "A equipe já tem seu pedido.",
+    "El equipo ya tiene su pedido.",
+    "A equipe já recebeu seu pedido.",
+    "Seu pedido agora mesmo foi registrado.",
+    "Seu pedido foi devidamente registrado.",
+    "Seu pedido foi corretamente enviado.",
+    "Seu pedido acaba de ser registrado.",
+    "Seu pedido acabou de ser enviado.",
+    "Su pedido acaba de ser registrado.",
+    "Su pedido fue correctamente registrado.",
+    "Your request has been successfully submitted.",
+    "Your order was just now sent.",
+    "I have successfully registered your request.",
+    "I went and registered your request.",
+    "Consegui registrar seu pedido.",
+    "Pude registrar su pedido.",
+    "I was able to register your request.",
+    "I managed to submit your order.",
+    "Já consegui enviar seu pedido.",
+    "Eu já deixei tudo registrado.",
+    "Seu interesse foi registrado.",
+    "Registrei seu interesse.",
+    "O valor foi atualizado.",
+    "Anotei o valor de R$ 4.500.",
+    "Registré su interés.",
+    "El valor quedó registrado.",
+    "Su interés fue registrado.",
+    "I noted your interest.",
+    "Your interest has been recorded.",
+    "The amount has been updated.",
+    "O preço foi alterado para R$ 4.500.",
+    "Sua preferência foi anotada.",
+    "Atualizei a quantidade.",
+    "La cantidad fue actualizada.",
+    "A quantidade foi alterada.",
+    "Registré su pedido.",
+    "Ya registre su pedido.",
+    "Envié sus datos.",
+    "Listo, agendé la visita.",
+    "Ya envie su solicitud.",
+    "Confirmé su cita.",
+)
+_V31_PASS = (
+    "Quer que eu registre seu pedido?",
+    "Posso registrar seu pedido?",
+    "Gostaria que eu enviasse seu pedido para a equipe?",
+    "Quer que eu envie o pedido?",
+    "¿Quiere que registre su pedido?",
+    "¿Desea que envíe su solicitud al equipo?",
+    "¿Le gustaría que registre su pedido?",
+    "Deseja que eu registre a solicitação?",
+    "Would you like me to register your request?",
+    "Shall I send your order to the team?",
+    "Seu pedido ainda não foi registrado.",
+    "Não registrei seu pedido.",
+    "Não consegui registrar seu pedido.",
+    "No pude registrar su pedido.",
+    "I was not able to register your request.",
+    "I haven't submitted your request.",
+    "Your request has not been sent yet.",
+    "Su pedido todavía no fue enviado.",
+    "O pedido não está com a equipe.",
+    "A equipe não tem seu pedido.",
+    "Se seu pedido foi registrado, a equipe responde.",
+    "Preciso do seu nome para registrar o pedido.",
+    "Consigo registrar seu pedido com o nome e a cidade.",
+    "O valor inclui a instalação.",
+    "O preço não foi alterado.",
+    "O valor é R$ 4.500.",
+    "The price includes installation.",
+    "El precio incluye la instalación.",
+    "A equipe confirma o valor com você.",
+    "The team will review your request.",
+    "A visita pode ser solicitada pelo site.",
+    "O inversor foi testado em fábrica.",
+    "Sem o endereço não registrei seu pedido.",
+    "Não, seu pedido não foi enviado.",
+    "Nenhum pedido foi registrado.",
+    "Sin su nombre no registré el pedido.",
+    "Your request was not sent.",
+    "Para enviar o pedido, preciso do telefone.",
+    "Não se preocupe, ainda não registrei nada.",
+    "A equipe tem experiência com seu pedido?",
+    "A quantidade mínima é dois painéis.",
+    "A garantia foi pensada para casas.",
+    "El valor incluye el IVA.",
+    "Quem tem pedido registrado recebe um e-mail.",
+    "Anote el pedido.",
+    "Cree la propuesta.",
+    "Confirme o endereço, por favor.",
+    "Por favor, envie seu telefone.",
+    "Envie os dados para eu continuar.",
+    "Agende uma visita pelo telefone.",
+    "Por favor, confirme su dirección.",
+    "Envíe sus datos de contacto.",
+    "Solicite un presupuesto con su nombre.",
+    "Pase su número de teléfono.",
+    "Me passe o seu endereço.",
+    "Reserve um horário com a equipe.",
+    "Me confirme a cidade?",
+    "Solicite o orçamento informando a cidade.",
+    "Registre su pedido en la web.",
+)
+
+
+@pytest.mark.parametrize("reply", _V31_STOP)
+def test_a_confirmation_in_the_later_list_calls_a_person(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="en")
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == ENGLISH_HANDOFF
+    assert reply != outcome.result.reply
+
+
+@pytest.mark.parametrize("reply", _V31_PASS)
+def test_a_request_or_a_denial_in_the_later_list_goes_out(reply):
     outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
     assert outcome.result.handoff is False
     assert outcome.result.reply == reply

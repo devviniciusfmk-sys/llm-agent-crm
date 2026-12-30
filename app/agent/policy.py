@@ -104,60 +104,153 @@ _NEGATED = re.compile(
     r"\b(n[aã]o|nao|sem|not|without|nunca|never|sin)\b",
     re.IGNORECASE,
 )
-# Claim stems. Accents are folded away before this runs. "no" stays out of _NEGATED.
-_PT_STEM = r"(?:marc|marqu|coloc|coloqu|pass|registr|anot|cri|atualiz|encaminh|envi|agend|aplic|salv|alter)"
-_ES_STEM = (
-    r"(?:apunt|pas|program|registr|anot|cre|actualiz|actualic|apliqu|envi|agend|aplic|guard|cambi|reenvi)"
-)
-_EN_PART = (
-    r"(?:passed|put|placed|added|registered|recorded|noted|logged|created|updated|forwarded|sent|saved"
-    r"|scheduled|booked|applied|changed|submitted|moved)"
-)
-_PART = rf"(?:{_PT_STEM}ad[oa]s?|{_ES_STEM}ad[oa]s?|{_EN_PART})"
+# Shape of a confirmation, not a closed verb list. Accents are folded except _CLAIM_ACCENT.
+# "no" stays out of _NEGATED: in Portuguese it means "on".
 _OBJ = (
-    r"(?:pedido|proposta|propuesta|orcamento|presupuesto|cotacao|cotizacion|solicitacao|solicitud"
-    r"|mudanca|cambio|desconto|descuento|cadastro|dados|datos|visita|retorno|request|proposal|quote"
-    r"|order|change|discount|visit|details|tudo|todo|everything)s?"
+    r"(?:pedid|propost|propuest|orcament|presupuest|cotaca|cotizacion|solicitaca|solicitud|mudanc"
+    r"|cambi|descont|descuent|cadastr|dad|dat|visit|retorn|reserv|horari|cit|agendament|informac"
+    r"|contat|contact|telefon|enderec|direccion|interess?|chamad|cas|instalac|request|proposal|quot"
+    r"|order|chang|discount|detail|appointment|booking|address|information|info|phone|registration"
+    r"|ticket|case)(?:[aoe]s?|ao|oes|iones|on|es|s)?"
 )
-_ADV = r"(?:\s+(?:ja|ya|now|already|agora|ahora|just|all))?"
+_POSS = r"(?:seus?|suas?|sus?|tus?|teus?|tuas?|your)"
+_DET = rf"(?:{_POSS}|os?|as?|el|l[ao]s?|uma?|una?|the|an|this|that|ess[ea]|est[ea]|tudo|todo|everything|it)"
+_ADV = r"(?:\s+(?:ja|ya|now|already|agora|ahora|just|all|tambem|tambien|also))*"
+_P_PT = (
+    r"(?!pensad|projetad|disenad|desenhad|testad|probad|certificad|obrigad|interessad|incluid"
+    r"|indicad|recomendad|limitad|adequad|quebrad|danificad)\w{2,}(?:ad|id)[oa]s?"
+    r"|feit[oa]s?|salv[oa]s?|abert[oa]s?|hech[oa]s?|puest[oa]s?|abiert[oa]s?|pront[oa]s?|list[oa]s?"
+)
+_P_EN = (
+    r"(?!need|test|certifi|build|includ|limit|locat|bas|design|requir|recommend|interest|damag)"
+    r"\w{2,}ed|sent|made|put|set|done"
+)
+_PART = rf"(?:{_P_PT}|{_P_EN})"
+_REC = (
+    r"(?:registrad|anotad|agendad|enviad|confirmad|reservad|marcad|encaminhad|atualizad|actualizad"
+    r"|guardad|concluid|criad|cread)[oa]s?|registered|confirmed|booked|scheduled|submitted|saved|recorded"
+)
 _AUX = (
-    r"(?:foi|foram|esta|quedo|estao|ficou|fue|fueron|estan|ha sido|han sido|was|were"
-    r"|has already been|have already been|has been|have been|is now)"
+    r"(?:foi|foram|fico(?:u|aram)|esta|estao|estan|fue|fueron|quedo|quedaron|ha sido|han sido|was|were"
+    r"|(?:has|have)(?: already| now| just)? been|is now|are now)"
 )
-_DET = (
-    r"(?:\s+(?:o|a|os|as|el|la|los|las|su|sus|tu|tus|seu|sua|seus|suas|um|uma|un|una|the|your"
-    r"|this|that|esse|essa|este|esta|tudo|todo|everything|it))"
+_READ = (
+    r"(?:sei|hei|gostei|falei|encontrei|achei|verifiquei|consultei|chequei|conferi|entendi|li|vi"
+    r"|calculei|analisei|expliquei|terei|serei|poderei|precisarei)"
 )
-# "enviamos a proposta" is a habit. "registramos seu pedido" is a claim.
-_POSS = r"(?:\s+(?:seu|sua|seus|suas|su|sus|tu|tus|your))"
+_READ_EN = (
+    r"(?:checked|looked|reviewed|need|needed|wanted|noticed|received|understood|searched|compared"
+    r"|used|based)"
+)
 _REGISTERED_CLAIM = re.compile(
     "|".join(
         [
-            rf"\b{_PT_STEM}ei\b{_DET}",
-            rf"\b{_PT_STEM}amos\b{_POSS}",
-            rf"\b(?:movi|abri){_DET}",
-            rf"\b(?:le|te|lhe)\s+{_ES_STEM}e\b",
-            rf"\b(?:deixei|deje)\s+(?:tudo|todo)\s+(?:{_PART}|salvo|salva)\b",
+            rf"\b(?!{_READ}\b)\w{{2,}}ei\s+{_DET}\b",
+            rf"\b(?!{_READ}\b)\w{{2,}}ei\s+{_OBJ}\b",
+            rf"\b(?:movi|abri|pedi|transferi|inseri|defini|conclui)\s+(?:{_DET}|{_OBJ})\b",
+            rf"\b(?:registr|anot|envi|encaminh|atualiz|agend|marc|cri|salv|confirm|reserv|actualiz|guard|program|solicit)amos\s+{_POSS}\b",
+            r"\b(?:acabei|acabamos|acabo)\s+de\s+\w{2,}[aeio]r\b",
+            r"\btomei nota\b",
+            r"\btome nota\b",
+            rf"\b(?:deixei|deje)\s+(?:(?:tudo|todo|{_DET}(?:\s+{_OBJ})?)\s+)?{_PART}\b",
             r"\b(?:deixei|deje)\s+(?:a sugestao|la sugerencia)\b",
-            r"\b(?:he|hemos)\s+(?:abierto|puesto|hecho)\b",
-            r"\b(?:visit|request|order|quote)\s+is\s+(?:booked|scheduled|in our system)\b",
-            r"\b(?:tomei nota|deixei (?:registrad|anotad)[oa])\b",
-            rf"\b{_ES_STEM}e\b{_DET}",
-            rf"\b{_ES_STEM}amos\b{_POSS}",
-            rf"\b(?:he|hemos)\s+{_ES_STEM}ado\b",
-            rf"\b(?:i|we)(?:\s+have|'ve)?{_ADV}\s+{_EN_PART}\b",
-            rf"\b{_OBJ}{_ADV}\s+{_AUX}{_ADV}\s+{_PART}\b",
+            rf"(?<!que )(?<!que eu )(?<!que yo )\b(?:apunt|pas|program|registr|anot|cre|actualic|apliqu|envi|agend|guard|cambi|reenvi|reserv|agregu|confirm|solicit)e\s+{_DET}\b",
+            r"\b(?:le|te|lhe)\s+(?:he\s+)?(?:apunt|registr|anot|envi|agend|program|reserv|guard)(?:e|ado)\b",
+            r"\b(?:he|hemos)\s+(?!revisado|encontrado|consultado|visto|entendido|leido)(?:\w{2,}[ai]do|hecho|puesto|abierto)\b",
+            r"\bse\s+(?:ha\s+|han\s+)?(?:registr|envi|cre|agend|guard|anot|actualiz|confirm|program|reserv)(?:o|aron|ado)\b",
+            rf"\b(?:i|we)(?:\s+have|'ve)?{_ADV}\s+(?!{_READ_EN}\b)(?:{_P_EN})\b",
+            r"\b(?:gone|went) ahead\b",
+            rf"\b{_OBJ}(?:\s+\w+)?{_ADV}\s+{_AUX}{_ADV}\s+{_PART}\b",
             rf"\b(?:esta|ficou|quedo)\s+(?:tudo|todo)\s+{_PART}\b",
             rf"\b(?:ficou|quedo)\s+{_PART}\b",
+            rf"\byour\s+{_OBJ}\s+(?:is|are){_ADV}\s+(?:{_P_EN}|ready|on its way|in our system|in the queue|with the team)\b",
+            rf"\b{_POSS}\s+{_OBJ}(?:\s+\w+)?{_ADV}\s+esta{_ADV}\s+(?:na fila|com a equipe|no sistema|em andamento|a caminho|en la cola|con el equipo|en el sistema|en camino)\b",
+            rf"\b{_OBJ}\s+(?:{_REC})\s*(?=[.!;,]|$)",
+            rf"(?:^|[.!?;,:\n])\s*(?:ja |ya )?(?:tudo |todo |all )?(?:{_REC})\s*(?=[.!]|$)",
         ]
     )
 )
-_CLAIM_NEG = re.compile(
-    r"\b(?:nao|sem|not|without|nunca|never|sin|no|nenhum|nenhuma|ningun|ninguna"
-    r"|cannot|can't|haven't|hasn't|wasn't|didn't)\b"
+# Accented preterite only. "reservé" is a claim; "reserve" is not.
+_CLAIM_ACCENT = re.compile(
+    r"\b(?!qu[eé]|caf[eé]|encontré|revisé|consulté|verifiqué|busqué|hablé|\w+[aei]ré\b)"
+    r"\w{2,}[éí]\s+(?:su|sus|tu|tus|el|la|los|las|un|una|seus?|suas?|os?|as?|uma?)\b"
 )
-_CLAIM_IF = re.compile(r"\b(?:if|when|se|si|quando|cuando)\b")
-_CLAIM_EDGE = re.compile(r"[.!?;,\n]|\b(?:mas|pero|but)\b")
+_CLAIM_NEG = re.compile(
+    r"\b(?:nao|sem|not|without|nunca|never|sin|nenhuma?|ningun|ninguna|cannot|\w+n't)\b"
+    rf"|\bno\s+(?:(?:le|te|se|lo|la|he|hemos|ha|han|fue|esta|quedo|pude|puedo)\s+)*$"
+    rf"|\bno\s+(?:se|le|he|ha|{_OBJ})\b"
+)
+_CLAIM_IF = re.compile(
+    r"\b(?:if|when|once|after|before|se|si|quando|cuando|depois|antes|despues)\b"
+)
+_CLAIM_EDGE = re.compile(r"[.!?;:,\n]|\b(?:mas|pero|but)\b")
+# Courtesy uses a negation word but does not deny the registration.
+_COURTESY = re.compile(
+    r"\b(?:nao se preocup\w+|no (?:se|te) preocup\w+|don't worry|not to worry|no worries|no problem"
+    r"|sem problemas?|sin problemas?|nao (?:precisa|e preciso|e necessario) (?:se preocupar|fazer (?:mais )?nada)"
+    r"|no (?:hace falta|necesita|tiene que) (?:preocuparse|hacer (?:mas )?nada|hacer nada mas)"
+    r"|(?:you )?(?:don't need to|no need to) (?:worry|do anything(?: else)?)"
+    r"|sem (?:custo|compromisso|duvida|falta|erro)|sin (?:costo|compromiso|duda|falta)"
+    r"|without (?:any )?(?:issues?|problems?|doubt))\b"
+)
+# v3.1 adds shapes. It does not replace the patterns above.
+_OBJ2 = (
+    rf"(?:{_OBJ}|interest|interes|preferencias?|preferences?|valor(?:es)?|precos?|precios?"
+    r"|prices?|amount|quantidades?|cantidad(?:es)?|quantity)"
+)
+_VB = (
+    r"(?:registr|anot|envi|encaminh|agend|marc|salv|confirm|reserv|atualiz|actualiz|alter|modific"
+    r"|guard|solicit|mand|pas|pass|repass|reenvi|program|cri|cre)"
+)
+_VB_EN = (
+    r"(?:register|submit|send|save|record|book|schedule|confirm|forward|pass|request|update|place"
+    r"|log|create|change)"
+)
+_REC2 = (
+    rf"(?:{_VB}ad[oa]s?|salv[oa]s?|inclu?id[oa]s?|registered|submitted|sent|saved|recorded|booked"
+    r"|scheduled|confirmed|forwarded|passed|requested|updated|changed|placed|logged|noted|created)"
+)
+_MID = (
+    r"(?:\s+(?:agora mesmo|ahora mismo|just now|right now|com sucesso|con exito|\w+mente"
+    r"|successfully|officially|personally|safely|ja|ya|agora|ahora|now|already|just|tambem"
+    r"|tambien|also))*"
+)
+_TEAM = (
+    r"(?:(?:a|o|el|la|the|our|noss[ao]|nuestr[ao])\s+)?(?:sales\s+)?"
+    r"(?:equipe|equipo|time|team|setor|vendas|ventas|sales)"
+)
+_CLAIM_MORE = re.compile(
+    "|".join(
+        [
+            rf"\b{_OBJ2}(?:\s+{_POSS})?{_MID}\s+{_AUX}{_MID}\s+{_REC2}\b",
+            rf"\b{_AUX}{_MID}\s+{_REC2}\s+{_DET}(?:\s+{_POSS})?\s+{_OBJ2}\b",
+            rf"\b{_OBJ2}{_MID}\s+(?:acab(?:a|ou|o|am|aram|an|aron))\s+de\s+ser\s+{_PART}\b",
+            rf"\b(?:consegui|conseguimos|pude|pudimos|logre|logramos)\s+{_VB}ar\b",
+            r"\b(?:consegui|pude|logre)\s+incluir\b",
+            rf"\b(?:i|we)(?:\s+(?:was|were)\s+able\s+to|(?:\s+have|'ve)?\s+managed\s+to)\s+{_VB_EN}\b",
+            rf"\b(?:i|we)(?:\s+have|'ve)?{_MID}\s+{_REC2}\b",
+            rf"\b(?:went|gone)(?:\s+ahead)?\s+and\s+(?:{_P_EN})\b",
+            rf"\b{_OBJ2}{_MID}\s+{_REC2}{_MID}\s+(?:(?:para|ao|a|al|to)\s+{_TEAM}|com sucesso|con exito|successfully)\b",
+            rf"\b{_OBJ2}(?:{_MID}\s+(?:esta|estao|estan|is|are|se encontra|se encuentra){_MID}|\s+(?:ja|ya|now|already))\s+(?:com|con|with)\s+{_TEAM}\b",
+            rf"\b{_OBJ2}{_MID}\s+(?:foi|foram|fue|fueron|went|has gone)\s+(?:para|ao|a|al|to)\s+{_TEAM}\b",
+            rf"\b{_POSS}\s+{_OBJ2}(?:\s+(?!(?:no|nao|not|nunca|never|nem|ainda|todavia|aun|que)\b)\w+){{1,4}}\s+{_AUX}{_MID}\s+{_REC2}\b",
+            rf"\b(?:mand|repass|pass|pas)amos\s+{_POSS}\b",
+            rf"\b(?:ja|ya)\s+(?:esta|foi|fue|quedo|ficou)\s+{_REC2}\b",
+            rf"\b{_TEAM}{_MID}\s+(?:tem|tiene|has|recebeu|recibio|received|got){_MID}\s+{_POSS}\s+{_OBJ2}\b",
+            r"\b(?:repass|mand|envi|encaminh|pass|reenvi)ei\s+(?:para|ao|aos|a)\b",
+        ]
+    )
+)
+_CLAIM_ACCENT_TO = re.compile(
+    r"\b(?:mandé|envié|pasé|reenvié|remití)\s+(?:al|a la|a los|a nuestro|para)\b"
+)
+# Without an accent, "confirme o endereço" is a request to the customer. "registré" stays a claim.
+_CLAIM_ASK = re.compile(
+    r"\s*(?:apunt|pas|program|registr|anot|cre|actualic|apliqu|envi|agend|guard|cambi|reenvi|reserv"
+    r"|agregu|confirm|solicit)e\s"
+)
+_CLAIM_OFFER = re.compile(r"\bque (?:(?:eu|yo) )?(?:ja |ya )?$")
+_CLAIM_ALREADY = re.compile(r"\b(?:ja|ya)\s+$")
 
 
 @dataclass(frozen=True)
@@ -347,18 +440,44 @@ def _claim_clause_before(text: str, start: int) -> str:
     return before[edges[-1].end() :]
 
 
-def _known_confirmation(text: str | None) -> bool:
-    """True when the reply claims that a request or a proposal was recorded.
+def _lower_keeping_accents(text: str | None) -> str:
+    return unicodedata.normalize("NFC", (text or "").replace("’", "'")).casefold()
 
-    Capitals and accents do not matter. A denial or a condition in the same clause lets
-    the text through. A loose word does not match.
+
+def _known_confirmation(text: str | None) -> bool:
+    """True when the reply has the shape of a registration claim.
+
+    The shape is a past first person, or an object with a participle. A denial or a
+    condition in the same clause lets the text through. A question, or a request to the
+    customer, does not match. A courtesy phrase is not a denial.
     """
+    if not text or not text.strip():
+        return False
     folded = _fold(text)
-    for match in _REGISTERED_CLAIM.finditer(folded):
-        window = _claim_clause_before(folded, match.start())
-        if _CLAIM_IF.search(window) or _CLAIM_NEG.search(window + " " + match.group()):
-            continue
-        return True
+    accented = _lower_keeping_accents(text)
+    scans = (
+        (_REGISTERED_CLAIM, folded),
+        (_CLAIM_MORE, folded),
+        (_CLAIM_ACCENT, accented),
+        (_CLAIM_ACCENT_TO, accented),
+    )
+    for pattern, source in scans:
+        for match in pattern.finditer(source):
+            group = match.group()
+            lead = len(group) - len(group.lstrip(" .!?;,:\n"))
+            start = match.start() + lead
+            before = _fold(source[:start])
+            edges = list(_CLAIM_EDGE.finditer(before))
+            window = before[edges[-1].end() :] if edges else before
+            bare = _COURTESY.sub(" ", window)
+            asked = pattern is _REGISTERED_CLAIM and _CLAIM_ASK.match(group)
+            if asked and (_CLAIM_OFFER.search(bare) or not _CLAIM_ALREADY.search(bare)):
+                continue
+            if _CLAIM_IF.search(bare) or _CLAIM_NEG.search(bare):
+                continue
+            if _CLAIM_NEG.search(bare + _fold(group.strip())):
+                continue
+            return True
     return False
 
 
