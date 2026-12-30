@@ -10,7 +10,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from app.agent.grounding import supported_text
+from app.agent.grounding import passage_before_extra_text, supported_text
 from app.agent.llm import Model
 from app.agent.output import ModelOutput
 from contracts.interfaces import (
@@ -190,8 +190,12 @@ class GraphAgent:
             bodies = [p.body for p in state["passages"] if p.chunk_id in ids]
             quote = supported_text(result.reply, bodies)
             if quote is None:
+                passage = passage_before_extra_text(result.reply, bodies)
                 result = replace(
-                    result, reply=DONT_KNOW[output.language], source_chunk_ids=(), handoff=True
+                    result,
+                    reply=passage or DONT_KNOW[output.language],
+                    source_chunk_ids=result.source_chunk_ids if passage else (),
+                    handoff=True,
                 )
             else:
                 result = replace(result, reply=quote)

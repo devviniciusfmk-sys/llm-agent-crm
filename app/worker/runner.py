@@ -5,8 +5,8 @@ import logging
 from dataclasses import replace
 
 from app.agent.graph import DONT_KNOW
-from app.agent.grounding import supported_text
-from app.agent.policy import handoff_when_unrecorded
+from app.agent.grounding import passage_before_extra_text, supported_text
+from app.agent.policy import forbidden_claim, handoff_when_unrecorded
 from app.worker.policy import (
     OutboundSpec,
     Plan,
@@ -171,9 +171,13 @@ def _check_reply(
     ):
         return plan
     if ids and all(i in chunks for i in ids):
-        quote = supported_text(outbound.body, [chunks[i][1] for i in ids])
-        if quote:
+        bodies = [chunks[i][1] for i in ids]
+        quote = supported_text(outbound.body, bodies)
+        if quote and not forbidden_claim(quote):
             return replace(plan, outbound=OutboundSpec(quote, ids))
+        passage = passage_before_extra_text(outbound.body, bodies)
+        if passage and not forbidden_claim(passage):
+            return replace(plan, outbound=OutboundSpec(passage, ids), handoff_after_send=True)
     return replace(plan, outbound=OutboundSpec(notice, ()), handoff_after_send=True)
 
 

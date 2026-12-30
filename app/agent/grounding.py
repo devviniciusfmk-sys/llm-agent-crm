@@ -68,3 +68,18 @@ def supported_text(reply: str, bodies: Sequence[str]) -> str | None:
             return None
         chosen.append(matches.pop())
     return " ".join(chosen)
+
+
+def passage_before_extra_text(reply: str, bodies: Sequence[str]) -> str | None:
+    """Keep a complete cited passage, never a prefix cut out of a longer condition.
+
+    Even a harmless-looking addition needs a handoff. The caller must discard it.
+    """
+    if len(bodies) != 1:
+        return None
+    body = bodies[0].strip()
+    if not body.endswith((".", "!", "?")):
+        return None
+    if reply.strip().startswith(body) and reply.strip()[len(body):].strip():
+        return body
+    return None

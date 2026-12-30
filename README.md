@@ -98,8 +98,9 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
 - A citation alone does not authorize a reply. The agent selects whole sentences from the
   passages cited in that turn. The worker checks them again against the stored chunks before
   queueing a message. A few simple ways of expressing price or contact channel are recognized.
-  In those cases the customer receives the source wording. An unsupported claim, a missing
-  passage or an ambiguous match triggers a fixed message and a handoff to a person.
+  In those cases the customer receives the source wording. When the model appends text to a
+  complete cited passage, the code can send the passage alone and call a person. Other unsupported
+  claims, missing passages and ambiguous matches trigger a fixed message and a handoff.
   This conservative check can refer correct paraphrases to a person. It cannot establish
   that the original document is accurate, current or relevant to this particular customer.
 - A missing or null field is not `none`: the model's text
