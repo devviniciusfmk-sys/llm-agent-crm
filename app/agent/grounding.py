@@ -51,16 +51,31 @@ def _price_subject(text: str) -> str | None:
     return None
 
 
-# Only detach a final sentence when it has its own explicit subject. Otherwise
-# retain the passage, including the antecedent, conditions and qualifications.
-# Determiner + noun, explicit "we", or a first-person plural verb in PT/ES.
-_SUBJECT = re.compile(r"^(?:[AO]|Os|As|El|La|Los|Las|The|All|We|[A-Z]\w+[aei]mos) \w+ ")
 _WORD = re.compile(r"\w+")
+# Answer particles can refer to a missing question even when the imported
+# document has lost its heading. Their length does not disambiguate the answer.
+_AFFIRMATIVE = re.compile(r"\b(?:sim|sí|yes|yep|yeah)\b")
+_ELLIPTICAL = re.compile(
+    r"^(?:of course|certainly|absolutely|definitely|sure|we (?:do|can|will)$|"
+    r"it is|you can|por supuesto|desde luego|com certeza|claro|sem dúvida|"
+    r"sin duda|certamente|seguro|seguramente|é possível|es posible)\b"
+)
+
+
+def question_heading(*labels: str) -> bool:
+    """A question outside the body would disappear from the outgoing quotation."""
+    return any("?" in label or "¿" in label for label in labels if label)
 
 
 def _standalone(text: str) -> bool:
-    """A bare answer (including a single-word chunk) is not a factual citation."""
-    return len(_WORD.findall(text)) >= 2
+    """An answer needs its own question in the same passage, not just a citation."""
+    if len(_WORD.findall(text)) < 2:
+        return False
+    first = _BOUNDARY.split(text.strip(), maxsplit=1)[0]
+    if first.endswith("?"):
+        return True
+    words = " ".join(_WORD.findall(_key(first)))
+    return not (_AFFIRMATIVE.search(words) or _ELLIPTICAL.match(words))
 
 
 def _in_context(body: str, parts: list[str]) -> str | None:
@@ -74,22 +89,12 @@ def _in_context(body: str, parts: list[str]) -> str | None:
         # An answer taken out of its question can confirm an unrelated request.
         if start and sentences[start - 1].endswith("?"):
             continue
-        if start and size == 1 and start + 1 == len(sentences):
-            previous = sentences[start - 1]
-            # A short title or abbreviation may be attached to the following
-            # words. In doubt keep both sides of the apparent sentence break.
-            if (
-                _SUBJECT.match(window[0])
-                and re.search(r"\b[a-zà-ÿ]{4,}\.$", previous)
-                and "?" not in body
-            ):
-                return window[0]
         return body
     return None
 
 
 def supported_text(reply: str, bodies: Sequence[str]) -> str | None:
-    """Select one continuous span from one source. Never splice or reorder facts."""
+    """Match one continuous span but send its entire source, including every condition."""
     if not bodies or not _standalone(reply):
         return None
     parts = [_key(s) for s in _BOUNDARY.split(reply.strip())]

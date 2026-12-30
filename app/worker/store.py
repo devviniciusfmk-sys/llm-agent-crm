@@ -7,6 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.agent.grounding import question_heading
 from app.agent.policy import confirmation_for_saved, handoff_when_unrecorded
 from app.worker.policy import (
     CONFIRM_MARK,
@@ -261,14 +262,18 @@ def load_chunks(conn, chunk_ids: tuple[int, ...] | list[int]) -> dict[int, tuple
         return {}
     rows = conn.execute(
         """
-        SELECT c.id, d.title, c.body
+        SELECT c.id, d.title, c.heading, c.body
         FROM kb_chunks AS c
         JOIN kb_documents AS d ON d.id = c.document_id
-        WHERE c.id = ANY(%s)
+        WHERE d.active AND c.id = ANY(%s)
         """,
         (list(chunk_ids),),
     ).fetchall()
-    return {row["id"]: (row["title"], row["body"]) for row in rows}
+    # Sending the body alone would strip a question in the section heading.
+    return {
+        row["id"]: (row["title"], row["body"])
+        for row in rows if not question_heading(row.get("heading", ""))
+    }
 
 
 def load_send(conn, message_id: int) -> dict | None:

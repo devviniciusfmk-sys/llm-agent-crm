@@ -10,7 +10,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from app.agent.grounding import passage_before_extra_text, supported_text
+from app.agent.grounding import passage_before_extra_text, question_heading, supported_text
 from app.agent.llm import Model
 from app.agent.output import ModelOutput
 from contracts.interfaces import (
@@ -191,7 +191,10 @@ class GraphAgent:
             from app.agent.policy import forbidden_claim
 
             ids = set(result.source_chunk_ids)
-            bodies = [p.body for p in state["passages"] if p.chunk_id in ids]
+            cited = [p for p in state["passages"] if p.chunk_id in ids]
+            bodies = [p.body for p in cited]
+            if any(question_heading(p.document_title, p.heading) for p in cited):
+                bodies = []
             quote = supported_text(result.reply, bodies)
             if quote is None or forbidden_claim(quote):
                 passage = passage_before_extra_text(result.reply, bodies)
