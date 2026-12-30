@@ -89,6 +89,10 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
 
 ## Limits
 
+- A request to stop, written in free words, may not be recognised. The commands the fixed rules in
+  `app/rules.py` know, such as `parar`, `sair`, `me tira da lista` or `não me mande mais mensagens`,
+  stop the messages. Another wording, such as `não me procure mais`, can pass them, and the customer
+  may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
 - One installation per company.
 - Messages are not sent through Meta: the sender is local.
 - Document search combines PostgreSQL text search with a lexical hash vector, not a neural
