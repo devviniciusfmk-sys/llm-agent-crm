@@ -440,3 +440,36 @@ def test_dropping_negation_or_condition_is_blocked_outside_support(language, sou
 )
 def test_other_negations_and_conditions_dropped_are_blocked(language, source, reply, intent):
     assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+# (language, sentence with a restriction, the same sentence without it)
+RESTRICTED = [
+    (
+        "pt",
+        "A taxa de deslocamento é cobrada, a menos que o cliente more no centro.",
+        "A taxa de deslocamento é cobrada.",
+    ),
+    ("es", "La visita se cancela a menos que usted confirme el día anterior.", "La visita se cancela."),
+    ("en", "The visit is cancelled unless you confirm the day before.", "The visit is cancelled."),
+    ("pt", "Atendemos somente empresas.", "Atendemos empresas."),
+    ("es", "Instalamos solamente en techos de concreto.", "Instalamos en techos de concreto."),
+    ("en", "We only serve business customers.", "We serve business customers."),
+    ("pt", "Fazemos visitas todos os dias, exceto em feriados.", "Fazemos visitas todos os dias."),
+    ("es", "Entregamos en toda la ciudad, salvo en el centro.", "Entregamos en toda la ciudad."),
+    ("en", "All parts are covered except the battery.", "All parts are covered."),
+]
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(("language", "source", "reply"), RESTRICTED)
+def test_dropping_a_restriction_is_blocked(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(("language", "sentence", "_stripped"), RESTRICTED)
+def test_quote_that_keeps_the_restriction_is_sent(language, sentence, _stripped, intent):
+    result = answer(language, sentence, f"{GENERIC[language]} {sentence}", intent=intent)
+    assert result.reply == sentence
+    assert result.source_chunk_ids == (7,)
+    assert not result.handoff
