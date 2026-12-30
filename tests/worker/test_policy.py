@@ -554,6 +554,50 @@ def test_the_sentence_follows_the_saved_counts_in_three_languages():
         assert rest[language] not in nothing
 
 
+def test_a_named_write_with_no_draft_drops_the_model_text():
+    body = "qual a garantia"
+    reply = "A garantia é de 25 anos. registrei"
+    for named, saved_follow, asked_follow in (
+        ("change", False, False),
+        ("follow_up", False, True),
+    ):
+        plan = plan_from_agent(
+            AgentResult(
+                intent="support",
+                reply=reply,
+                source_chunk_ids=(6,),
+                customer_request=named,
+            ),
+            open_deal=None,
+            messages=_message(body),
+            stages=_stages(),
+            conversation_id=4,
+        )
+        assert plan.compose_after_save is True
+        assert plan.outbound is None
+        sentence, person = confirmation_for_saved(
+            saved_proposals=0,
+            saved_follow_up=saved_follow,
+            asked_proposals=plan.asked_proposals,
+            asked_follow_up=plan.asked_follow_up,
+            language="pt",
+        )
+        assert sentence == HANDOFF
+        assert person is True
+        assert reply not in sentence
+        assert plan.asked_follow_up is asked_follow
+    kept = plan_from_agent(
+        AgentResult(intent="support", reply=reply, source_chunk_ids=(6,), customer_request="none"),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert kept.compose_after_save is False
+    assert kept.outbound is not None
+    assert kept.outbound.body == reply
+
+
 def test_queue_keeps_one_conversation_in_order():
     t0 = NOW - timedelta(seconds=5)
     messages = {

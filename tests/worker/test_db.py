@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from app.worker.policy import Settings
 from app.worker.runner import LocalSender, run_once
 from app.worker.store import connect
@@ -1711,3 +1713,220 @@ def test_a_rolled_back_save_keeps_no_confirmation(database_url):
         ).fetchone()["n"]
         assert leaked == 0
         conn.rollback()
+
+
+_MISSED = "A garantia é de 25 anos. registrei"
+_ANSWER = "A garantia dos painéis é de 25 anos."
+
+
+def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(database_url):
+    """Source plus registrei plus customer_request change, and a normal sourced answer."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    missed_phone = "+5511977810201"
+    answer_phone = "+5511977810202"
+    routes = {
+        missed_phone: (_MISSED, "change"),
+        answer_phone: (_ANSWER, "none"),
+    }
+
+    class _Search:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            reply, request = next(item for phone, item in routes.items() if phone and body in item)
+            return json.dumps(
+                {
+                    "intent": "support",
+                    "language": "pt",
+                    "reply": reply,
+                    "source_chunk_ids": [6],
+                    "customer_request": request,
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        _seed(conn, _MISSED, phone=missed_phone)
+        _seed(conn, _ANSWER, phone=answer_phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 4, search=_Search()) == 4
+        missed, missed_mode, missed_count = _out_mode(conn, missed_phone)
+        deals, proposals = _counts(conn, missed_phone)
+        assert missed_count == 1
+        assert missed["body"] == PT_HANDOFF
+        assert _MISSED not in missed["body"]
+        assert "registrei" not in missed["body"]
+        assert missed_mode == "human"
+        assert deals == 0
+        assert proposals == 0
+        answer, answer_mode, answer_count = _out_mode(conn, answer_phone)
+        assert answer_count == 1
+        assert answer["body"] == _ANSWER
+        assert answer_mode == "agent"
+
+
+@pytest.mark.known_limit
+def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_url):
+    """The same sentence, with the field absent. The frozen list does not catch it, so it is sent."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    phone = "+5511977810203"
+
+    class _Search:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            return json.dumps(
+                {
+                    "intent": "support",
+                    "language": "pt",
+                    "reply": _MISSED,
+                    "source_chunk_ids": [6],
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        _seed(conn, "qual é a garantia dos painéis", phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 2, search=_Search()) == 2
+        outbound, mode, count = _out_mode(conn, phone)
+        deals, proposals = _counts(conn, phone)
+        assert count == 1
+        assert outbound["body"] == _MISSED
+        assert mode == "agent"
+        assert deals == 0
+        assert proposals == 0
+
+
+def test_customer_request_is_compared_with_what_was_stored_by_type(database_url):
+    """Half a follow-up, and a named write, are compared with the rows of that type.
+
+    none plus only a title calls a person and sends no model text.
+    change plus only hours, with a proposal saved, sends the proposal sentence and the rest.
+    change with no proposal, and a complete follow-up saved, sends the follow-up sentence and the rest.
+    """
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    title_body = "anote o assunto da ligacao de quinta"
+    hours_body = "avalie o telhado da casa na semana que vem"
+    full_body = "me retorne na quinta sobre os paineis"
+    title_phone = "+5511977810204"
+    hours_phone = "+5511977810205"
+    full_phone = "+5511977810206"
+    follow_partial = "Registrei o retorno para a equipe." + _REST_TEXT["pt"]
+    routes = {
+        title_body: {
+            "intent": "support",
+            "customer_request": "none",
+            "follow_up_title": "Ligar",
+        },
+        hours_body: {
+            "intent": "sales_interest",
+            "customer_request": "change",
+            "follow_up_in_hours": 4,
+            "change": True,
+        },
+        full_body: {
+            "intent": "sales_interest",
+            "customer_request": "change",
+            "follow_up_title": "Ligar",
+            "follow_up_in_hours": 4,
+        },
+    }
+
+    class _Search:
+        def find(self, question, *, limit=5):
+            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            spec = routes[body]
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            data = {
+                "intent": spec["intent"],
+                "language": "pt",
+                "reply": _ANSWER,
+                "source_chunk_ids": [6],
+                "customer_request": spec["customer_request"],
+            }
+            if "follow_up_title" in spec:
+                data["follow_up_title"] = spec["follow_up_title"]
+            if "follow_up_in_hours" in spec:
+                data["follow_up_in_hours"] = spec["follow_up_in_hours"]
+            if spec.get("change"):
+                data["changes"] = [
+                    {
+                        "action": "move_stage",
+                        "stage_key": "proposal",
+                        "evidence_message_id": turn["message_id"],
+                        "evidence_quote": body,
+                    }
+                ]
+            return json.dumps(data, ensure_ascii=False)
+
+    with connect(database_url) as conn:
+        _seed(conn, title_body, phone=title_phone)
+        _seed(conn, hours_body, phone=hours_phone)
+        _seed(conn, full_body, phone=full_phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 6, search=_Search()) == 6
+
+        title_out, title_mode, title_count = _out_mode(conn, title_phone)
+        title_deals, title_proposals = _counts(conn, title_phone)
+        assert title_count == 1
+        assert title_out["body"] == PT_HANDOFF
+        assert _ANSWER not in title_out["body"]
+        assert title_mode == "human"
+        assert title_deals == 0
+        assert title_proposals == 0
+        assert _task_count(conn, title_phone) == 0
+
+        hours_out, hours_mode, hours_count = _out_mode(conn, hours_phone)
+        hours_deals, hours_proposals = _counts(conn, hours_phone)
+        assert hours_count == 1
+        assert hours_out["body"] == _ACK_TEXT["pt"] + _REST_TEXT["pt"]
+        assert _ANSWER not in hours_out["body"]
+        assert hours_mode == "human"
+        assert hours_deals == 1
+        assert hours_proposals == 1
+        assert _stage_key(conn, hours_phone) == "new"
+        assert _task_count(conn, hours_phone) == 0
+        pending = conn.execute(
+            """
+            SELECT p.status
+            FROM proposals AS p
+            JOIN contacts AS ct ON ct.id = p.contact_id
+            WHERE ct.phone = %s
+            """,
+            (hours_phone,),
+        ).fetchone()["status"]
+        assert pending == "pending"
+
+        full_out, full_mode, full_count = _out_mode(conn, full_phone)
+        full_deals, full_proposals = _counts(conn, full_phone)
+        assert full_count == 1
+        assert full_out["body"] == follow_partial
+        assert _ANSWER not in full_out["body"]
+        assert full_mode == "human"
+        assert full_deals == 1
+        assert full_proposals == 0
+        assert _task_count(conn, full_phone) == 1

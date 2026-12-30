@@ -374,6 +374,11 @@ def plan_from_agent(
     asked_follow_up = asked_task is not None
     task = asked_task if has_deal else None
     asked_proposals = len(result.changes) + max(result.unstored, 0)
+    # A write the model names, with no draft, still counts. Absent and "none" do not.
+    if result.customer_request == "change" and asked_proposals == 0:
+        asked_proposals = 1
+    elif result.customer_request == "follow_up" and not asked_follow_up:
+        asked_follow_up = True
     handoff = bool(result.handoff or result.intent == "human_handoff")
     # A requested write is confirmed only after the save, from what was stored.
     if asked_proposals > 0 or asked_follow_up:

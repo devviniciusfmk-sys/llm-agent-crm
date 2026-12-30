@@ -68,6 +68,7 @@ def _policy_guard(output: ModelOutput, history: list[Turn], deal: DealView | Non
         follow_up_in_hours=output.follow_up_in_hours,
         handoff=output.handoff,
         language=output.language,
+        customer_request=output.customer_request,
     ).result
 
 
@@ -197,6 +198,11 @@ def _grounded(output: ModelOutput, passages: list[Passage]) -> ModelOutput:
         reply, ids, handoff = DONT_KNOW[output.language], [], True
     title = (output.follow_up_title or "").strip() or None
     hours = output.follow_up_in_hours
+    # One half of a follow-up is still a follow-up, even when the model said none or change.
+    # This is set before both fields are cleared.
+    customer_request = output.customer_request
+    if (title is None) ^ (hours is None):
+        customer_request = "follow_up"
     if title is None or hours is None:
         title, hours = None, None
     return output.model_copy(
@@ -206,5 +212,6 @@ def _grounded(output: ModelOutput, passages: list[Passage]) -> ModelOutput:
             "handoff": handoff,
             "follow_up_title": title,
             "follow_up_in_hours": hours,
+            "customer_request": customer_request,
         }
     )

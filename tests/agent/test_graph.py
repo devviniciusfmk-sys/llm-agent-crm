@@ -98,6 +98,32 @@ def test_a_reply_without_a_source_still_hands_off_when_a_change_is_attached():
     assert result.source_chunk_ids == ()
 
 
+def test_unsourced_thanks_already_calls_a_person_and_a_sourced_claim_does_not():
+    """Grounding, before the phrase list. Read against _grounded, not against every empty turn."""
+    for text in ("obrigado", "Claro."):
+        result = agent(Model(reply(reply=text, source_chunk_ids=[]))).answer(HISTORY, None, Search())
+        assert result.reply == DONT_KNOW["pt"]
+        assert result.handoff
+    sourced = "Registrei o seu pedido."
+    kept = agent(Model(reply(reply=sourced, source_chunk_ids=[7]))).answer(HISTORY, None, Search())
+    assert kept.reply == sourced
+    assert not kept.handoff
+    silent = {
+        "action": "move_stage",
+        "stage_key": "proposal",
+        "evidence_message_id": 1,
+        "evidence_quote": HISTORY[0].body,
+    }
+    change = agent(Model(reply(reply=None, source_chunk_ids=[], changes=[silent]))).answer(
+        HISTORY, None, Search()
+    )
+    assert change.reply is None
+    assert not change.handoff
+    other = agent(Model({"intent": "other", "reply": None})).answer(HISTORY, None, Search())
+    assert other.reply is None
+    assert not other.handoff
+
+
 def test_question_with_no_reply_goes_to_a_person():
     result = agent(Model(reply(reply=None, source_chunk_ids=[]))).answer(HISTORY, None, Search([]))
     assert result.handoff and result.reply == DONT_KNOW["pt"]
@@ -118,6 +144,51 @@ def test_keyword_stop_label_alone_does_not_silence_a_question():
 def test_stop_intent_from_the_model_says_nothing():
     result = agent(Model(reply(intent="opt_out"))).answer(HISTORY, None, Search())
     assert result.intent == "opt_out" and result.reply is None and result.source_chunk_ids == ()
+
+
+def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
+    from app.agent.graph import _grounded
+    from app.agent.output import ModelOutput
+
+    only_title = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_title="Ligar",
+            customer_request="none",
+        ),
+        [PASSAGE],
+    )
+    assert only_title.customer_request == "follow_up"
+    assert only_title.follow_up_title is None
+    assert only_title.follow_up_in_hours is None
+    only_hours = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_in_hours=4,
+            customer_request="change",
+        ),
+        [PASSAGE],
+    )
+    assert only_hours.customer_request == "follow_up"
+    assert only_hours.follow_up_in_hours is None
+    both = _grounded(
+        ModelOutput(
+            intent="support",
+            reply="São 12 anos.",
+            source_chunk_ids=[7],
+            follow_up_title="Ligar",
+            follow_up_in_hours=4,
+            customer_request="change",
+        ),
+        [PASSAGE],
+    )
+    assert both.customer_request == "change"
+    assert both.follow_up_title == "Ligar"
+    assert both.follow_up_in_hours == 4
 
 
 def test_half_a_follow_up_is_dropped():

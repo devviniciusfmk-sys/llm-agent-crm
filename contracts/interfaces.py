@@ -58,6 +58,8 @@ class AgentResult:
     handoff: bool = False
     language: Literal["pt", "es", "en"] | None = None  # None: the worker reads the customer text
     unstored: int = 0  # drafts the policy discarded; the worker counts them as asked
+    # none: no write was asked. change or follow_up counts even when no draft was returned.
+    customer_request: Literal["none", "change", "follow_up"] = "none"
 
 
 class Agent(Protocol):

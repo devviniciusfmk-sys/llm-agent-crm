@@ -383,6 +383,7 @@ def apply_policy(
     follow_up_in_hours: int | None = None,
     handoff: bool = False,
     language: str | None = None,
+    customer_request: str | None = None,
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
     spoken = handoff_language(language, history)
@@ -438,6 +439,7 @@ def apply_policy(
         handoff=handoff,
         language=informed,
         unstored=len(discarded),
+        customer_request=customer_request if customer_request in ("change", "follow_up") else "none",
     )
     return PolicyOutcome(result=result, proposals=tuple(records), discarded=tuple(discarded))
 

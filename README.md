@@ -108,6 +108,16 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   those with "incluído", "protegido" or "alterado", or "we" with a past verb ("Seus dados estão
   protegidos."). When the model did ask for a change and every change was discarded, the customer
   is handed off whatever the wording.
+- A reply with no valid source, such as `obrigado` or `Claro.`, is already replaced and a person
+  is called. A silent intent is not, and neither is a change request that has no reply. A reply
+  that cites a real source and also says `registrei`, in a shape the frozen list misses
+  (`A garantia é de 25 anos. registrei`), still goes out when `customer_request` is absent or
+  `none`. That limit is marked `known_limit`. A follow-up with only a title or only a number of
+  hours is `follow_up` even if the model said `none` or `change`. The field is compared by type:
+  `follow_up` with no saved follow-up, or `change` with no saved proposal, sends only the code
+  sentence and calls a person, even when the other type was saved. Nothing stored is the handoff
+  sentence. Part stored is the saved sentence plus the rest clause. The field works only when
+  the model fills it in. This suite does not measure a real model.
 - A change or a follow-up is confirmed only by the sentence the code writes after the save,
   and only for the rows that transaction kept. The model's free text is not sent. If the save
   rolls back, that sentence is not stored.
