@@ -473,6 +473,51 @@ def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
     return "pt"
 
 
+# Only for fixed notices after a malformed answer. Keep the agent's existing
+# thresholds for all other responses. A tie lets an earlier customer turn decide.
+_NOTICE_WORDS = {
+    "pt": _LANGUAGE_WORDS["pt"] | set("""
+        aceitam cartão prazo valor garantia instalação visita amanhã hoje agendar sim
+        vir água chuva chove vazamento conserto funciona horário horas pagamento
+        entrega endereço fica custa desconto financiamento aprovação disponível
+        preços pagamentos parcelar parcelas crédito limpeza manutenção do no dias
+        segunda terça quarta quinta sexta sábado domingo dois uma agendamento
+    """.split()),
+    "es": _LANGUAGE_WORDS["es"] | set("""
+        aceptan tarjeta plazo valor garantía instalación visita mañana hoy agendar sí
+        venir agua lluvia llueve gotera reparación funciona horario horas pago entrega
+        dirección queda donde cuales quisiera hay tienen llamar aquí saber vale será
+        dan más visitar cuando ofrecen enviar cambiar tarda tiempo trabaja atienden
+        tarde descuento financiación disponible precios pagos cuotas crédito limpieza
+        mantenimiento no un cita lunes martes miércoles jueves viernes sábado domingo
+    """.split()),
+    "en": _LANGUAGE_WORDS["en"] | set("""
+        do did accept credit cards card warranty installation visit tomorrow today
+        schedule yes water rain rains drips leaks leaking repair work pay payment
+        delivery address cost costs open hours call send available every time
+        many long takes take discount there any book booking appointment
+        panels maintenance issue problem broken system working not why extra no
+        monday tuesday wednesday thursday friday saturday sunday technician
+    """.split()),
+}
+
+
+def notice_language(text: str | None) -> str | None:
+    """Keep an ambiguous turn undecided so the worker can check earlier customer text."""
+    words = set(_WORD.findall(unicodedata.normalize("NFC", text or "").casefold()))
+    if words & {"¿", "¡"}:
+        return "es"
+    scores = {lang: len(words & known) for lang, known in _NOTICE_WORDS.items()}
+    if any("ñ" in word or word.endswith("ción") for word in words):
+        scores["es"] += 1
+    if any(char in word for word in words for char in "çãõ"):
+        scores["pt"] += 1
+    best = max(scores, key=scores.get)
+    if scores[best] > max(n for lang, n in scores.items() if lang != best):
+        return best
+    return None
+
+
 def handoff_language(language: str | None, history: Sequence[Turn]) -> str:
     """A language that was given wins. Otherwise read the customer message."""
     if language in _HANDOFF_REPLY:

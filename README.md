@@ -72,7 +72,9 @@ docker compose exec -e DEMO_PASSWORD="sol-do-pampa-demo" api python -m demo.seed
 
 - Stop requests and requests for a person are handled by fixed rules, before any model.
 - When a model reply fails schema validation, the worker hands the chat to a person
-  and queues one fixed notice in the customer's language. It discards the model text.
+  and queues one fixed notice without retrying the model. It discards the model text.
+  The notice uses language cues in the current customer message, then earlier customer
+  messages in that chat. Ambiguous text can be misclassified. The default is Portuguese.
   Timeouts and quota errors still follow the retry policy.
 - The agent cannot write to the board: it returns a proposal and the policy decides.
 - A proposal is dropped unless its quote is in that customer's message, character for character.

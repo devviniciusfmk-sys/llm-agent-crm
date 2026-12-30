@@ -5,13 +5,14 @@ The database applies these results. Nothing here opens a connection.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from app.agent.policy import customer_language, handoff_when_unrecorded
+from app.agent.policy import customer_language, handoff_when_unrecorded, notice_language
 from app.rules import HUMAN_REQUEST, MEDIA_BODY
-from contracts.interfaces import AgentResult
+from contracts.interfaces import AgentResult, Turn
 
 HANDOFF_MARK = "after_send=handoff"
 CONFIRM_MARK = "opt_out_confirm"
@@ -372,6 +373,18 @@ def attendant_notice(body: str | None) -> str:
     return _ATTENDANT[client_language(body)]
 
 
+def invalid_output_language(body: str | None, message_id: int, history: Sequence[Turn]) -> str:
+    """Prefer this turn. Ignore staff, model replies and later queued messages."""
+    language = notice_language(body)
+    if not language:
+        for turn in reversed(history):
+            if turn.author == "customer" and turn.message_id < message_id:
+                language = notice_language(turn.body)
+                if language:
+                    break
+    return language or "pt"
+
+
 def asks_for_attendant(body: str | None) -> bool:
     """True when the existing attendant phrase matches. Media and an exit doubt do not."""
     if not body or body.strip().casefold() in MEDIA_BODY:
@@ -452,6 +465,7 @@ def plan_without_agent(
     confirm: bool = False,
     release: bool = False,
     conflict: bool = False,
+    notice_lang: str | None = None,
 ) -> Plan:
     """A clear opt-out confirms once. An attendant request notifies once.
 
@@ -469,7 +483,10 @@ def plan_without_agent(
         return Plan(
             mode_human=True,
             release_notice=True,
-            outbound=OutboundSpec(body=attendant_notice(body), chunk_ids=()),
+            outbound=OutboundSpec(
+                body=_ATTENDANT[notice_lang] if notice_lang else attendant_notice(body),
+                chunk_ids=(),
+            ),
         )
     if opted_out and not confirm:
         return Plan(mode_human=True)

@@ -16,6 +16,7 @@ from app.worker.policy import (
     confirm_marked,
     conflict_marked,
     delivery_target,
+    invalid_output_language,
     keep_retry_note,
     notice_marked,
     outbound_block,
@@ -104,6 +105,7 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
             result = agent.answer(state["history"], state["deal_view"], search)
         except InvalidModelOutput:
             # The fixed notice and the handoff must commit together after the state recheck.
+            log.warning("job %s: invalid model output, requesting human handoff", job["id"])
             invalid_output = True
         except AgentUnavailable as exc:
             _retry(conn, job, settings, str(exc), hand_off=True)
@@ -195,9 +197,14 @@ def _plan(
     conflict: bool = False,
     invalid_output: bool = False,
 ) -> Plan:
+    notice_lang = None
     if invalid_output:
         rule = "human_handoff"
-        release = state["mode"] == "agent" and not state["opted_out"]
+        release = state["mode"] == "agent" and not state["opted_out"] and not conflict
+        if release:
+            notice_lang = invalid_output_language(
+                state["body"], state["message_id"], state["history"]
+            )
     if conflict or result is None:
         return plan_without_agent(
             opted_out=state["opted_out"],
@@ -206,6 +213,7 @@ def _plan(
             body=state["body"],
             confirm=confirm,
             release=release,
+            notice_lang=notice_lang,
             conflict=conflict,
         )
     if state["opted_out"] or state["mode"] != "agent":
