@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from app.agent.grounding import passage_before_extra_text, question_heading, supported_text
 from app.agent.llm import Model
-from app.agent.output import ModelOutput
+from app.agent.output import ModelOutput, unwrap_json_fence
 from contracts.interfaces import (
     AgentResult,
     AgentUnavailable,
@@ -174,7 +174,7 @@ class GraphAgent:
         except Exception as exc:
             raise AgentUnavailable(f"model call failed: {type(exc).__name__}") from None
         try:
-            return {"output": ModelOutput.model_validate_json(raw)}
+            return {"output": ModelOutput.model_validate_json(unwrap_json_fence(raw))}
         except ValidationError:
             # No "from": the validation error repeats the customer conversation.
             raise InvalidModelOutput("model answer does not follow the schema") from None

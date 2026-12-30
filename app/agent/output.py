@@ -11,6 +11,19 @@ from contracts.interfaces import Intent
 CustomerRequest = Literal["none", "change", "follow_up"]
 
 
+def unwrap_json_fence(raw: str) -> str:
+    """Remove one outer Markdown fence. Leave the entire body for schema validation."""
+    if not isinstance(raw, str) or not raw.lstrip(" \t\r\n").startswith("```"):
+        return raw
+    opening, _, rest = raw.strip(" \t\r\n").partition("\n")
+    if opening.removesuffix("\r").rstrip(" \t").lower() not in ("```", "```json"):
+        return raw
+    body, newline, closing = rest.rpartition("\n")
+    if not newline or closing.lstrip(" \t") != "```":
+        return raw
+    return body
+
+
 class ModelChange(BaseModel):
     """A request, not a decision. action stays a free string so the policy sees illegal ones."""
 

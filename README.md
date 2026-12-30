@@ -71,6 +71,9 @@ docker compose exec -e DEMO_PASSWORD="sol-do-pampa-demo" api python -m demo.seed
 ## Rules the code enforces
 
 - Stop requests and requests for a person are handled by fixed rules, before any model.
+- The model can return a JSON object alone or in one triple-backtick block with
+  an optional `json` label. The same schema applies to the entire body. Extra
+  prose and multiple blocks fail validation.
 - When a model reply fails schema validation, the worker hands the chat to a person
   and queues one fixed notice without retrying the model. It discards the model text.
   The notice uses language cues in the current customer message, then earlier customer

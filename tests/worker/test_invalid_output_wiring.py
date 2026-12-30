@@ -41,6 +41,9 @@ INVALID = {
     "no-intent": json.dumps({"reply": MARKER}),
     "wrong-type": json.dumps({"intent": "other", "reply": MARKER, "handoff": "yes"}),
     "unknown-language": json.dumps({"intent": "other", "language": "fr", "reply": MARKER}),
+    "fenced-greeting": '```json\n{"intent":"greeting","reply":"INVALID-TEXT"}\n```',
+    "fenced-bad-type": '```\n{"intent":"other","handoff":"false"}\n```',
+    "fenced-truncated": '```json\n{"intent":"other"\n```',
 }
 
 

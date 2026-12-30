@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from app.agent.graph import DONT_KNOW, GraphAgent
+from app.agent.graph import DONT_KNOW, GraphAgent, InvalidModelOutput
 from app.agent.llm import UnconfiguredModel
 from contracts.interfaces import AgentResult, AgentUnavailable, DealView, Passage, Turn
 
@@ -63,6 +63,51 @@ def reply(**fields: object) -> dict[str, object]:
 def test_broken_model_raises_agent_unavailable(answer):
     with pytest.raises(AgentUnavailable):
         agent(Model(answer)).answer(HISTORY, None, Search())
+
+
+@pytest.mark.parametrize("opening", ["```json", "```", "```JSON "])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_one_fence_keeps_the_full_answer_and_its_source(opening, newline):
+    body = json.dumps(reply(), indent=2, ensure_ascii=False).replace("\n", newline)
+    model = Model(f" \t{newline}{opening}{newline}{body}{newline}  ```{newline}")
+    result = agent(model).answer(HISTORY, None, Search())
+    assert result.reply == PASSAGE.body and result.source_chunk_ids == (7,)
+    assert not result.handoff and len(model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        "Here is the answer:\n```json\n{}\n```",
+        "```json\n{}\n```\nextra",
+        "```json\n{}\n```\n```json\n{}\n```",
+        "```json\n```json\n{}\n```\n```",
+        "```json\n{}\n{}\n```",
+        "```json\n{}\ntext\n```",
+        "```json\n{}",
+        "{}\n```",
+        "```json{}```",
+        "````json\n{}\n````",
+        "```python\n{}\n```",
+        "```json5\n{}\n```",
+        "```json\n[]\n```",
+        "```json\n\n```",
+    ],
+)
+def test_no_extraction_from_ambiguous_or_malformed_blocks(wrapper):
+    model = Model(wrapper.replace("{}", json.dumps(reply())))
+    with pytest.raises(InvalidModelOutput):
+        agent(model).answer(HISTORY, None, Search())
+    assert len(model.calls) == 1
+
+
+def test_fenced_false_promise_with_real_source_still_fails_grounding():
+    body = json.dumps(reply(reply="A visita está confirmada para sexta.", customer_request="none"))
+    plain = GraphAgent(Model(body)).answer(HISTORY, None, Search())
+    result = GraphAgent(Model(f"```json\n{body}\n```")).answer(HISTORY, None, Search())
+    assert result == plain
+    assert result.handoff and result.reply and "sexta" not in result.reply
+    assert result.source_chunk_ids == ()
 
 
 def test_unconfigured_model_raises_agent_unavailable():
