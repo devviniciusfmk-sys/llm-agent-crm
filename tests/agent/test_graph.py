@@ -53,7 +53,7 @@ def agent(model, *, label=lambda text: "other", guard=passthrough) -> GraphAgent
 
 
 def reply(**fields: object) -> dict[str, object]:
-    return {"intent": "support", "reply": "São 12 anos.", "source_chunk_ids": [7], **fields}
+    return {"intent": "support", "reply": PASSAGE.body, "source_chunk_ids": [7], **fields}
 
 
 @pytest.mark.parametrize(
@@ -73,7 +73,7 @@ def test_unconfigured_model_raises_agent_unavailable():
 def test_only_ids_from_this_search_survive():
     result = agent(Model(reply(source_chunk_ids=[99, 7, 7]))).answer(HISTORY, None, Search())
     assert result.source_chunk_ids == (7,)
-    assert result.reply == "São 12 anos."
+    assert result.reply == PASSAGE.body
     assert not result.handoff
 
 
@@ -98,16 +98,17 @@ def test_a_reply_without_a_source_still_hands_off_when_a_change_is_attached():
     assert result.source_chunk_ids == ()
 
 
-def test_unsourced_thanks_already_calls_a_person_and_a_sourced_claim_does_not():
+def test_unsourced_thanks_and_an_unbacked_sourced_claim_both_call_a_person():
     """Grounding, before the phrase list. Read against _grounded, not against every empty turn."""
     for text in ("obrigado", "Claro."):
         result = agent(Model(reply(reply=text, source_chunk_ids=[]))).answer(HISTORY, None, Search())
         assert result.reply == DONT_KNOW["pt"]
         assert result.handoff
-    sourced = "Registrei o seu pedido."
-    kept = agent(Model(reply(reply=sourced, source_chunk_ids=[7]))).answer(HISTORY, None, Search())
-    assert kept.reply == sourced
-    assert not kept.handoff
+    # A real id is not support: the cited excerpt says nothing about a recorded request.
+    claim = "Registrei o seu pedido."
+    blocked = agent(Model(reply(reply=claim, source_chunk_ids=[7]))).answer(HISTORY, None, Search())
+    assert blocked.reply in (DONT_KNOW["pt"], PASSAGE.body)
+    assert blocked.handoff
     silent = {
         "action": "move_stage",
         "stage_key": "proposal",
@@ -138,7 +139,7 @@ def test_attendant_request_skips_the_model_and_the_search():
 
 def test_keyword_stop_label_alone_does_not_silence_a_question():
     result = agent(Model(reply()), label=lambda text: "opt_out").answer(HISTORY, None, Search())
-    assert result.intent == "support" and result.reply == "São 12 anos."
+    assert result.intent == "support" and result.reply == PASSAGE.body
 
 
 def test_stop_intent_from_the_model_says_nothing():
@@ -153,7 +154,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     only_title = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_title="Ligar",
             customer_request="none",
@@ -166,7 +167,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     only_hours = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_in_hours=4,
             customer_request="change",
@@ -178,7 +179,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     both = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_title="Ligar",
             follow_up_in_hours=4,
@@ -192,7 +193,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     blank = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_title="",
             follow_up_in_hours=4,
@@ -206,7 +207,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     spaces = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_title="   ",
             follow_up_in_hours=4,
@@ -220,7 +221,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     omitted = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
         ),
         [PASSAGE],
@@ -229,7 +230,7 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     half_omitted = _grounded(
         ModelOutput(
             intent="support",
-            reply="São 12 anos.",
+            reply=PASSAGE.body,
             source_chunk_ids=[7],
             follow_up_in_hours=4,
         ),
@@ -238,12 +239,12 @@ def test_half_a_follow_up_counts_as_follow_up_before_both_fields_are_cleared():
     assert half_omitted.customer_request == "follow_up"
     assert half_omitted.follow_up_in_hours is None
     raw = ModelOutput.model_validate_json(
-        '{"intent": "support", "reply": "São 12 anos.", "source_chunk_ids": [7]}'
+        '{"intent": "support", "reply": "A garantia do painel é de 12 anos.", "source_chunk_ids": [7]}'
     )
     assert "customer_request" not in raw.model_fields_set
     assert _grounded(raw, [PASSAGE]).customer_request is None
     named = ModelOutput.model_validate_json(
-        '{"intent": "support", "reply": "São 12 anos.", "source_chunk_ids": [7],'
+        '{"intent": "support", "reply": "A garantia do painel é de 12 anos.", "source_chunk_ids": [7],'
         ' "customer_request": "none"}'
     )
     assert _grounded(named, [PASSAGE]).customer_request == "none"

@@ -443,6 +443,20 @@ def _out_mode(conn, phone: str):
     return outbound, mode, count
 
 
+def _sent_chunk_ids(conn, phone: str) -> list[int]:
+    row = conn.execute(
+        """
+        SELECT m.sources
+        FROM messages AS m
+        JOIN conversations AS c ON c.id = m.conversation_id
+        JOIN contacts AS ct ON ct.id = c.contact_id
+        WHERE ct.phone = %s AND m.direction = 'out'
+        """,
+        (phone,),
+    ).fetchone()
+    return [item["chunk_id"] for item in row["sources"]]
+
+
 def _drain(conn, agent, limit: int, *, rule=_rule, search=None):
     worked = 0
     while _run(conn, agent, rule=rule, search=search):
@@ -1341,7 +1355,7 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
     """
     import json
 
-    from app.agent.graph import GraphAgent
+    from app.agent.graph import DONT_KNOW, GraphAgent
     from contracts.interfaces import Passage
 
     free = "Registrei sua proposta para a equipe avaliar."
@@ -1364,10 +1378,11 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
         ("+5511977900114", "support", "A garantia dos painéis instalados é longa.", "plain", False),
     )
     by_body = {body: (intent, kind) for _phone, intent, body, kind, _card in cases}
+    cited: dict[str, int] = {}  # id of the stored chunk, filled before the worker runs
 
     class _Search:
         def find(self, question: str, *, limit: int = 5):
-            return [Passage(6, "Garantia", "Prazo", plain, 0.9)]
+            return [Passage(cited["chunk"], "Garantia", "Prazo", plain, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1415,13 +1430,14 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                 "intent": intent,
                 "language": "pt",
                 "reply": plain if kind == "plain" else free,
-                "source_chunk_ids": [6],
+                "source_chunk_ids": [cited["chunk"]],
                 "customer_request": "none",
                 "changes": [] if change is None else [change],
             }
             return json.dumps(answer, ensure_ascii=False)
 
     with connect(database_url) as conn:
+        cited["chunk"] = _chunk(conn, plain)
         stage_new = conn.execute("SELECT id FROM stages WHERE key = 'new'").fetchone()["id"]
         for phone, _intent, body, _kind, card in cases:
             contact, _conversation, _message, _job = _seed(conn, body, phone=phone)
@@ -1443,10 +1459,14 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
             assert proposals == 0
             if kind == "plain":
                 assert outbound["body"] == plain
+                assert _sent_chunk_ids(conn, phone) == [cited["chunk"]]
                 assert mode == "agent"
                 assert deals == 0
             else:
-                assert outbound["body"] == PT_HANDOFF
+                # "none" has nothing to save, so the barrier may answer before the worker does:
+                # the fixed "do not know" or the excerpt. Both still call a person.
+                allowed = (PT_HANDOFF, DONT_KNOW["pt"], plain) if kind == "none" else (PT_HANDOFF,)
+                assert outbound["body"] in allowed
                 assert free not in outbound["body"]
                 assert mode == "human"
                 assert deals == (1 if card or intent == "sales_interest" else 0)
@@ -1762,10 +1782,11 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
         missed_phone: (_MISSED, "change"),
         answer_phone: (_ANSWER, "none"),
     }
+    cited: dict[str, int] = {}
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(cited["chunk"], "Garantia", "Prazo", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1777,13 +1798,14 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
                     "intent": "support",
                     "language": "pt",
                     "reply": reply,
-                    "source_chunk_ids": [6],
+                    "source_chunk_ids": [cited["chunk"]],
                     "customer_request": request,
                 },
                 ensure_ascii=False,
             )
 
     with connect(database_url) as conn:
+        cited["chunk"] = _chunk(conn, _ANSWER)
         _seed(conn, _MISSED, phone=missed_phone)
         _seed(conn, _ANSWER, phone=answer_phone)
         conn.commit()
@@ -1800,22 +1822,27 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
         answer, answer_mode, answer_count = _out_mode(conn, answer_phone)
         assert answer_count == 1
         assert answer["body"] == _ANSWER
+        assert _sent_chunk_ids(conn, answer_phone) == [cited["chunk"]]
         assert answer_mode == "agent"
 
 
-@pytest.mark.known_limit
-def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_url):
-    """Explicit none. The frozen list misses this sentence, so the model text is sent."""
+def test_a_sourced_claim_outside_the_list_is_blocked_and_calls_a_person(database_url):
+    """Real source, explicit none, and a claim the frozen phrase list misses.
+
+    The cited excerpt does not say "registrei", so the model text does not leave. The
+    customer gets nothing, a fixed sentence or the excerpt itself, and a person is called.
+    """
     import json
 
-    from app.agent.graph import GraphAgent
+    from app.agent.graph import DONT_KNOW, GraphAgent
     from contracts.interfaces import Passage
 
     phone = "+5511977810203"
+    cited: dict[str, int] = {}
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(cited["chunk"], "Garantia", "Prazo", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1824,20 +1851,26 @@ def test_known_limit_a_sourced_claim_outside_the_list_still_goes_out(database_ur
                     "intent": "support",
                     "language": "pt",
                     "reply": _MISSED,
-                    "source_chunk_ids": [6],
+                    "source_chunk_ids": [cited["chunk"]],
                     "customer_request": "none",
                 },
                 ensure_ascii=False,
             )
 
     with connect(database_url) as conn:
+        cited["chunk"] = _chunk(conn, _ANSWER)
         _seed(conn, "qual e a garantia dos paineis", phone=phone)
         conn.commit()
-        assert _drain(conn, GraphAgent(_Model()), 2, search=_Search()) == 2
+        assert _drain(conn, GraphAgent(_Model()), 2, search=_Search()) >= 1
         sent, sent_mode, sent_count = _out_mode(conn, phone)
-        assert sent_count == 1
-        assert sent["body"] == _MISSED
-        assert sent_mode == "agent"
+        deals, proposals = _counts(conn, phone)
+        assert sent_count <= 1
+        if sent is not None:
+            assert sent["status"] == "sent"
+            assert sent["body"] in (PT_HANDOFF, DONT_KNOW["pt"], _ANSWER)
+        assert sent_mode == "human"
+        assert deals == 0
+        assert proposals == 0
 
 
 def test_a_missing_customer_request_calls_a_person(database_url):
@@ -2047,9 +2080,11 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
         },
     }
 
+    cited: dict[str, int] = {}
+
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Horario", "Atendimento", plain, 0.9)]
+            return [Passage(cited["chunk"], "Horario", "Atendimento", plain, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -2061,7 +2096,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
                 "intent": "sales_interest" if spec.get("change") else "support",
                 "language": "pt",
                 "reply": spec["reply"],
-                "source_chunk_ids": [6],
+                "source_chunk_ids": [cited["chunk"]],
                 "customer_request": "none",
             }
             if "follow_up_title" in spec:
@@ -2080,6 +2115,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
             return json.dumps(data, ensure_ascii=False)
 
     with connect(database_url) as conn:
+        cited["chunk"] = _chunk(conn, plain)
         _seed(conn, title_body, phone=title_phone)
         _seed(conn, hours_body, phone=hours_phone)
         _seed(conn, blank_body, phone=blank_phone)
