@@ -750,6 +750,11 @@ def _by_key(stages: Sequence[Stage], key: str | None) -> Stage | None:
     return None
 
 
+def forbidden_claim(text: str) -> bool:
+    """A direct agent or a retrieved quote cannot override the business rules."""
+    return _reply_must_stop(text) or _known_confirmation(text)
+
+
 def _reply_must_stop(reply: str | None) -> bool:
     if not reply:
         return False
