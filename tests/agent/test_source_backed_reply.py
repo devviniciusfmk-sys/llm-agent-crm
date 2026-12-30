@@ -197,7 +197,7 @@ def test_a_passage_that_was_found_but_not_cited_backs_nothing():
 )
 def test_honest_quote_of_the_cited_passage_is_sent(language, source, reply):
     result = answer(language, reply, source)
-    assert result.reply == reply
+    assert result.reply == source
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
 
@@ -319,7 +319,7 @@ def test_commitment_outside_the_source_is_blocked_in_every_intent(language, repl
 )
 def test_one_true_sentence_of_a_two_fact_source_is_sent(language, source, quote, intent):
     result = answer(language, quote, source, intent=intent)
-    assert result.reply == quote
+    assert result.reply == source
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
 
@@ -352,7 +352,8 @@ def test_honest_paraphrase_leaves_only_as_the_original_sentence(
     language, source, paraphrase, sentence, intent
 ):
     result = answer(language, paraphrase, source, intent=intent)
-    assert result.reply == sentence
+    assert result.reply == source
+    assert sentence in result.reply
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
 
@@ -470,7 +471,7 @@ def test_dropping_a_restriction_is_blocked(language, source, reply, intent):
 @pytest.mark.parametrize(("language", "sentence", "_stripped"), RESTRICTED)
 def test_quote_that_keeps_the_restriction_is_sent(language, sentence, _stripped, intent):
     result = answer(language, sentence, f"{GENERIC[language]} {sentence}", intent=intent)
-    assert result.reply == sentence
+    assert result.reply == f"{GENERIC[language]} {sentence}"
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
 

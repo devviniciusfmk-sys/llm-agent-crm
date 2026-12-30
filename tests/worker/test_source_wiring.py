@@ -220,10 +220,10 @@ def test_honest_quote_of_the_cited_source_is_planned(monkeypatch, language, inte
     source = PLAIN_SOURCE[language]
     quote = source.split(". ")[1]
     plan, sources, conn = run(monkeypatch, language, intent, quote, source, (CHUNK,))
-    assert conn.queued == [quote]
+    assert conn.queued == [source]
     assert not person_called(conn)
     assert plan.outbound is not None
-    assert plan.outbound.body == quote
+    assert plan.outbound.body == source
     assert plan.outbound.chunk_ids == (CHUNK,)
     assert [item["chunk_id"] for item in sources] == [CHUNK]
     assert not plan.mode_human and not plan.handoff_after_send and not plan.compose_after_save

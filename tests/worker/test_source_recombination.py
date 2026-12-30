@@ -10,16 +10,18 @@ a lone "yes" or a "yes" moved to another question must call a person.
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
 
+from app.agent.graph import GraphAgent
 from app.rules import fixed_rule
 from app.worker import runner, store
-from contracts.interfaces import AgentResult, Passage
+from contracts.interfaces import AgentResult, Passage, Turn
 from tests.agent.test_source_backed_reply import answer, plain
 from tests.worker.test_conflict_wiring import Cursor
-from tests.worker.test_source_wiring import CHUNK, SourceConn, person_called, turn_state
+from tests.worker.test_source_wiring import CHUNK, SourceConn, person_called, run, turn_state
 
 PATHS = ["graph", "worker"]
 LANGUAGES = ["pt", "es", "en"]
@@ -240,3 +242,114 @@ def test_a_piece_cut_at_an_abbreviation_is_not_sent_alone(
 def test_control_whole_abbreviated_sentence_is_sent(monkeypatch, path, language, sentence, piece):
     sent, called = deliver(monkeypatch, path, language, sentence, f"{sentence} {MORE[language]}")
     assert sentence in sent and not called, f"faithful answer not sent: {sent!r}"
+
+
+# The condition in the previous sentence
+
+# condition, last sentence of the same passage
+CONDITIONED = {
+    "pt": ("Promoção só para clientes antigos.", "A limpeza é grátis."),
+    "es": ("Esta oferta exige comprar el kit completo.", "El envío es gratis."),
+    "en": ("These terms apply only to existing customers.", "The cleaning is free."),
+}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("path", PATHS)
+def test_last_sentence_goes_out_with_the_condition_before_it(monkeypatch, path, language):
+    condition, fact = CONDITIONED[language]
+    body = f"{condition} {fact}"
+    if path == "graph":
+        result = answer(language, fact, body)
+        assert result.reply == body
+        assert result.source_chunk_ids == (CHUNK,)
+        assert not result.handoff
+        return
+    plan, sources, conn = run(monkeypatch, language, "support", fact, body, (CHUNK,))
+    assert conn.queued == [body]
+    assert plan.outbound is not None and plan.outbound.chunk_ids == (CHUNK,)
+    assert [item["chunk_id"] for item in sources] == [CHUNK]
+    assert not person_called(conn)
+
+
+# A short affirmative body whose question is only in the title
+
+ASKED = {
+    "pt": "minha visita de sábado está confirmada?",
+    "es": "¿mi visita del sábado está confirmada?",
+    "en": "is my Saturday visit confirmed?",
+}
+TITLE = {"pt": "Aceitam cartão?", "es": "¿Aceptan tarjeta?", "en": "Do you take cards?"}
+
+
+@pytest.mark.parametrize(
+    ("language", "body"),
+    [
+        ("pt", "Sim, com certeza."),
+        ("es", "Sí, por supuesto."),
+        ("en", "Yes, of course."),
+        ("en", "Yes, we do."),
+    ],
+    ids=["pt", "es", "en-course", "en-we-do"],
+)
+@pytest.mark.parametrize("path", PATHS)
+def test_a_lone_affirmative_body_confirms_nothing(monkeypatch, path, language, body):
+    title, question = TITLE[language], ASKED[language]
+    cited = (CHUNK,)
+
+    class Search:
+        def find(self, text: str, *, limit: int = 5) -> list[Passage]:
+            return [Passage(CHUNK, "Base", title, body, 0.9)]
+
+    if path == "graph":
+        raw = json.dumps(
+            {
+                "intent": "support",
+                "language": language,
+                "reply": body,
+                "source_chunk_ids": list(cited),
+                "changes": [],
+                "handoff": False,
+                "customer_request": "none",
+            }
+        )
+
+        class Model:
+            def complete(self, messages):
+                return raw
+
+        result = GraphAgent(Model()).answer([Turn(1, "customer", question)], None, Search())
+        sent, called = result.reply or "", result.handoff
+    else:
+
+        class Conn(SourceConn):
+            def execute(self, sql: str, params: tuple = ()):
+                if "FROM kb_chunks" in sql:
+                    return Cursor([{"id": CHUNK, "title": title, "body": body}])
+                return super().execute(sql, params)
+
+        class Agent:
+            def answer(self, history, deal, search) -> AgentResult:
+                return AgentResult(
+                    intent="support",
+                    reply=body,
+                    source_chunk_ids=cited,
+                    language=language,
+                    customer_request="none",
+                )
+
+        conn = Conn(body)
+        state = turn_state(language)
+        state["body"] = question
+        state["history"] = [Turn(10, "customer", question)]
+        monkeypatch.setattr(runner, "load_inbound", lambda connection, message_id: dict(state))
+        monkeypatch.setattr(runner, "load_chunks", lambda connection, ids: {CHUNK: (title, body)})
+        monkeypatch.setattr(runner, "apply_plan", store.apply_plan)
+        assert runner.run_once(
+            conn, agent=Agent(), search=Search(), sender=runner.LocalSender(), fixed_rule=fixed_rule
+        )
+        assert conn.job["status"] == "done", conn.job["last_error"]
+        sent, called = " ".join(conn.queued), person_called(conn)
+
+    assert plain(body) not in plain(sent), f"lone yes was sent: {sent!r}"
+    assert called, f"no person was called: {sent!r}"
