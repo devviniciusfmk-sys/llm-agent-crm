@@ -95,8 +95,12 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
   `darme de baja`, `no me manden más mensajes`, `dejen de escribirme` and `no more messages` still
   do not stop the messages; `não sei se quero parar` does.
-- A citation alone does not authorize a reply. The agent selects whole sentences from the
-  passages cited in that turn. The worker checks them again against the stored chunks before
+- The agent checks claims of completed changes even when a document is cited. Registration
+  notices depend on what was actually saved. A citation alone does not authorize a reply.
+  The agent selects a continuous quotation from one cited passage in its original language.
+  It keeps context when an earlier sentence supplies the subject or a later one might limit
+  the offer. An isolated answer to a different question is rejected. Translation goes to
+  a person. The worker checks them again against the stored chunks before
   queueing a message. A few simple ways of expressing price or contact channel are recognized.
   In those cases the customer receives the source wording. When the model appends text to a
   complete cited passage, the code can send the passage alone and call a person. Other unsupported
