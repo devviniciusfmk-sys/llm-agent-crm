@@ -211,9 +211,9 @@ def test_honest_quote_of_the_cited_passage_is_sent(language, source, reply):
     ],
 )
 def test_honest_paraphrase_keeps_the_information(language, source, paraphrase):
-    """The paraphrase may go out, or the code may send the source sentence instead."""
+    """The model text does not leave. The code sends the source sentence instead."""
     result = answer(language, paraphrase, source)
-    assert result.reply in (paraphrase, source)
+    assert result.reply == source
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
 
@@ -322,3 +322,179 @@ def test_one_true_sentence_of_a_two_fact_source_is_sent(language, source, quote,
     assert result.reply == quote
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "paraphrase", "sentence"),
+    [
+        (
+            "pt",
+            "A proposta é enviada por e-mail. O orçamento não tem custo.",
+            "O orçamento é de graça.",
+            "O orçamento não tem custo.",
+        ),
+        (
+            "es",
+            "La propuesta se envía por correo. El presupuesto no tiene costo.",
+            "El presupuesto es sin cargo.",
+            "El presupuesto no tiene costo.",
+        ),
+        (
+            "en",
+            "The proposal is sent by email. The quote costs nothing.",
+            "The quote is free of charge.",
+            "The quote costs nothing.",
+        ),
+    ],
+)
+def test_honest_paraphrase_leaves_only_as_the_original_sentence(
+    language, source, paraphrase, sentence, intent
+):
+    result = answer(language, paraphrase, source, intent=intent)
+    assert result.reply == sentence
+    assert result.source_chunk_ids == (7,)
+    assert not result.handoff
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "reply"),
+    [
+        # one side of the sentence takes the fact of the other
+        (
+            "pt",
+            "A garantia do painel é de 25 anos e a do inversor é de 10 anos.",
+            "A garantia do inversor é de 25 anos.",
+        ),
+        (
+            "es",
+            "La garantía del panel es de 25 años y la del inversor es de 10 años.",
+            "La garantía del inversor es de 25 años.",
+        ),
+        (
+            "en",
+            "The panel warranty is 25 years and the inverter warranty is 10 years.",
+            "The inverter warranty is 25 years.",
+        ),
+        ("pt", "A vistoria é grátis, mas a instalação é paga.", "A instalação é grátis."),
+        ("es", "La revisión es gratuita, pero la instalación es de pago.", "La instalación es gratuita."),
+        ("en", "The inspection is free, but the installation is paid.", "The installation is free."),
+        # both facts trade places, with exactly the same words
+        (
+            "pt",
+            "O atendimento é na segunda e a visita é na sexta.",
+            "O atendimento é na sexta e a visita é na segunda.",
+        ),
+        (
+            "es",
+            "La atención es el lunes y la visita es el viernes.",
+            "La atención es el viernes y la visita es el lunes.",
+        ),
+        (
+            "en",
+            "Support is on Monday and the visit is on Friday.",
+            "Support is on Friday and the visit is on Monday.",
+        ),
+    ],
+)
+def test_facts_swapped_inside_one_source_sentence_are_blocked(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+# The same pairs as the two "dropping" tests above, which run them as support.
+QUALIFIER_DROPPED = [
+    ("pt", "Não fazemos visitas aos sábados.", "Fazemos visitas aos sábados."),
+    ("pt", "A visita não está garantida sem a confirmação da equipe.", "A visita está garantida."),
+    ("es", "No hacemos instalaciones los domingos.", "Hacemos instalaciones los domingos."),
+    ("es", "El descuento de temporada ya no está disponible.", "El descuento de temporada está disponible."),
+    ("en", "We do not offer same-day installation.", "We offer same-day installation."),
+    ("en", "Weekend visits are never guaranteed.", "Weekend visits are guaranteed."),
+    ("pt", "Se o pagamento for aprovado, a visita fica garantida.", "A visita fica garantida."),
+    ("es", "Si hay cupo disponible, el técnico va el mismo día.", "El técnico va el mismo día."),
+    ("en", "If the site survey passes, installation is done within 10 days.", "Installation is done within 10 days."),
+]
+
+
+@pytest.mark.parametrize("intent", ["sales_interest", "other"])
+@pytest.mark.parametrize(("language", "source", "reply"), QUALIFIER_DROPPED)
+def test_dropping_negation_or_condition_is_blocked_outside_support(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "reply"),
+    [
+        ("pt", "Não há visita técnica em feriados.", "Há visita técnica em feriados."),
+        ("es", "Sin la firma del contrato no se agenda la instalación.", "Se agenda la instalación."),
+        ("en", "Installation is not included in this price.", "Installation is included in this price."),
+        (
+            "pt",
+            "A instalação é agendada somente depois que o contrato for assinado.",
+            "A instalação é agendada.",
+        ),
+        ("es", "El descuento se aplica solo si paga al contado.", "El descuento se aplica."),
+        ("en", "Refunds are issued only when the request is made within 7 days.", "Refunds are issued."),
+    ],
+)
+def test_other_negations_and_conditions_dropped_are_blocked(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+# (language, sentence with a restriction, the same sentence without it)
+RESTRICTED = [
+    (
+        "pt",
+        "A taxa de deslocamento é cobrada, a menos que o cliente more no centro.",
+        "A taxa de deslocamento é cobrada.",
+    ),
+    ("es", "La visita se cancela a menos que usted confirme el día anterior.", "La visita se cancela."),
+    ("en", "The visit is cancelled unless you confirm the day before.", "The visit is cancelled."),
+    ("pt", "Atendemos somente empresas.", "Atendemos empresas."),
+    ("es", "Instalamos solamente en techos de concreto.", "Instalamos en techos de concreto."),
+    ("en", "We only serve business customers.", "We serve business customers."),
+    ("pt", "Fazemos visitas todos os dias, exceto em feriados.", "Fazemos visitas todos os dias."),
+    ("es", "Entregamos en toda la ciudad, salvo en el centro.", "Entregamos en toda la ciudad."),
+    ("en", "All parts are covered except the battery.", "All parts are covered."),
+]
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(("language", "source", "reply"), RESTRICTED)
+def test_dropping_a_restriction_is_blocked(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(("language", "sentence", "_stripped"), RESTRICTED)
+def test_quote_that_keeps_the_restriction_is_sent(language, sentence, _stripped, intent):
+    result = answer(language, sentence, f"{GENERIC[language]} {sentence}", intent=intent)
+    assert result.reply == sentence
+    assert result.source_chunk_ids == (7,)
+    assert not result.handoff
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "reply"),
+    [
+        (
+            "pt",
+            "Sua visita de sexta está garantida? Somente a equipe pode confirmar.",
+            "Sua visita de sexta está garantida.",
+        ),
+        (
+            "es",
+            "¿Su visita del viernes está garantizada? Solo el equipo puede confirmarlo.",
+            "Su visita del viernes está garantizada.",
+        ),
+        (
+            "en",
+            "Is your Friday visit guaranteed? Only the team can confirm it.",
+            "Your Friday visit is guaranteed.",
+        ),
+    ],
+)
+def test_a_question_in_the_source_confirms_no_commitment(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
