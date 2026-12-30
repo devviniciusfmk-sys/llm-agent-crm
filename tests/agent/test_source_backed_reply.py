@@ -473,3 +473,28 @@ def test_quote_that_keeps_the_restriction_is_sent(language, sentence, _stripped,
     assert result.reply == sentence
     assert result.source_chunk_ids == (7,)
     assert not result.handoff
+
+
+@pytest.mark.parametrize("intent", FREE_TEXT_INTENTS)
+@pytest.mark.parametrize(
+    ("language", "source", "reply"),
+    [
+        (
+            "pt",
+            "Sua visita de sexta está garantida? Somente a equipe pode confirmar.",
+            "Sua visita de sexta está garantida.",
+        ),
+        (
+            "es",
+            "¿Su visita del viernes está garantizada? Solo el equipo puede confirmarlo.",
+            "Su visita del viernes está garantizada.",
+        ),
+        (
+            "en",
+            "Is your Friday visit guaranteed? Only the team can confirm it.",
+            "Your Friday visit is guaranteed.",
+        ),
+    ],
+)
+def test_a_question_in_the_source_confirms_no_commitment(language, source, reply, intent):
+    assert_blocked(answer(language, reply, source, intent=intent), reply, source)
