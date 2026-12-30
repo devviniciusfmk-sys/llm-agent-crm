@@ -78,8 +78,11 @@ def _in_context(body: str, parts: list[str]) -> str | None:
             previous = sentences[start - 1]
             # A short title or abbreviation may be attached to the following
             # words. In doubt keep both sides of the apparent sentence break.
-            if (_SUBJECT.match(window[0]) and re.search(r"\b[a-zà-ÿ]{4,}\.$", previous)
-                    and "?" not in body):
+            if (
+                _SUBJECT.match(window[0])
+                and re.search(r"\b[a-zà-ÿ]{4,}\.$", previous)
+                and "?" not in body
+            ):
                 return window[0]
         return body
     return None
@@ -90,8 +93,6 @@ def supported_text(reply: str, bodies: Sequence[str]) -> str | None:
     if not bodies or not _standalone(reply):
         return None
     parts = [_key(s) for s in _BOUNDARY.split(reply.strip())]
-    if not _standalone(parts[0]) and not parts[0].endswith("?"):
-        return None
     matches = set()
     for raw in bodies:
         body = raw.strip()
