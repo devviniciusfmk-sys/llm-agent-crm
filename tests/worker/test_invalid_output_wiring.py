@@ -314,6 +314,10 @@ CLEAR = [
     ("pt", "Quanto custa a instalação?"),
     ("pt", "Vale a pena?"),
     ("pt", "Será que vale?"),
+    ("pt", "Teve queda de energia"),
+    ("pt", "Já foi pago"),
+    ("es", "Ya fue hecho el pago"),
+    ("es", "Cuánto tiempo queda para la instalación?"),
 ]
 
 
@@ -386,7 +390,7 @@ def test_queued_notice_is_not_sent_after_opt_out_or_closed_window(monkeypatch, l
     assert db.mode == "human"
 
 
-@pytest.mark.parametrize("current", ["vale", "será", "saber", "visitar", "enviar"])
+@pytest.mark.parametrize("current", ["vale", "será", "saber", "visitar", "enviar", "queda", "pago"])
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_shared_words_do_not_override_the_customer_language(monkeypatch, current, language):
     db = Db(language, current=current, before=[("customer", QUESTION[language])])

@@ -482,7 +482,8 @@ _NOTICE_WORDS = {
         entrega endereço fica custa desconto financiamento aprovação disponível
         preços pagamentos parcelar parcelas crédito limpeza manutenção do no dias
         segunda terça quarta quinta sexta sábado domingo dois agendamento
-        saber vale será visitar enviar
+        saber vale será visitar enviar queda pago revisar tarda
+        teve foi já feita feito caiu estou ainda luz energia agora
     """.split()),
     "es": _LANGUAGE_WORDS["es"] | set("""
         aceptan tarjeta plazo valor garantía instalación visita mañana hoy agendar sí
@@ -491,6 +492,7 @@ _NOTICE_WORDS = {
         dan más visitar cuando ofrecen enviar cambiar tarda tiempo trabaja atienden
         tarde descuento financiación disponible precios pagos cuotas crédito limpieza
         mantenimiento no un cita lunes martes miércoles jueves viernes sábado domingo
+        hubo fue ya hecha hecho cayó todavía luz energía ahora
     """.split()),
     "en": _LANGUAGE_WORDS["en"] | set("""
         do did accept credit cards card warranty installation visit tomorrow today
