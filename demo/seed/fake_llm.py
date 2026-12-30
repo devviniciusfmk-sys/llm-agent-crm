@@ -14,21 +14,34 @@ PORT = 9000
 _PROPOSAL = re.compile(r"\b(proposta|or[cç]amento)\b", re.IGNORECASE)
 
 
+def _proposal_change(payload: dict) -> dict:
+    asked = [t for t in payload["history"] if t["author"] == "customer"]
+    return {
+        "action": "move_stage",
+        "stage_key": "proposal",
+        "evidence_message_id": asked[-1]["message_id"],
+        "evidence_quote": asked[-1]["body"],
+    }
+
+
 def decide(payload: dict) -> dict:
     question = payload["customer_message"]
     if _PROPOSAL.search(question):
-        asked = [t for t in payload["history"] if t["author"] == "customer"]
+        change = _proposal_change(payload)
+        # A customer who already has a card keeps the silent proposal from the README.
+        # A new customer needs sales_interest so the worker opens a card in Novo.
+        # Quoting a found document keeps that customer with the agent.
+        if payload.get("deal") is not None:
+            return {"intent": "other", "reply": None, "changes": [change]}
+        documents = payload.get("documents") or []
+        if not documents:
+            return {"intent": "sales_interest", "reply": None, "changes": [change]}
+        best = documents[0]
         return {
-            "intent": "other",
-            "reply": None,
-            "changes": [
-                {
-                    "action": "move_stage",
-                    "stage_key": "proposal",
-                    "evidence_message_id": asked[-1]["message_id"],
-                    "evidence_quote": asked[-1]["body"],
-                }
-            ],
+            "intent": "sales_interest",
+            "reply": best["body"],
+            "source_chunk_ids": [best["chunk_id"]],
+            "changes": [change],
         }
     if payload["documents"]:
         best = payload["documents"][0]

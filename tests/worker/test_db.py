@@ -93,15 +93,67 @@ def _chunk(conn, body: str) -> int:
     return row["id"]
 
 
-def _run(conn, agent, sender=None, rule=_rule):
+def _run(conn, agent, sender=None, rule=_rule, search=None):
     return run_once(
         conn,
         agent=agent,
-        search=EmptySearch(),
+        search=search or EmptySearch(),
         sender=sender or LocalSender(),
         fixed_rule=rule,
         settings=SETTINGS,
     )
+
+
+def test_a_new_customer_quote_opens_a_card_in_new_and_a_pending_proposal(database_url):
+    """Simulator path: fake model, graph, and worker. No card exists before the message."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+    from demo.seed.fake_llm import decide
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            return json.dumps(decide(payload), ensure_ascii=False)
+
+    class _Search:
+        def __init__(self, chunk_id: int, body: str) -> None:
+            self._chunk_id = chunk_id
+            self._body = body
+
+        def find(self, question: str, *, limit: int = 5):
+            return [Passage(self._chunk_id, "Garantia", "Prazo", self._body, 0.9)]
+
+    body = "Quero um orçamento para a minha casa."
+    quote = "O orçamento residencial começa depois da conta de luz."
+    with connect(database_url) as conn:
+        chunk_id = _chunk(conn, quote)
+        conn.commit()
+        _seed(conn, body)
+        conn.commit()
+        assert _run(conn, GraphAgent(_Model()), search=_Search(chunk_id, quote)) is True
+        assert _run(conn, GraphAgent(_Model()), search=_Search(chunk_id, quote)) is True
+        deal = conn.execute(
+            """
+            SELECT s.key, s.name
+            FROM deals AS d
+            JOIN stages AS s ON s.id = d.stage_id
+            """
+        ).fetchone()
+        assert (deal["key"], deal["name"]) == ("new", "New")
+        proposal = conn.execute(
+            "SELECT action, status, evidence_quote FROM proposals"
+        ).fetchone()
+        assert proposal["action"] == "move_stage"
+        assert proposal["status"] == "pending"
+        assert proposal["evidence_quote"] == body
+        outbound = conn.execute(
+            "SELECT body, status FROM messages WHERE direction = 'out'"
+        ).fetchone()
+        assert outbound["status"] == "sent"
+        assert outbound["body"] == quote
+        assert conn.execute("SELECT mode FROM conversations").fetchone()["mode"] == "agent"
 
 
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):

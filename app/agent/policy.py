@@ -223,8 +223,6 @@ def _move(
     deal: DealView | None,
     stages: Sequence[Stage],
 ) -> _Decision:
-    if deal is None:
-        return _Decision(reason="no_deal")
     target = _by_key(stages, draft.stage_key)
     if target is None:
         return _Decision(reason="unknown_stage")
@@ -232,7 +230,11 @@ def _move(
         return _Decision(reason="won")
     if target.kind == "lost":
         return _Decision(reason="lost")
-    current = _by_key(stages, deal.stage_key)
+    if deal is None:
+        # The worker opens the card in Novo and files this move as still pending.
+        current = _by_key(stages, "new")
+    else:
+        current = _by_key(stages, deal.stage_key)
     if current is None:
         return _Decision(reason="unknown_stage")
     if target.id == current.id:

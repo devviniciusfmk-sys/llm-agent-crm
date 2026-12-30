@@ -1,0 +1,36 @@
+"""The scripted model: a new quote opens a sale, an open card stays silent."""
+
+from demo.seed.fake_llm import decide
+
+QUOTE = "Quero um orçamento para a minha casa."
+SCRIPT = "Pode mandar a proposta, minha conta é 600 reais."
+
+
+def _payload(message: str, *, deal: dict | None, documents: list | None = None) -> dict:
+    return {
+        "customer_message": message,
+        "history": [{"author": "customer", "message_id": 4, "body": message}],
+        "deal": deal,
+        "documents": documents or [],
+    }
+
+
+def test_a_new_customer_quote_is_a_sale_backed_by_the_document():
+    document = {"chunk_id": 9, "body": "Conta de luz acima de 300 reais."}
+    answer = decide(_payload(QUOTE, deal=None, documents=[document]))
+    assert answer["intent"] == "sales_interest"
+    assert answer["reply"] == document["body"]
+    assert answer["source_chunk_ids"] == [9]
+    assert answer["changes"][0]["stage_key"] == "proposal"
+    assert answer["changes"][0]["evidence_quote"] == QUOTE
+
+
+def test_an_open_card_keeps_the_silent_proposal_from_the_readme():
+    answer = decide(
+        _payload(SCRIPT, deal={"id": 1, "stage_key": "qualifying"}, documents=[{"chunk_id": 9, "body": "x"}])
+    )
+    assert answer["intent"] == "other"
+    assert answer["reply"] is None
+    assert "source_chunk_ids" not in answer
+    assert answer["changes"][0]["evidence_quote"] == SCRIPT
+    assert answer["changes"][0]["stage_key"] == "proposal"

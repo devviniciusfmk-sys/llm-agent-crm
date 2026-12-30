@@ -73,6 +73,15 @@ def test_quote_in_another_message_or_from_the_agent_is_discarded():
     assert agent.result.changes == ()
 
 
+def test_a_quote_with_no_card_still_asks_to_move():
+    outcome = apply_policy("sales_interest", "Claro.", [_move("proposal")], HISTORY, None)
+    assert len(outcome.result.changes) == 1
+    assert outcome.result.changes[0].stage_key == "proposal"
+    assert outcome.discarded == ()
+    assert outcome.proposals[0].before == {"stage_id": 1}
+    assert outcome.proposals[0].after == {"stage_id": 3}
+
+
 def test_exact_quote_can_move_an_open_stage():
     outcome = apply_policy("sales_interest", "Vou deixar na fila.", [_move("proposal")], HISTORY, DEAL)
     assert len(outcome.result.changes) == 1
