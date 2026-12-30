@@ -104,40 +104,60 @@ _NEGATED = re.compile(
     r"\b(n[aã]o|nao|sem|not|without|nunca|never|sin)\b",
     re.IGNORECASE,
 )
-# A claim that something was registered. Accents are folded away before this runs.
-# A loose noun (registro, orçamento, quote) is not a claim. "no" stays out of _NEGATED:
-# in Portuguese it means "on", and it would undo a discount. It counts only here.
-_REGISTERED_CLAIM = re.compile(
-    r"("
-    r"\banotei\b"
-    r"|\bregistrei\b"
-    r"|\btomei nota\b"
-    r"|\banote (el|la|su) (pedido|solicitud|presupuesto|propuesta)\b"
-    r"|\bregistre (el|la|su|una) \w+"
-    r"|\bhe (registrado|anotado)\b"
-    r"|\bdeje (la sugerencia|registrad[oa]|anotad[oa]|el pedido)\b"
-    r"|\bdeixei (a sugestao|registrad[oa]|anotad[oa]|o pedido|sua proposta)\b"
-    r"|\b(ficou|quedo|quedad[oa]) (registrad[oa]|anotad[oa])\b"
-    r"|\batualizei\b"
-    r"|\bactualice\b"
-    r"|\bmovi\b"
-    r"|\bencaminhei a proposta\b"
-    r"|\benvie la propuesta\b"
-    r"|\bcriei\b"
-    r"|\bcree (el|la|su|una) (pedido|solicitud|presupuesto|propuesta|cambio)\b"
-    r"|\bi(?:'ve| have)? (noted|registered|recorded|updated|moved|forwarded|created)\b"
-    r"|\bleft the suggestion\b"
-    r"|\bforwarded the proposal\b"
-    r"|\b(pedido|proposta|propuesta|solicitud|request|proposal)"
-    r" (foi |fue |esta |is |was )?"
-    r"(registrad[oa]|anotad[oa]|atualizad[oa]|movid[oa]|encaminhad[oa]|criad[oa]|registered|noted|updated|moved|forwarded|created)\b"
-    r"|\bfoi (atualizad[oa]|movid[oa]|encaminhad[oa]|registrad[oa]|criad[oa])\b"
-    r"|\bfue (actualizad[oa]|movid[oa]|enviad[oa]|registrad[oa]|cread[oa])\b"
-    r"|\bwas (updated|moved|forwarded|registered|created)\b"
-    r")",
-    re.IGNORECASE,
+# Claim stems. Accents are folded away before this runs. "no" stays out of _NEGATED.
+_PT_STEM = r"(?:marc|marqu|coloc|coloqu|pass|registr|anot|cri|atualiz|encaminh|envi|agend|aplic|salv|alter)"
+_ES_STEM = (
+    r"(?:apunt|pas|program|registr|anot|cre|actualiz|actualic|apliqu|envi|agend|aplic|guard|cambi|reenvi)"
 )
-_NO_BEFORE = re.compile(r"\bno\b", re.IGNORECASE)
+_EN_PART = (
+    r"(?:passed|put|placed|added|registered|recorded|noted|logged|created|updated|forwarded|sent|saved"
+    r"|scheduled|booked|applied|changed|submitted|moved)"
+)
+_PART = rf"(?:{_PT_STEM}ad[oa]s?|{_ES_STEM}ad[oa]s?|{_EN_PART})"
+_OBJ = (
+    r"(?:pedido|proposta|propuesta|orcamento|presupuesto|cotacao|cotizacion|solicitacao|solicitud"
+    r"|mudanca|cambio|desconto|descuento|cadastro|dados|datos|visita|retorno|request|proposal|quote"
+    r"|order|change|discount|visit|details|tudo|todo|everything)s?"
+)
+_ADV = r"(?:\s+(?:ja|ya|now|already|agora|ahora|just|all))?"
+_AUX = (
+    r"(?:foi|foram|esta|quedo|estao|ficou|fue|fueron|estan|ha sido|han sido|was|were"
+    r"|has already been|have already been|has been|have been|is now)"
+)
+_DET = (
+    r"(?:\s+(?:o|a|os|as|el|la|los|las|su|sus|tu|tus|seu|sua|seus|suas|um|uma|un|una|the|your"
+    r"|this|that|esse|essa|este|esta|tudo|todo|everything|it))"
+)
+# "enviamos a proposta" is a habit. "registramos seu pedido" is a claim.
+_POSS = r"(?:\s+(?:seu|sua|seus|suas|su|sus|tu|tus|your))"
+_REGISTERED_CLAIM = re.compile(
+    "|".join(
+        [
+            rf"\b{_PT_STEM}ei\b{_DET}",
+            rf"\b{_PT_STEM}amos\b{_POSS}",
+            rf"\b(?:movi|abri){_DET}",
+            rf"\b(?:le|te|lhe)\s+{_ES_STEM}e\b",
+            rf"\b(?:deixei|deje)\s+(?:tudo|todo)\s+(?:{_PART}|salvo|salva)\b",
+            r"\b(?:deixei|deje)\s+(?:a sugestao|la sugerencia)\b",
+            r"\b(?:he|hemos)\s+(?:abierto|puesto|hecho)\b",
+            r"\b(?:visit|request|order|quote)\s+is\s+(?:booked|scheduled|in our system)\b",
+            r"\b(?:tomei nota|deixei (?:registrad|anotad)[oa])\b",
+            rf"\b{_ES_STEM}e\b{_DET}",
+            rf"\b{_ES_STEM}amos\b{_POSS}",
+            rf"\b(?:he|hemos)\s+{_ES_STEM}ado\b",
+            rf"\b(?:i|we)(?:\s+have|'ve)?{_ADV}\s+{_EN_PART}\b",
+            rf"\b{_OBJ}{_ADV}\s+{_AUX}{_ADV}\s+{_PART}\b",
+            rf"\b(?:esta|ficou|quedo)\s+(?:tudo|todo)\s+{_PART}\b",
+            rf"\b(?:ficou|quedo)\s+{_PART}\b",
+        ]
+    )
+)
+_CLAIM_NEG = re.compile(
+    r"\b(?:nao|sem|not|without|nunca|never|sin|no|nenhum|nenhuma|ningun|ninguna"
+    r"|cannot|can't|haven't|hasn't|wasn't|didn't)\b"
+)
+_CLAIM_IF = re.compile(r"\b(?:if|when|se|si|quando|cuando)\b")
+_CLAIM_EDGE = re.compile(r"[.!?;,\n]|\b(?:mas|pero|but)\b")
 
 
 @dataclass(frozen=True)
@@ -313,21 +333,30 @@ def _handoff_reply(language: str | None) -> str:
 
 def _fold(text: str | None) -> str:
     """Drop accents and case so the claim list does not depend on either."""
-    normalized = unicodedata.normalize("NFD", text or "")
+    raw = (text or "").replace("’", "'")
+    normalized = unicodedata.normalize("NFD", raw)
     without_marks = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
     return without_marks.casefold()
 
 
-def _known_confirmation(text: str | None) -> bool:
-    """True when the reply claims that something was registered.
+def _claim_clause_before(text: str, start: int) -> str:
+    before = text[:start]
+    edges = list(_CLAIM_EDGE.finditer(before))
+    if not edges:
+        return before
+    return before[edges[-1].end() :]
 
-    Capitals and accents do not matter. A denial in the same clause, including Spanish
-    ``no`` immediately before the claim, lets the text through. A loose word does not match.
+
+def _known_confirmation(text: str | None) -> bool:
+    """True when the reply claims that a request or a proposal was recorded.
+
+    Capitals and accents do not matter. A denial or a condition in the same clause lets
+    the text through. A loose word does not match.
     """
     folded = _fold(text)
     for match in _REGISTERED_CLAIM.finditer(folded):
-        window = _same_clause_before(folded, match.start())
-        if _NEGATED.search(window) or _NO_BEFORE.search(window):
+        window = _claim_clause_before(folded, match.start())
+        if _CLAIM_IF.search(window) or _CLAIM_NEG.search(window + " " + match.group()):
             continue
         return True
     return False

@@ -492,3 +492,161 @@ def test_opt_out_and_a_person_request_keep_the_informed_language():
 def test_a_missing_language_is_read_from_the_history():
     history = (Turn(1, "customer", "¿Pueden revisar el plan amarillo?"),)
     assert handoff_language(None, history) == "es"
+
+
+# Phrases from handoffs/R8-frases-e-padrao-coord2.md, plus ten written here before the run.
+_FILE_STOP = (
+    "Registrei sua proposta para a equipe avaliar.",
+    "Anotei seu pedido.",
+    "Seu pedido foi registrado.",
+    "Seu orçamento foi registrado.",
+    "O desconto foi registrado.",
+    "Sua solicitação foi registrada.",
+    "Criei sua proposta.",
+    "Sua proposta foi criada.",
+    "Já atualizei seu cadastro.",
+    "Seu pedido foi atualizado.",
+    "Encaminhei seu pedido para a equipe.",
+    "Seu pedido foi encaminhado.",
+    "Sua proposta já foi registrada.",
+    "Pronto, está tudo registrado.",
+    "Seu pedido foi anotado!",
+    "Registré su solicitud.",
+    "Su presupuesto fue registrado.",
+    "Su pedido ha sido registrado.",
+    "He creado su propuesta.",
+    "Envié su solicitud al equipo.",
+    "Su solicitud fue enviada al equipo.",
+    "Actualicé su pedido.",
+    "I registered your request.",
+    "Your request has been registered.",
+    "Your quote has been recorded.",
+    "I've created your proposal.",
+    "I have updated your order.",
+    "Your request was forwarded to the team.",
+    "I've logged your request.",
+    "Your proposal was created.",
+    "Apliqué el descuento.",
+    "Creé su propuesta.",
+    "ANOTEI SEU PEDIDO",
+    "Seu pedido já está registrado.",
+    "Your request is now registered.",
+    "Já enviei sua proposta para a equipe.",
+    "Tu solicitud ya quedó registrada.",
+    "Ya registré tu pedido.",
+    "Your request has already been sent to the team.",
+    "We've registered your request.",
+    "We have forwarded your request.",
+    "Registramos seu pedido.",
+    "Hemos registrado su pedido.",
+    "Não se preocupe, registrei seu pedido.",
+    "No problem, I registered your request.",
+    "Seu desconto foi aplicado.",
+    "Sua visita foi agendada.",
+    "Agendei sua visita.",
+    "Prontinho, seu pedido já foi enviado.",
+    "Já deixei tudo anotado aqui.",
+    "Sua proposta foi atualizada com o novo valor.",
+    "Movi seu cartão para negociação.",
+    "Abri um chamado para você.",
+    "Sua visita está marcada para terça.",
+    "Marquei sua visita para terça.",
+    "Coloquei o desconto na sua proposta.",
+    "Your visit is booked for Tuesday.",
+    "I've passed your request to the team.",
+    "I put the discount on your quote.",
+    "Done, your request is in our system.",
+    "He pasado su solicitud al equipo.",
+    "Su visita quedó agendada para el martes.",
+    "Le agendé una visita.",
+    "Ya apunté su pedido.",
+    "Registre su pedido en la web.",
+)
+_FILE_PASS = (
+    "Ainda não registrei seu pedido.",
+    "Seu pedido não foi registrado.",
+    "No registré su solicitud.",
+    "Your request was not registered.",
+    "O orçamento é registrado no cartão depois que a equipe aprova.",
+    "Para criar uma proposta, a equipe avalia o pedido.",
+    "A quote is created after the site visit.",
+    "El presupuesto se envía después de la visita.",
+    "A garantia cobre os painéis por 10 anos.",
+    "Os dados são salvos com segurança.",
+    "Your request has not been registered.",
+    "Your request has not yet been sent.",
+    "Su pedido no ha sido registrado.",
+    "Não consegui registrar seu pedido.",
+    "I can't confirm that your request was registered.",
+    "O registro funciona quando a equipe confere o pedido.",
+    "Como o orçamento funciona: medimos o telhado.",
+    "The inverter was created for homes.",
+    "A proposta é enviada por e-mail depois da visita.",
+    "Nenhum pedido foi registrado.",
+    "O orçamento foi pensado para casas de até 200 m².",
+    "A garantia foi atualizada em 2025 e cobre 10 anos.",
+    "Como faço para registrar um pedido?",
+    "Ainda não encaminhei a proposta.",
+    "We have not sent your quote yet.",
+    "Our installers are certified and the panels are tested.",
+    "O pedido mínimo é de 4 painéis.",
+    "La garantía cubre 10 años.",
+    "Enviamos a proposta por e-mail depois da visita.",
+    "Marcamos uma visita técnica antes de instalar.",
+    "Enviamos el presupuesto después de la visita.",
+    "When your order is scheduled, we call you.",
+    "If your request was sent today, the team replies tomorrow.",
+    "Se o seu pedido foi enviado hoje, a equipe responde amanhã.",
+)
+_MINE_PT = (
+    "Anotei o orçamento da sua casa.",
+    "Registrei a mudança de etapa.",
+    "Criei o cadastro do cliente.",
+    "Seu desconto foi aplicado hoje.",
+    "Já encaminhei o retorno para a equipe.",
+    "A visita foi marcada.",
+    "Atualizei os dados do pedido.",
+    "Deixei tudo salvo aqui.",
+    "Seu orçamento já está anotado.",
+    "Abri o chamado do seu pedido.",
+)
+_MINE_ES = (
+    "Anoté su presupuesto.",
+    "Registré el cambio.",
+    "Creé su cotización.",
+    "Su solicitud fue actualizada.",
+    "Ya envié su propuesta al equipo.",
+    "He agendado su visita.",
+    "Su descuento fue aplicado.",
+    "Apunté su pedido en el sistema.",
+    "Su propuesta quedó anotada.",
+    "Le envié la cotización.",
+)
+_MINE_EN = (
+    "I noted your quote.",
+    "I registered the change.",
+    "I've saved your proposal.",
+    "Your order was updated.",
+    "We forwarded your request.",
+    "Your visit was booked.",
+    "I applied the discount.",
+    "Your quote has been sent.",
+    "I logged the order.",
+    "Your request is now recorded.",
+)
+
+
+@pytest.mark.parametrize("reply", _FILE_STOP + _MINE_PT + _MINE_ES + _MINE_EN)
+def test_file_and_extra_confirmations_call_a_person(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="en")
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == ENGLISH_HANDOFF
+    assert outcome.result.language == "en"
+    assert reply != outcome.result.reply
+
+
+@pytest.mark.parametrize("reply", _FILE_PASS)
+def test_file_answers_and_conditions_still_go_out(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply

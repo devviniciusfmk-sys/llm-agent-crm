@@ -93,14 +93,15 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   `app/rules.py` know, such as `parar`, `sair`, `me tira da lista` or `não me mande mais mensagens`,
   stop the messages. Another wording, such as `não me procure mais`, can pass them, and the customer
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
-- With no change request, a claim that something was registered, updated, moved or forwarded
-  becomes a handoff. The check covers Portuguese, Spanish and English (registrei, anotei,
-  atualizei, movi, criei, encaminhei a proposta, and the same ideas, including the passive voice),
-  whichever language was informed, with or without accents and in any capitals. A denial in the
-  same clause lets the text through. A loose word stays a loose word: an answer that explains how
-  a quote or a registration works is still sent. Coverage is not total, so a rare wording can
-  still be sent. When the model did ask for a change and every change was discarded, the customer
-  is handed off whatever the wording.
+- With no change request, a common claim that a request, a proposal, a quote or a change was
+  registered, noted, created, updated, sent, scheduled or forwarded becomes a handoff. The check
+  covers Portuguese, Spanish and English, first person and passive, whichever language was
+  informed, with or without accents and in any capitals. A denial or a condition (`se`, `if`,
+  `when`) in the same clause lets the text through. A loose word stays a loose word: an answer
+  that explains how a quote or a registration works is still sent. "Registre su pedido en la web."
+  is handed off, because without an accent it is the same as "registré". Coverage is not total, so
+  a rare wording can still be sent. When the model did ask for a change and every change was
+  discarded, the customer is handed off whatever the wording.
 - When one change is saved and another is discarded, free text can still confirm both.
 - Without a card, the follow-up the model asked for is not saved
   (`app/worker/policy.py:369`, `task = build_task(...) if has_deal else None`) and the text can
