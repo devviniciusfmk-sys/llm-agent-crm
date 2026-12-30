@@ -765,16 +765,26 @@ def test_free_text_and_empty_reply_follow_the_save(database_url):
                 assert mode == "human"
 
 
-def test_fixed_rule_person_request_stays_silent(database_url):
-    """The fixed rule calls a person and sends nothing. Portuguese and English only; Spanish is not in that rule."""
+def test_fixed_rule_person_request_sends_one_notice(database_url):
+    """The fixed attendant phrase sends one notice. A doubt or media is not in this list."""
     import json
 
     from app.agent.graph import GraphAgent
     from app.rules import fixed_rule
 
     routes = {
-        "+5511977400001": "quero falar com um atendente",
-        "+5511977400002": "I need a human",
+        "+5511977400001": (
+            "quero falar com um atendente",
+            "Uma pessoa da equipe vai atender.",
+        ),
+        "+5511977400002": (
+            "I need a human",
+            "Someone from the team will take care of this.",
+        ),
+        "+5511977400003": (
+            "Quiero hablar con un agent",
+            "Una persona del equipo va a atender.",
+        ),
     }
 
     class _Model:
@@ -787,15 +797,16 @@ def test_fixed_rule_person_request_stays_silent(database_url):
 
     model = _Model()
     with connect(database_url) as conn:
-        for phone, body in routes.items():
+        for phone, (body, _expected) in routes.items():
             _seed(conn, body, phone=phone)
         conn.commit()
-        assert _drain(conn, GraphAgent(model), 2, rule=fixed_rule) == 2
+        assert _drain(conn, GraphAgent(model), 6, rule=fixed_rule) == 6
         assert model.calls == 0
-        for phone in routes:
+        for phone, (_body, expected) in routes.items():
             outbound, mode, count = _out_mode(conn, phone)
-            assert count == 0
-            assert outbound is None
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == expected
             assert mode == "human"
 
 
@@ -951,7 +962,7 @@ def test_second_open_deal_is_not_created_and_old_proposal_expires(database_url):
         assert len(expired) == 1
 
 
-def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
+def test_opt_out_confirms_once_and_stuck_send_is_not_retried(database_url):
     with connect(database_url) as conn:
         _seed(conn, "parar")
         conn.commit()
@@ -960,10 +971,16 @@ def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
         assert _run(conn, agent, sender) is True
         contact = conn.execute("SELECT opted_out_at FROM contacts").fetchone()
         mode = conn.execute("SELECT mode FROM conversations").fetchone()
+        queued = conn.execute(
+            "SELECT body, status FROM messages WHERE direction = 'out'"
+        ).fetchone()
         assert contact["opted_out_at"] is not None
         assert mode["mode"] == "agent"
         assert sender.sent == []
-        assert conn.execute("SELECT count(*) AS n FROM messages WHERE direction = 'out'").fetchone()["n"] == 0
+        assert queued["status"] == "queued"
+        assert queued["body"] == "Certo. Você não vai receber mais mensagens."
+        assert _run(conn, agent, sender) is True
+        assert sender.sent[0]["body"] == queued["body"]
 
         conn.execute(
             """
@@ -981,11 +998,14 @@ def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
         conn.commit()
         assert _run(conn, agent, sender) is True
         assert agent.calls == 0
-        assert sender.sent == []
         still_out = conn.execute("SELECT opted_out_at FROM contacts").fetchone()
         later = conn.execute("SELECT mode FROM conversations").fetchone()
         assert still_out["opted_out_at"] is not None
         assert later["mode"] == "human"
+        assert len(sender.sent) == 1
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 1
 
         outbound = conn.execute(
             """
@@ -1004,7 +1024,8 @@ def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
         conn.commit()
         assert _run(conn, agent, sender) is False
         job = conn.execute(
-            "SELECT status, last_error FROM jobs WHERE kind = 'send_message'"
+            "SELECT status, last_error FROM jobs WHERE message_id = %s",
+            (outbound["id"],),
         ).fetchone()
         message = conn.execute(
             "SELECT status FROM messages WHERE id = %s",
@@ -1012,7 +1033,7 @@ def test_opt_out_stays_silent_and_stuck_send_is_not_retried(database_url):
         ).fetchone()
         assert job["status"] == "dead"
         assert message["status"] == "failed"
-        assert sender.sent == []
+        assert len(sender.sent) == 1
 
 
 def test_unavailable_agent_is_retried_then_handed_over(database_url):
