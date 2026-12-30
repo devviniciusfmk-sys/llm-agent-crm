@@ -831,39 +831,99 @@ def test_fixed_rule_person_request_sends_one_notice(database_url):
 
 
 def test_model_failure_calls_a_person_and_sends_nothing(database_url):
-    """Unavailable model and a broken answer: human mode, no automatic sentence, in three languages."""
-    from app.agent.graph import GraphAgent
-
+    """Quota and timeout: three attempts, then human mode with no sentence, in three languages."""
     scripted = {
         "+5511977500001": "quero revisar o telhado",
         "+5511977500002": "Necesito revisar el techo",
         "+5511977500003": "Please review the roof",
     }
-    broken = {
-        "+5511977500004": "pode olhar o telhado de novo",
-        "+5511977500005": "Necesito mirar el techo otra vez",
-        "+5511977500006": "Please look at the roof again",
-    }
-
-    class _Broken:
-        def complete(self, messages):
-            return "not json"
 
     with connect(database_url) as conn:
         for phone, body in scripted.items():
             _seed(conn, body, phone=phone)
         conn.commit()
-        failures = [AgentUnavailable("quota")] * (3 * len(scripted))
-        assert _drain(conn, Scripted(failures), 9) == 9
-        for phone, body in broken.items():
-            _seed(conn, body, phone=phone)
-        conn.commit()
-        assert _drain(conn, GraphAgent(_Broken()), 9) == 9
-        for phone in {**scripted, **broken}:
+        failures = [AgentUnavailable("quota")] * 5 + [AgentUnavailable("timeout")] * 4
+        agent = Scripted(failures)
+        assert _drain(conn, agent, 9) == 9
+        assert agent.calls == 9
+        for phone in scripted:
             outbound, mode, count = _out_mode(conn, phone)
             assert count == 0
             assert outbound is None
             assert mode == "human"
+
+
+def test_invalid_model_output_sends_one_attendant_notice(database_url):
+    """An answer outside the schema: a person at once and one fixed notice, never the model text."""
+    from app.agent.graph import GraphAgent
+
+    cases = {
+        "+5511977500004": ("pode olhar o telhado de novo", "Uma pessoa da equipe vai atender."),
+        "+5511977500005": (
+            "Necesito mirar el techo otra vez",
+            "Una persona del equipo va a atender.",
+        ),
+        "+5511977500006": (
+            "Please look at the roof again",
+            "Someone from the team will take care of this.",
+        ),
+    }
+
+    class _Broken:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, messages):
+            self.calls += 1
+            return '{"intent": "greeting", "language": "en", "reply": "INVALID-TEXT"}'
+
+    model = _Broken()
+    agent = GraphAgent(model)
+    sender = LocalSender()
+    seeded = []
+    with connect(database_url) as conn:
+        for phone, (body, _notice) in cases.items():
+            seeded.append(_seed(conn, body, phone=phone))
+        conn.commit()
+        worked = 0
+        while _run(conn, agent, sender):
+            worked += 1
+            assert worked <= 2 * len(cases)
+        assert model.calls == len(cases)
+        assert sorted(item["body"] for item in sender.sent) == sorted(
+            notice for _body, notice in cases.values()
+        )
+        for phone, (_body, notice) in cases.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == notice
+            assert mode == "human"
+
+        # A later message in the same chat gets no second notice.
+        for (_contact, conversation_id, _message, _job), (body, _notice) in zip(
+            seeded, cases.values(), strict=True
+        ):
+            message = conn.execute(
+                """
+                INSERT INTO messages (conversation_id, direction, author, body, status)
+                VALUES (%s, 'in', 'customer', %s, 'received')
+                RETURNING id
+                """,
+                (conversation_id, body),
+            ).fetchone()
+            conn.execute(
+                "INSERT INTO jobs (kind, message_id) VALUES ('process_inbound', %s)",
+                (message["id"],),
+            )
+        conn.commit()
+        while _run(conn, agent, sender):
+            worked += 1
+            assert worked <= 3 * len(cases)
+        assert model.calls == len(cases)
+        assert len(sender.sent) == len(cases)
+        for phone in cases:
+            assert _out_mode(conn, phone)[2] == 1
 
 
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):
