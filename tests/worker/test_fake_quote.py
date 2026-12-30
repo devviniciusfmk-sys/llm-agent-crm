@@ -15,12 +15,13 @@ def _payload(message: str, *, deal: dict | None, documents: list | None = None) 
     }
 
 
-def test_a_new_customer_quote_is_a_sale_backed_by_the_document():
-    document = {"chunk_id": 9, "body": "Conta de luz acima de 300 reais."}
+def test_a_new_customer_quote_is_a_sale_and_the_model_stays_silent():
+    document = {"chunk_id": 9, "body": "Os painéis fotovoltaicos têm garantia de fábrica de 25 anos."}
     answer = decide(_payload(QUOTE, deal=None, documents=[document]))
     assert answer["intent"] == "sales_interest"
-    assert answer["reply"] == document["body"]
-    assert answer["source_chunk_ids"] == [9]
+    assert answer["reply"] is None
+    assert "source_chunk_ids" not in answer
+    assert document["body"] not in str(answer)
     assert answer["changes"][0]["stage_key"] == "proposal"
     assert answer["changes"][0]["evidence_quote"] == QUOTE
 

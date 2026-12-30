@@ -82,6 +82,25 @@ def test_a_quote_with_no_card_still_asks_to_move():
     assert outcome.proposals[0].after == {"stage_id": 3}
 
 
+def test_a_silent_quote_confirms_without_a_price_or_a_deadline():
+    outcome = apply_policy("sales_interest", None, [_move("proposal")], HISTORY, None)
+    assert len(outcome.result.changes) == 1
+    assert outcome.result.handoff is False
+    reply = outcome.result.reply or ""
+    assert reply == "Anotei o pedido e deixei a sugestão para uma pessoa confirmar."
+    lowered = reply.lower()
+    for banned in ("desconto", "descuento", "discount", "prazo", "preço", "preco", "precio", "price", "não sei"):
+        assert banned not in lowered
+    assert not any(char.isdigit() for char in reply)
+
+
+def test_proposal_confirmation_follows_the_language():
+    spanish = apply_policy("other", None, [_move("proposal")], HISTORY, DEAL, language="es")
+    english = apply_policy("other", None, [_move("proposal")], HISTORY, DEAL, language="en")
+    assert spanish.result.reply == "Anoté el pedido y dejé la sugerencia para que una persona la confirme."
+    assert english.result.reply == "I noted the request and left the suggestion for a person to confirm."
+
+
 def test_exact_quote_can_move_an_open_stage():
     outcome = apply_policy("sales_interest", "Vou deixar na fila.", [_move("proposal")], HISTORY, DEAL)
     assert len(outcome.result.changes) == 1

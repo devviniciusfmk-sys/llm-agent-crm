@@ -20,6 +20,12 @@ from contracts.interfaces import AgentResult, DealView, Intent, ProposedChange, 
 
 _FIELDS = ("stage_id", "value_cents", "owner_id")
 _HANDOFF_REPLY = "Vou chamar uma pessoa da equipe para cuidar disso."
+# A kept proposal with no text would leave the customer in silence. No price, no deadline.
+_PROPOSAL_ACK = {
+    "pt": "Anotei o pedido e deixei a sugestão para uma pessoa confirmar.",
+    "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+    "en": "I noted the request and left the suggestion for a person to confirm.",
+}
 
 _DISCOUNT_GRANT = re.compile(
     r"("
@@ -138,6 +144,7 @@ def apply_policy(
     follow_up_title: str | None = None,
     follow_up_in_hours: int | None = None,
     handoff: bool = False,
+    language: str = "pt",
 ) -> PolicyOutcome:
     """Return the only result that may leave the agent."""
     if intent == "opt_out":
@@ -162,6 +169,8 @@ def apply_policy(
     if _reply_must_stop(reply):
         reply = _HANDOFF_REPLY
         handoff = True
+    if kept and not (reply and reply.strip()):
+        reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
 
     result = AgentResult(
         intent=intent,

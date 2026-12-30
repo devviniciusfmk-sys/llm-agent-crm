@@ -28,21 +28,11 @@ def decide(payload: dict) -> dict:
     question = payload["customer_message"]
     if _PROPOSAL.search(question):
         change = _proposal_change(payload)
-        # A customer who already has a card keeps the silent proposal from the README.
-        # A new customer needs sales_interest so the worker opens a card in Novo.
-        # Quoting a found document keeps that customer with the agent.
+        # Stay silent. The policy confirms the request: no price, no deadline, no document
+        # that does not answer the question. A new customer is sales interest so a card opens.
         if payload.get("deal") is not None:
             return {"intent": "other", "reply": None, "changes": [change]}
-        documents = payload.get("documents") or []
-        if not documents:
-            return {"intent": "sales_interest", "reply": None, "changes": [change]}
-        best = documents[0]
-        return {
-            "intent": "sales_interest",
-            "reply": best["body"],
-            "source_chunk_ids": [best["chunk_id"]],
-            "changes": [change],
-        }
+        return {"intent": "sales_interest", "reply": None, "changes": [change]}
     if payload["documents"]:
         best = payload["documents"][0]
         return {

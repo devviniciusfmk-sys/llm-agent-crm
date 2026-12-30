@@ -85,6 +85,19 @@ def test_reply_without_a_real_source_is_replaced(language):
     assert result.handoff
 
 
+def test_a_reply_without_a_source_still_hands_off_when_a_change_is_attached():
+    change = {
+        "action": "move_stage",
+        "stage_key": "proposal",
+        "evidence_message_id": 1,
+        "evidence_quote": HISTORY[0].body,
+    }
+    result = agent(Model(reply(source_chunk_ids=[99], changes=[change]))).answer(HISTORY, None, Search())
+    assert result.reply == DONT_KNOW["pt"]
+    assert result.handoff
+    assert result.source_chunk_ids == ()
+
+
 def test_question_with_no_reply_goes_to_a_person():
     result = agent(Model(reply(reply=None, source_chunk_ids=[]))).answer(HISTORY, None, Search([]))
     assert result.handoff and result.reply == DONT_KNOW["pt"]

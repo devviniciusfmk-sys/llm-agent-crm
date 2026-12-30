@@ -67,6 +67,7 @@ def _policy_guard(output: ModelOutput, history: list[Turn], deal: DealView | Non
         follow_up_title=output.follow_up_title,
         follow_up_in_hours=output.follow_up_in_hours,
         handoff=output.handoff,
+        language=output.language,
     ).result
 
 
@@ -174,7 +175,10 @@ def _grounded(output: ModelOutput, passages: list[Passage]) -> ModelOutput:
     reply = (output.reply or "").strip() or None
     handoff = output.handoff
     unbacked = reply is not None and not ids
-    unanswered = reply is None and output.intent in ("sales_interest", "support")
+    # A silent stage request is confirmed by the policy. A reply with no source still hands off.
+    unanswered = (
+        reply is None and output.intent in ("sales_interest", "support") and not output.changes
+    )
     if unbacked or unanswered:
         reply, ids, handoff = DONT_KNOW[output.language], [], True
     title = (output.follow_up_title or "").strip() or None

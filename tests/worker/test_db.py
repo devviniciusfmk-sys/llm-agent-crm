@@ -37,14 +37,22 @@ def _rule(text: str):
     return None
 
 
-def _seed(conn, body: str, *, mode: str = "agent", opted: bool = False, inbound_age: timedelta = timedelta(0)):
+def _seed(
+    conn,
+    body: str,
+    *,
+    mode: str = "agent",
+    opted: bool = False,
+    inbound_age: timedelta = timedelta(0),
+    phone: str = "+5511999990001",
+):
     contact = conn.execute(
         """
         INSERT INTO contacts (phone, name, opted_out_at)
-        VALUES ('+5511999990001', 'Ana', CASE WHEN %s THEN clock_timestamp() ELSE NULL END)
+        VALUES (%s, 'Ana', CASE WHEN %s THEN clock_timestamp() ELSE NULL END)
         RETURNING id
         """,
-        (opted,),
+        (phone, opted),
     ).fetchone()
     conversation = conn.execute(
         """
@@ -104,12 +112,16 @@ def _run(conn, agent, sender=None, rule=_rule, search=None):
     )
 
 
-def test_a_new_customer_quote_opens_a_card_in_new_and_a_pending_proposal(database_url):
-    """Simulator path: fake model, graph, and worker. No card exists before the message."""
+def test_a_new_customer_quote_opens_a_card_and_confirms_with_real_search(database_url):
+    """Both quote wordings, the real index, and the text the customer receives."""
     import json
 
-    from app.agent.graph import GraphAgent
-    from contracts.interfaces import Passage
+    import psycopg
+
+    from app.agent.graph import DONT_KNOW, GraphAgent
+    from app.search import create_search
+    from app.search.corpus import load_documents
+    from app.search.index import sync
     from demo.seed.fake_llm import decide
 
     class _Model:
@@ -117,43 +129,66 @@ def test_a_new_customer_quote_opens_a_card_in_new_and_a_pending_proposal(databas
             payload = json.loads(messages[-1]["content"])
             return json.dumps(decide(payload), ensure_ascii=False)
 
-    class _Search:
-        def __init__(self, chunk_id: int, body: str) -> None:
-            self._chunk_id = chunk_id
-            self._body = body
-
-        def find(self, question: str, *, limit: int = 5):
-            return [Passage(self._chunk_id, "Garantia", "Prazo", self._body, 0.9)]
-
-    body = "Quero um orçamento para a minha casa."
-    quote = "O orçamento residencial começa depois da conta de luz."
+    ack = "Anotei o pedido e deixei a sugestão para uma pessoa confirmar."
+    house = "Quero um orçamento para a minha casa."
+    solar = "Quero um orçamento para instalar painéis solares na minha casa."
+    phrases = (("+5511988880001", house), ("+5511988880002", solar))
+    with psycopg.connect(database_url) as raw:
+        sync(raw, load_documents())
+        raw.commit()
+    search = create_search(database_url)
+    found = search.find(solar)
+    assert found
+    assert any("garantia" in hit.body.lower() for hit in found)
     with connect(database_url) as conn:
-        chunk_id = _chunk(conn, quote)
+        for phone, body in phrases:
+            _seed(conn, body, phone=phone)
         conn.commit()
-        _seed(conn, body)
-        conn.commit()
-        assert _run(conn, GraphAgent(_Model()), search=_Search(chunk_id, quote)) is True
-        assert _run(conn, GraphAgent(_Model()), search=_Search(chunk_id, quote)) is True
-        deal = conn.execute(
-            """
-            SELECT s.key, s.name
-            FROM deals AS d
-            JOIN stages AS s ON s.id = d.stage_id
-            """
-        ).fetchone()
-        assert (deal["key"], deal["name"]) == ("new", "New")
-        proposal = conn.execute(
-            "SELECT action, status, evidence_quote FROM proposals"
-        ).fetchone()
-        assert proposal["action"] == "move_stage"
-        assert proposal["status"] == "pending"
-        assert proposal["evidence_quote"] == body
-        outbound = conn.execute(
-            "SELECT body, status FROM messages WHERE direction = 'out'"
-        ).fetchone()
-        assert outbound["status"] == "sent"
-        assert outbound["body"] == quote
-        assert conn.execute("SELECT mode FROM conversations").fetchone()["mode"] == "agent"
+        agent = GraphAgent(_Model())
+        worked = 0
+        while _run(conn, agent, search=search):
+            worked += 1
+            assert worked <= 4
+        assert worked == 4
+        for phone, body in phrases:
+            deal = conn.execute(
+                """
+                SELECT s.key, s.name, c.mode
+                FROM deals AS d
+                JOIN stages AS s ON s.id = d.stage_id
+                JOIN contacts AS ct ON ct.id = d.contact_id
+                JOIN conversations AS c ON c.contact_id = ct.id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()
+            assert (deal["key"], deal["name"], deal["mode"]) == ("new", "New", "agent")
+            proposal = conn.execute(
+                """
+                SELECT p.action, p.status, p.evidence_quote
+                FROM proposals AS p
+                JOIN contacts AS ct ON ct.id = p.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()
+            assert proposal["action"] == "move_stage"
+            assert proposal["status"] == "pending"
+            assert proposal["evidence_quote"] == body
+            outbound = conn.execute(
+                """
+                SELECT m.body, m.status
+                FROM messages AS m
+                JOIN conversations AS c ON c.id = m.conversation_id
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s AND m.direction = 'out'
+                """,
+                (phone,),
+            ).fetchone()
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == ack
+            assert DONT_KNOW["pt"] not in outbound["body"]
+            assert "garantia" not in outbound["body"].lower()
 
 
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):
