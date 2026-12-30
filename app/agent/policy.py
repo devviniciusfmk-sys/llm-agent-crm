@@ -185,8 +185,11 @@ _REGISTERED_CLAIM = re.compile(
     )
 )
 # Accented preterite only. "reservé" is a claim; "reserve" is not.
+# Function words ending in an accented vowel are not past-tense verbs.
+# Match the whole word so longer verbs keep their original treatment.
 _CLAIM_ACCENT = re.compile(
-    r"\b(?!qu[eé]|caf[eé]|encontré|revisé|consulté|verifiqué|busqué|hablé|\w+[aei]ré\b)"
+    r"\b(?!(?:até|daí|aí|aquí|allí|ahí|así|porqué)\b)"
+    r"(?!qu[eé]|caf[eé]|encontré|revisé|consulté|verifiqué|busqué|hablé|\w+[aei]ré\b)"
     r"\w{2,}[éí]\s+(?:su|sus|tu|tus|el|la|los|las|un|una|seus?|suas?|os?|as?|uma?)\b"
 )
 _CLAIM_NEG = re.compile(
