@@ -249,19 +249,46 @@ _CLAIM_ASK = re.compile(
 )
 _CLAIM_OFFER = re.compile(r"\bque (?:(?:eu|yo) )?(?:ja |ya )?$")
 _CLAIM_ALREADY = re.compile(r"\b(?:ja|ya)\s+$")
-# "nós" may put an article, and an adverb, between the verb and the possessive.
+# "nós" may put an article, and up to two time or manner words, before the possessive.
+# Negation is not a manner word. _ADV itself stays as it is.
 _WE_AR = (
     r"(?:registr|anot|envi|encaminh|atualiz|agend|marc|cri|salv|confirm|reserv|actualiz|guard"
     r"|program|solicit|alter|modific|remarc|reagend|mand|repass|pass|pas)"
 )
 _WE_IR = r"(?:inclu|abr|inser|conclu)"
 _ART = r"(?:los|las|os|as|el|la|lo|o|a)"
+_WE_GAP_WORD = (
+    r"(?:hoje|ontem|amanha|agora|ahora|ja|ya|cedo|tarde|logo|entao|depois|antes|sempre|aqui|ali"
+    r"|bem|mal|assim|muito|rapido|devagar|mesmo|just|now|already|also|tambem|tambien|\w+mente)"
+)
+_WE_GAP = rf"(?:\s+{_WE_GAP_WORD}){{0,2}}"
 _CLAIM_WE = re.compile(
-    rf"\b(?:{_WE_AR}amos|{_WE_IR}imos){_ADV}\s+(?:{_ART}\s+)?{_POSS}\b"
+    rf"\b(?:{_WE_AR}amos|{_WE_IR}imos){_WE_GAP}\s+(?:{_ART}\s+)?{_POSS}\b"
 )
 # A comma splits clauses, so the offer is read from the whole sentence.
 _CLAIM_WE_EDGE = re.compile(r"[.!?\n]")
-_CLAIM_WE_IF = re.compile(r"[^\S\n]*(?:se|si|quando|cuando|assim que)\b")
+_CLAIM_WE_WORRY = re.compile(r"[^\S\n]*(?:se|si)\s+preocup")
+_CLAIM_WE_SE = re.compile(r"[^\S\n]*(?:se|si)\b")
+_CLAIM_WE_WHEN = re.compile(r"[^\S\n]*(?:quando|cuando|assim que)\b")
+_WE_JA = re.compile(r"\b(?:ja|ya)\b")
+_WE_JA_BEFORE = re.compile(r"\b(?:ja|ya)[^\S\n]*$")
+_WE_SKIP = frozenset(
+    {
+        "voce", "voces", "ele", "ela", "eles", "elas", "eu", "nos", "a", "o", "os", "as",
+        "um", "uma", "tu", "usted", "ustedes", "lo", "la", "los", "las", "me", "te", "lhe",
+        "the", "you", "we", "they", "que", "de", "do", "da", "dos", "das", "para", "pra",
+        "com", "em", "no", "na", "seu", "sua", "seus", "suas", "su", "sus", "mi",
+    }
+)
+_WE_FUTURE = re.compile(
+    r"^(?:quiser(?:em|mos)?|puder(?:em|mos)?|souber(?:em|mos)?|tiver(?:em|mos)?|"
+    r"fizer(?:em|mos)?|vier(?:em|mos)?|for(?:em|mos)?|der(?:em|mos)?|estiver(?:em|mos)?|"
+    r"houver(?:em|mos)?|vai|vao|ira|irao|vamos|iremos|\w*(?:ar|er|ir)(?:mos)?|"
+    r"\w*(?:ar|er|ir)ia[ms]?|\w*(?:ar|er|ir)iam)$"
+)
+_WE_PAST = re.compile(
+    r"(?:ou|ei|eu|iu|aram|eram|iram|aste|este|iste|amos|emos|imos)$"
+)
 
 
 @dataclass(frozen=True)
@@ -455,6 +482,33 @@ def _lower_keeping_accents(text: str | None) -> str:
     return unicodedata.normalize("NFC", (text or "").replace("’", "'")).casefold()
 
 
+def _we_opening_is_offer(sentence: str, group: str) -> bool:
+    """True when a plural claim is an offer, not a fact already done.
+
+    "se" and "si" open an offer, except "se preocupe". "quando", "cuando" and
+    "assim que" do too, but only when the next verb is future or conditional.
+    "já" or "ya" next to the verb is a claim. Anything unclear is a claim.
+    """
+    if _WE_JA_BEFORE.search(sentence) or _WE_JA.search(group):
+        return False
+    if _CLAIM_WE_WORRY.match(sentence):
+        return False
+    if _CLAIM_WE_SE.match(sentence):
+        return True
+    if not _CLAIM_WE_WHEN.match(sentence):
+        return False
+    clause = sentence.split(",")[0]
+    rest = _CLAIM_WE_WHEN.sub(" ", clause, count=1)
+    for word in re.findall(r"[a-z]+", rest):
+        if word in _WE_SKIP:
+            continue
+        if _WE_FUTURE.fullmatch(word):
+            return True
+        if _WE_PAST.search(word):
+            return False
+    return False
+
+
 def _known_confirmation(text: str | None) -> bool:
     """True when the reply has the shape of a registration claim.
 
@@ -482,7 +536,7 @@ def _known_confirmation(text: str | None) -> bool:
             if pattern is _CLAIM_WE:
                 cuts = list(_CLAIM_WE_EDGE.finditer(before))
                 sentence = before[cuts[-1].end() :] if cuts else before
-                if _CLAIM_WE_IF.match(sentence):
+                if _we_opening_is_offer(sentence, group):
                     continue
             edges = list(_CLAIM_EDGE.finditer(before))
             window = before[edges[-1].end() :] if edges else before
