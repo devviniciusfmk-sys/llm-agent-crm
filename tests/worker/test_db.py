@@ -2452,3 +2452,83 @@ def test_plain_opt_out_still_confirms_once_and_a_later_message_stays_out(databas
         assert conn.execute(
             "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
         ).fetchone()["n"] == 1
+
+
+def test_conflict_survives_a_return_to_the_agent_and_an_expired_lock(database_url, monkeypatch):
+    """Admin database. The clash stays after mode goes back to agent and the lock dies."""
+    from app.inbound.parse import Inbound
+    from app.inbound.store import store_messages
+    from app.worker.policy import CONFLICT_MARK, resume_inbound_note
+    from app.worker.store import sweep
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    cases = (
+        ("+5511987600094", "usr.volta", "Parar!", "wamid.r1.out"),
+        ("+5511987600095", "usr.aviso", "quero falar com um atendente", "wamid.r1.human"),
+    )
+    with connect(database_url) as conn:
+        for phone, user, body, provider in cases:
+            phone_id = conn.execute(
+                "INSERT INTO contacts (phone, name) VALUES (%s, 'Ana') RETURNING id",
+                (phone,),
+            ).fetchone()["id"]
+            user_id = conn.execute(
+                "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+                (user,),
+            ).fetchone()["id"]
+            conn.execute(
+                "INSERT INTO conversations (contact_id) VALUES (%s), (%s)",
+                (phone_id, user_id),
+            )
+            conn.commit()
+            assert store_messages([Inbound(provider, phone, user, "Ana", body, False)]) == 1
+            job = conn.execute(
+                """
+                SELECT j.id, j.last_error
+                FROM jobs AS j
+                JOIN messages AS m ON m.id = j.message_id
+                WHERE m.body = %s AND j.kind = 'process_inbound'
+                """,
+                (body,),
+            ).fetchone()
+            assert job["last_error"] == CONFLICT_MARK
+            conn.execute(
+                "UPDATE conversations SET mode = 'agent' WHERE contact_id = %s",
+                (phone_id,),
+            )
+            conn.execute(
+                """
+                UPDATE jobs
+                SET status = 'running',
+                    attempts = 1,
+                    locked_at = clock_timestamp() - interval '5 minutes'
+                WHERE id = %s
+                """,
+                (job["id"],),
+            )
+            conn.commit()
+            with conn.transaction():
+                sweep(conn, SETTINGS)
+            resumed = conn.execute(
+                "SELECT status, last_error FROM jobs WHERE id = %s",
+                (job["id"],),
+            ).fetchone()
+            assert resumed["status"] == "queued"
+            assert resumed["last_error"] == resume_inbound_note(CONFLICT_MARK)
+            conn.commit()
+        sender = LocalSender()
+        _drain_real(conn, sender)
+        rows = _people(conn)
+        assert len(rows) == 4
+        assert sender.sent == []
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 0
+        for row in rows:
+            if row["phone"] is not None:
+                assert row["wa_user_id"] is None
+                assert row["opted_out_at"] is None
+                assert row["mode"] == "human"
+            else:
+                assert row["opted_out_at"] is None
+                assert row["phone"] is None

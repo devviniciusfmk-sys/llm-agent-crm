@@ -10,12 +10,14 @@ from app.worker.policy import (
     _ATTENDANT,
     _CONFIRM,
     CONFIRM_MARK,
+    CONFLICT_MARK,
     NOTICE_MARK,
     arrival_note,
     asks_for_attendant,
     attendant_notice,
     client_language,
     confirm_marked,
+    conflict_marked,
     defer_human_mode,
     expired_send_leaves_human,
     keep_retry_note,
@@ -234,12 +236,51 @@ def test_expired_inbound_lock_keeps_the_once_only_mark():
     assert resume_inbound_note("boom") == "lock expired"
     assert confirm_marked(resume_inbound_note(CONFIRM_MARK)) is True
     assert notice_marked(resume_inbound_note(NOTICE_MARK)) is True
+    assert resume_inbound_note(CONFLICT_MARK) == f"{CONFLICT_MARK} lock expired"
+    assert conflict_marked(resume_inbound_note(CONFLICT_MARK)) is True
     failed = plan_without_agent(
         opted_out=True, mode="agent", rule="opt_out", body="Parar!", confirm=True
     )
     assert failed.set_opted_out is False
     assert failed.confirm_opt_out is True
     assert failed.outbound is not None
+
+
+def test_identity_conflict_holds_after_the_chat_returns_to_the_agent():
+    """The arrival mark, not the current mode, blocks the exit and the notice."""
+    for body, rule in (
+        ("Parar!", "opt_out"),
+        ("quero falar com um atendente", "human_handoff"),
+    ):
+        assert arrival_note(
+            fresh_opt_out=False,
+            rule=rule,
+            body=body,
+            mode="agent",
+            conflict=True,
+            already_out=False,
+        ) == CONFLICT_MARK
+        held = plan_without_agent(
+            opted_out=False,
+            mode="agent",
+            rule=rule,
+            body=body,
+            confirm=True,
+            release=True,
+            conflict=True,
+        )
+        assert held.set_opted_out is False
+        assert held.outbound is None
+        assert held.mode_human is True
+        job = {"last_error": f"{CONFLICT_MARK} lock expired"}
+        state = {"opted_out": False, "mode": "agent", "body": body}
+        assert _should_confirm(job, state, "opt_out") is False
+        assert _should_release(job, state, "human_handoff") is False
+    plain = plan_without_agent(
+        opted_out=False, mode="agent", rule="opt_out", body="Parar!", confirm=True
+    )
+    assert plain.set_opted_out is True
+    assert plain.outbound is not None
 
 
 def _item(body: str, provider_id: str, phone: str, *, handoff: bool = False) -> Inbound:

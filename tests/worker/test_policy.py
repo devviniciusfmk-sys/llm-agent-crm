@@ -391,6 +391,14 @@ def test_opt_out_and_handoff_do_not_call_the_agent_or_send():
     assert split.outbound is None
     assert split.confirm_opt_out is False
 
+    returned = plan_without_agent(
+        opted_out=False, mode="agent", rule="opt_out", body="Parar!", conflict=True
+    )
+    assert returned.set_opted_out is False
+    assert returned.outbound is None
+    assert returned.mode_human is True
+    assert should_call_agent(opted_out=False, mode="agent", rule=None, conflict=True) is False
+
     again = plan_without_agent(opted_out=True, mode="agent", rule=None)
     assert again.set_opted_out is False
     assert again.mode_human is True

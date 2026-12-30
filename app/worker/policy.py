@@ -16,6 +16,7 @@ from contracts.interfaces import AgentResult
 HANDOFF_MARK = "after_send=handoff"
 CONFIRM_MARK = "opt_out_confirm"
 NOTICE_MARK = "attendant_notice"
+CONFLICT_MARK = "identity_conflict"
 QUOTE_LIMIT = 200
 
 
@@ -246,8 +247,18 @@ def notice_marked(last_error: str | None) -> bool:
     )
 
 
+def conflict_marked(last_error: str | None) -> bool:
+    return bool(last_error) and (
+        last_error == CONFLICT_MARK or last_error.startswith(CONFLICT_MARK + " ")
+    )
+
+
 def keep_retry_note(last_error: str | None, error: str | None) -> str | None:
     """A retry keeps the handoff mark, the opt-out confirmation or the attendant notice."""
+    if conflict_marked(last_error):
+        if error:
+            return f"{CONFLICT_MARK} {error}"
+        return CONFLICT_MARK
     if handoff_marked(last_error):
         return keep_handoff_mark(last_error, error)
     if confirm_marked(last_error):
@@ -397,6 +408,8 @@ def arrival_note(
     already_out: bool,
 ) -> str | None:
     """Mark the inbound job once. A repeat has no mark and stays silent."""
+    if conflict:
+        return CONFLICT_MARK
     if fresh_opt_out:
         return CONFIRM_MARK
     if (
@@ -410,8 +423,14 @@ def arrival_note(
     return None
 
 
-def should_call_agent(*, opted_out: bool, mode: str, rule: str | None) -> bool:
-    if opted_out or mode != "agent":
+def should_call_agent(
+    *,
+    opted_out: bool,
+    mode: str,
+    rule: str | None,
+    conflict: bool = False,
+) -> bool:
+    if conflict or opted_out or mode != "agent":
         return False
     if rule in ("opt_out", "human_handoff"):
         return False
@@ -432,17 +451,20 @@ def plan_without_agent(
     body: str | None = None,
     confirm: bool = False,
     release: bool = False,
+    conflict: bool = False,
 ) -> Plan:
     """A clear opt-out confirms once. An attendant request notifies once.
 
     confirm is true only for the message that unsubscribed. A later command,
-    and anyone already out, gets no text. A human chat without that mark is
-    the arrival decision for two different people: neither opt-out changes
-    and nothing is sent. release is true only for the message that moved the
-    chat from the agent to a person because the customer asked for one. Media
-    and an exit doubt stay silent. The model is not involved.
+    and anyone already out, gets no text. A conflict recorded at arrival
+    stays in force after the chat returns to the agent: nobody is
+    unsubscribed and nothing is sent. release is true only for the message
+    that moved the chat from the agent to a person because the customer asked
+    for one. Media and an exit doubt stay silent. The model is not involved.
     """
     rule = _known_rule(rule)
+    if conflict:
+        return Plan(mode_human=True)
     if release and rule == "human_handoff" and not opted_out:
         return Plan(
             mode_human=True,

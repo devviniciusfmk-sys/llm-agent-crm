@@ -9,6 +9,7 @@ from app.worker.policy import (
     asks_for_attendant,
     backoff_delay,
     confirm_marked,
+    conflict_marked,
     delivery_target,
     keep_retry_note,
     notice_marked,
@@ -85,8 +86,14 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
         return
 
     rule = _rule_for(fixed_rule, state["body"])
+    conflict = conflict_marked(job.get("last_error"))
     result = None
-    if should_call_agent(opted_out=state["opted_out"], mode=state["mode"], rule=rule):
+    if should_call_agent(
+        opted_out=state["opted_out"],
+        mode=state["mode"],
+        rule=rule,
+        conflict=conflict,
+    ):
         try:
             result = agent.answer(state["history"], state["deal_view"], search)
         except AgentUnavailable as exc:
@@ -122,6 +129,7 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
                 result,
                 confirm=_should_confirm(job, fresh, rule),
                 release=_should_release(job, fresh, rule),
+                conflict=conflict_marked(job.get("last_error")),
             )
             rows: list[dict] = []
             if plan.outbound is not None:
@@ -142,8 +150,15 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
         _retry(conn, job, settings, str(exc), hand_off=False)
 
 
-def _plan(state: dict, rule: str | None, result, confirm: bool = False, release: bool = False) -> Plan:
-    if result is None:
+def _plan(
+    state: dict,
+    rule: str | None,
+    result,
+    confirm: bool = False,
+    release: bool = False,
+    conflict: bool = False,
+) -> Plan:
+    if conflict or result is None:
         return plan_without_agent(
             opted_out=state["opted_out"],
             mode=state["mode"],
@@ -151,6 +166,7 @@ def _plan(state: dict, rule: str | None, result, confirm: bool = False, release:
             body=state["body"],
             confirm=confirm,
             release=release,
+            conflict=conflict,
         )
     if state["opted_out"] or state["mode"] != "agent":
         return plan_without_agent(
@@ -271,7 +287,7 @@ def _close_without_effect(conn, job, error: str) -> None:
 
 def _should_confirm(job: dict, state: dict, rule: str | None) -> bool:
     """The arrival mark covers a chat a person already holds. A fresh agent chat too."""
-    if rule != "opt_out":
+    if conflict_marked(job.get("last_error")) or rule != "opt_out":
         return False
     if confirm_marked(job.get("last_error")):
         return True
@@ -280,6 +296,8 @@ def _should_confirm(job: dict, state: dict, rule: str | None) -> bool:
 
 def _should_release(job: dict, state: dict, rule: str | None) -> bool:
     """One notice for the message that asked for a person. A later message has no mark."""
+    if conflict_marked(job.get("last_error")):
+        return False
     if state["opted_out"] or rule != "human_handoff":
         return False
     if not asks_for_attendant(state["body"]):
