@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from app.agent.policy import handoff_when_unrecorded
+from app.agent.policy import confirmation_for_saved, handoff_when_unrecorded
 from app.worker.policy import (
     HANDOFF_MARK,
     DealSnapshot,
@@ -329,6 +329,7 @@ def apply_plan(
 
     resolved = _resolve_deal(conn, state, plan)
     saved = 0
+    saved_follow_up = False
     if resolved is not None:
         deal_id, deal_version, stage_id, value_cents = resolved
         for proposal in plan.proposals:
@@ -339,10 +340,27 @@ def apply_plan(
             saved += 1
         if plan.task is not None:
             _insert_task(conn, deal_id, plan.task)
+            saved_follow_up = True
     sending = plan
     cited = sources
+    if plan.compose_after_save:
+        body, person = confirmation_for_saved(
+            saved_proposals=saved,
+            saved_follow_up=saved_follow_up,
+            asked_proposals=plan.asked_proposals,
+            asked_follow_up=plan.asked_follow_up,
+            language=language,
+            customer_text=state["body"],
+        )
+        sending = replace(
+            plan,
+            outbound=OutboundSpec(body=body, chunk_ids=()),
+            handoff_after_send=person or plan.handoff_after_send,
+            mode_human=False,
+        )
+        cited = []
     # Planned changes that the write dropped are the same as a change never stored.
-    if saved == 0 and plan.proposals and plan.outbound is not None:
+    elif saved == 0 and plan.proposals and plan.outbound is not None:
         sending = replace(
             plan,
             outbound=OutboundSpec(

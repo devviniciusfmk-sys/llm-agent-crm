@@ -108,10 +108,12 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   those with "incluído", "protegido" or "alterado", or "we" with a past verb ("Seus dados estão
   protegidos."). When the model did ask for a change and every change was discarded, the customer
   is handed off whatever the wording.
-- When one change is saved and another is discarded, free text can still confirm both.
-- Without a card, the follow-up the model asked for is not saved
-  (`app/worker/policy.py:369`, `task = build_task(...) if has_deal else None`) and the text can
-  still say it was scheduled.
+- A change or a follow-up is confirmed only by the sentence the code writes after the save,
+  and only for the rows that transaction kept. The model's free text is not sent. If the save
+  rolls back, that sentence is not stored.
+- When one change is saved and another is discarded, the message names only the saved part and
+  says the rest goes to a person.
+- Without a card, the follow-up is not saved. The message does not say it was scheduled.
 - One installation per company.
 - Messages are not sent through Meta: the sender is local.
 - Document search combines PostgreSQL text search with a lexical hash vector, not a neural

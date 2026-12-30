@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.agent.policy import confirmation_for_saved
 from app.worker.policy import (
     DealSnapshot,
     JobView,
@@ -163,11 +164,21 @@ def test_a_confirmation_without_a_saved_suggestion_calls_a_person(intent):
     )
     assert plan.create_deal is False
     assert plan.proposals == ()
-    assert plan.outbound is not None
-    assert plan.outbound.body == HANDOFF
-    assert plan.handoff_after_send is True
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
+    assert plan.asked_follow_up is False
     assert plan.mode_human is False
-    assert "Anotei" not in plan.outbound.body
+    sentence, person = confirmation_for_saved(
+        saved_proposals=0,
+        saved_follow_up=False,
+        asked_proposals=plan.asked_proposals,
+        asked_follow_up=plan.asked_follow_up,
+        customer_text=body,
+    )
+    assert sentence == HANDOFF
+    assert person is True
+    assert ACK not in sentence
 
 
 def test_a_saved_suggestion_keeps_the_confirmation():
@@ -185,9 +196,19 @@ def test_a_saved_suggestion_keeps_the_confirmation():
     )
     assert plan.create_deal is True
     assert len(plan.proposals) == 1
-    assert plan.outbound is not None
-    assert plan.outbound.body == ACK
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
     assert plan.handoff_after_send is False
+    sentence, person = confirmation_for_saved(
+        saved_proposals=1,
+        saved_follow_up=False,
+        asked_proposals=plan.asked_proposals,
+        asked_follow_up=plan.asked_follow_up,
+        customer_text=body,
+    )
+    assert sentence == ACK
+    assert person is False
 
 
 @pytest.mark.parametrize(
@@ -223,10 +244,19 @@ def test_an_unsaved_change_calls_a_person_in_the_customer_language(body, reply, 
         conversation_id=4,
     )
     assert plan.proposals == ()
-    assert plan.outbound is not None
-    assert plan.outbound.body == handoff
-    assert plan.handoff_after_send is True
-    assert reply not in plan.outbound.body
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
+    sentence, person = confirmation_for_saved(
+        saved_proposals=0,
+        saved_follow_up=False,
+        asked_proposals=plan.asked_proposals,
+        asked_follow_up=False,
+        customer_text=body,
+    )
+    assert sentence == handoff
+    assert person is True
+    assert reply not in sentence
 
 
 @pytest.mark.parametrize("intent", ["support", "other"])
@@ -246,13 +276,22 @@ def test_free_text_is_not_sent_when_the_change_is_not_saved(intent):
     )
     assert plan.create_deal is False
     assert plan.proposals == ()
-    assert plan.outbound is not None
-    assert plan.outbound.body == HANDOFF
-    assert plan.handoff_after_send is True
-    assert reply not in plan.outbound.body
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
+    sentence, person = confirmation_for_saved(
+        saved_proposals=0,
+        saved_follow_up=False,
+        asked_proposals=1,
+        asked_follow_up=False,
+        customer_text=body,
+    )
+    assert sentence == HANDOFF
+    assert person is True
+    assert reply not in sentence
 
 
-def test_a_saved_change_keeps_the_model_text():
+def test_a_saved_change_drops_the_model_text():
     body = "Quero um orçamento para a minha casa."
     reply = "Registrei sua proposta para a equipe avaliar."
     plan = plan_from_agent(
@@ -268,8 +307,19 @@ def test_a_saved_change_keeps_the_model_text():
     )
     assert plan.create_deal is True
     assert len(plan.proposals) == 1
-    assert plan.outbound is not None
-    assert plan.outbound.body == reply
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
+    sentence, person = confirmation_for_saved(
+        saved_proposals=1,
+        saved_follow_up=False,
+        asked_proposals=1,
+        asked_follow_up=False,
+        customer_text=body,
+    )
+    assert sentence == ACK
+    assert person is False
+    assert reply not in sentence
     assert plan.handoff_after_send is False
 
 
@@ -295,6 +345,10 @@ def test_repeated_and_invalid_proposals():
         stages=_stages(),
         conversation_id=4,
     )
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 5
+    assert plan.asked_follow_up is True
     assert [item.action for item in plan.proposals] == ["move_stage", "set_value"]
     move, value = plan.proposals
     assert move.before == {"stage_id": 1}
@@ -390,9 +444,114 @@ def test_support_without_a_deal_does_not_invent_one():
     assert plan.create_deal is False
     assert plan.proposals == ()
     assert plan.task is None
-    assert plan.outbound is not None
-    assert plan.outbound.body == HANDOFF
-    assert plan.handoff_after_send is True
+    assert plan.compose_after_save is True
+    assert plan.outbound is None
+    assert plan.asked_proposals == 1
+    assert plan.asked_follow_up is True
+    sentence, person = confirmation_for_saved(
+        saved_proposals=0,
+        saved_follow_up=False,
+        asked_proposals=plan.asked_proposals,
+        asked_follow_up=plan.asked_follow_up,
+        customer_text="quero ajuda",
+    )
+    assert sentence == HANDOFF
+    assert person is True
+    assert "Vou ver." not in sentence
+
+
+def test_the_sentence_follows_the_saved_counts_in_three_languages():
+    """The wording is fixed by the counts. No model sentence is an input."""
+    ack = {
+        "pt": "Anotei o pedido e deixei a sugestão para uma pessoa confirmar.",
+        "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+        "en": "I noted the request and left the suggestion for a person to confirm.",
+    }
+    follow = {
+        "pt": "Registrei o retorno para a equipe.",
+        "es": "Registré el seguimiento para el equipo.",
+        "en": "I recorded the follow-up for the team.",
+    }
+    both = {
+        "pt": "Anotei o pedido para uma pessoa confirmar e registrei o retorno.",
+        "es": "Anoté el pedido para que una persona lo confirme y registré el seguimiento.",
+        "en": "I noted the request for a person to confirm and recorded the follow-up.",
+    }
+    rest = {
+        "pt": " O restante vai para uma pessoa da equipe.",
+        "es": " El resto pasa a una persona del equipo.",
+        "en": " The rest goes to a person on the team.",
+    }
+    handoff = {
+        "pt": HANDOFF,
+        "es": "Voy a llamar a una persona del equipo para ocuparse de esto.",
+        "en": "I will call someone from the team to take care of this.",
+    }
+    for language in ("pt", "es", "en"):
+        saved, person = confirmation_for_saved(
+            saved_proposals=2,
+            saved_follow_up=False,
+            asked_proposals=2,
+            asked_follow_up=False,
+            language=language,
+        )
+        assert saved == ack[language]
+        assert person is False
+        assert "etapa" not in saved.casefold()
+        assert "stage" not in saved.casefold()
+
+        follow_only, follow_person = confirmation_for_saved(
+            saved_proposals=0,
+            saved_follow_up=True,
+            asked_proposals=0,
+            asked_follow_up=True,
+            language=language,
+        )
+        assert follow_only == follow[language]
+        assert follow_person is False
+
+        together, together_person = confirmation_for_saved(
+            saved_proposals=1,
+            saved_follow_up=True,
+            asked_proposals=1,
+            asked_follow_up=True,
+            language=language,
+        )
+        assert together == both[language]
+        assert together_person is False
+
+        partial, partial_person = confirmation_for_saved(
+            saved_proposals=1,
+            saved_follow_up=False,
+            asked_proposals=2,
+            asked_follow_up=False,
+            language=language,
+        )
+        assert partial == ack[language] + rest[language]
+        assert partial_person is True
+        assert follow[language] not in partial
+
+        follow_kept, follow_kept_person = confirmation_for_saved(
+            saved_proposals=0,
+            saved_follow_up=True,
+            asked_proposals=1,
+            asked_follow_up=True,
+            language=language,
+        )
+        assert follow_kept == follow[language] + rest[language]
+        assert follow_kept_person is True
+        assert ack[language] not in follow_kept
+
+        nothing, nothing_person = confirmation_for_saved(
+            saved_proposals=0,
+            saved_follow_up=False,
+            asked_proposals=1,
+            asked_follow_up=True,
+            language=language,
+        )
+        assert nothing == handoff[language]
+        assert nothing_person is True
+        assert rest[language] not in nothing
 
 
 def test_queue_keeps_one_conversation_in_order():

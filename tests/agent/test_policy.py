@@ -166,6 +166,7 @@ def test_a_kept_change_beside_a_discount_is_not_confirmed():
     assert outcome.result.changes[0].stage_key == "proposal"
     assert outcome.result.handoff is True
     assert outcome.result.reply == HANDOFF
+    assert outcome.result.unstored == 1
     assert "Anotei" not in outcome.result.reply
 
 

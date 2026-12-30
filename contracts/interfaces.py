@@ -57,6 +57,7 @@ class AgentResult:
     follow_up_in_hours: int | None = None
     handoff: bool = False
     language: Literal["pt", "es", "en"] | None = None  # None: the worker reads the customer text
+    unstored: int = 0  # drafts the policy discarded; the worker counts them as asked
 
 
 class Agent(Protocol):

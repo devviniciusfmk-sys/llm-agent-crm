@@ -390,6 +390,21 @@ PT_HANDOFF = "Vou chamar uma pessoa da equipe para cuidar disso."
 ES_HANDOFF = "Voy a llamar a una persona del equipo para ocuparse de esto."
 EN_HANDOFF = "I will call someone from the team to take care of this."
 _HANDOFF_TEXT = {"pt": PT_HANDOFF, "es": ES_HANDOFF, "en": EN_HANDOFF}
+_ACK_TEXT = {
+    "pt": "Anotei o pedido e deixei a sugestão para uma pessoa confirmar.",
+    "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+    "en": "I noted the request and left the suggestion for a person to confirm.",
+}
+_REST_TEXT = {
+    "pt": " O restante vai para uma pessoa da equipe.",
+    "es": " El resto pasa a una persona del equipo.",
+    "en": " The rest goes to a person on the team.",
+}
+_BOTH_TEXT = {
+    "pt": "Anotei o pedido para uma pessoa confirmar e registrei o retorno.",
+    "es": "Anoté el pedido para que una persona lo confirme y registré el seguimiento.",
+    "en": "I noted the request for a person to confirm and recorded the follow-up.",
+}
 
 
 def _out_mode(conn, phone: str):
@@ -583,6 +598,11 @@ def test_model_and_policy_handoff_uses_the_customer_language(database_url):
             assert mode == "human"
             if kind == "unsure":
                 assert outbound["body"] == DONT_KNOW[language]
+            elif kind == "flag":
+                assert outbound["body"] == _ACK_TEXT[language]
+                deals, proposals = _counts(conn, phone)
+                assert deals == 1
+                assert proposals == 1
             else:
                 assert outbound["body"] == _HANDOFF_TEXT[language]
             if language != "pt":
@@ -857,10 +877,10 @@ def test_sales_interest_creates_one_deal_reply_and_source(database_url):
             "SELECT body, status, sources FROM messages WHERE direction = 'out'"
         ).fetchone()
         assert outbound["status"] == "sent"
-        assert outbound["sources"][0]["chunk_id"] == chunk_id
-        assert outbound["sources"][0]["document_title"] == "Garantia"
-        assert chunk_body.startswith(outbound["sources"][0]["quote"])
-        assert len(outbound["sources"]) == 1
+        # The save asked for a proposal and a follow-up, so the code sentence replaces the model.
+        assert outbound["body"] == _BOTH_TEXT["pt"]
+        assert "garantia" not in outbound["body"].lower()
+        assert outbound["sources"] == []
         proposal = conn.execute("SELECT action, status, before, after FROM proposals").fetchone()
         assert proposal["status"] == "pending"
         assert proposal["action"] == "move_stage"
@@ -1398,3 +1418,296 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                 assert free not in outbound["body"]
                 assert mode == "human"
                 assert deals == (1 if card or intent == "sales_interest" else 0)
+
+
+def _latest_out(conn, phone: str):
+    return conn.execute(
+        """
+        SELECT m.body, m.status
+        FROM messages AS m
+        JOIN conversations AS c ON c.id = m.conversation_id
+        JOIN contacts AS ct ON ct.id = c.contact_id
+        WHERE ct.phone = %s AND m.direction = 'out'
+        ORDER BY m.id DESC
+        LIMIT 1
+        """,
+        (phone,),
+    ).fetchone()
+
+
+def _stage_key(conn, phone: str):
+    row = conn.execute(
+        """
+        SELECT s.key
+        FROM deals AS d
+        JOIN stages AS s ON s.id = d.stage_id
+        JOIN contacts AS ct ON ct.id = d.contact_id
+        WHERE ct.phone = %s
+        """,
+        (phone,),
+    ).fetchone()
+    return None if row is None else row["key"]
+
+
+def _task_count(conn, phone: str) -> int:
+    return conn.execute(
+        """
+        SELECT count(*) AS n
+        FROM tasks AS t
+        JOIN deals AS d ON d.id = t.deal_id
+        JOIN contacts AS ct ON ct.id = d.contact_id
+        WHERE ct.phone = %s
+        """,
+        (phone,),
+    ).fetchone()["n"]
+
+
+def test_the_sent_sentence_matches_only_what_was_stored(database_url):
+    """Any model text, including one made up here, confirms only the rows in the database."""
+    partial_phone = "+5511977810001"
+    partial_body = "Quiero una propuesta para la casa."
+    follow_phone = "+5511977810002"
+    follow_body = "preciso de ajuda com o telhado"
+    both_phone = "+5511977810003"
+    both_body = "Quero um orçamento para a minha casa."
+    repeat_phone = "+5511977810004"
+    repeat_body = "Quero um orçamento para o telhado."
+    again_body = "Pode mandar a proposta de novo."
+    done_phone = "+5511977810005"
+    done_body = "A proposta deste telhado ja esta pedida."
+    invented = {
+        partial_phone: "INVENTADO-PARCIAL",
+        follow_phone: "INVENTADO-RETORNO",
+        both_phone: "INVENTADO-AMBOS",
+        repeat_phone: "INVENTADO-REPETE",
+        done_phone: "INVENTADO-JA-FEITO",
+    }
+    with connect(database_url) as conn:
+        _seed(conn, partial_body, phone=partial_phone)
+        _seed(conn, follow_body, phone=follow_phone)
+        _seed(conn, both_body, phone=both_phone)
+        _seed(conn, repeat_body, phone=repeat_phone)
+        done_contact, _conversation, done_message, _job = _seed(conn, done_body, phone=done_phone)
+        proposal_stage = conn.execute("SELECT id FROM stages WHERE key = 'proposal'").fetchone()["id"]
+        conn.execute(
+            """
+            INSERT INTO deals (contact_id, title, stage_id, position)
+            VALUES (%s, 'Ja na proposta', %s, 1)
+            """,
+            (done_contact, proposal_stage),
+        )
+        ids = {}
+        for phone in (partial_phone, follow_phone, both_phone, repeat_phone):
+            ids[phone] = conn.execute(
+                """
+                SELECT m.id
+                FROM messages AS m
+                JOIN conversations AS c ON c.id = m.conversation_id
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s AND m.direction = 'in'
+                """,
+                (phone,),
+            ).fetchone()["id"]
+        conn.commit()
+        partial_id = ids[partial_phone]
+        repeat_id = ids[repeat_phone]
+        both_id = ids[both_phone]
+        agent = Scripted(
+            [
+                AgentResult(
+                    intent="sales_interest",
+                    reply=invented[partial_phone],
+                    language="es",
+                    changes=(
+                        ProposedChange("move_stage", "proposal", None, partial_id, partial_body),
+                        ProposedChange("set_value", None, 60000, partial_id, "frase que não está"),
+                    ),
+                ),
+                AgentResult(
+                    intent="support",
+                    reply=invented[follow_phone],
+                    language="pt",
+                    follow_up_title="Ligar",
+                    follow_up_in_hours=4,
+                ),
+                AgentResult(
+                    intent="sales_interest",
+                    reply=invented[both_phone],
+                    language="pt",
+                    changes=(ProposedChange("move_stage", "proposal", None, both_id, both_body),),
+                    follow_up_title="Ligar",
+                    follow_up_in_hours=4,
+                ),
+                AgentResult(
+                    intent="sales_interest",
+                    reply=invented[repeat_phone],
+                    language="pt",
+                    changes=(
+                        ProposedChange("move_stage", "proposal", None, repeat_id, repeat_body),
+                    ),
+                ),
+                AgentResult(
+                    intent="other",
+                    reply=invented[done_phone],
+                    language="pt",
+                    changes=(
+                        ProposedChange("move_stage", "proposal", None, done_message, done_body),
+                    ),
+                ),
+            ]
+        )
+        assert _drain(conn, agent, 10) == 10
+
+        outbound, mode, count = _out_mode(conn, partial_phone)
+        _deals, proposals = _counts(conn, partial_phone)
+        assert count == 1
+        assert outbound["body"] == _ACK_TEXT["es"] + _REST_TEXT["es"]
+        assert invented[partial_phone] not in outbound["body"]
+        assert mode == "human"
+        assert proposals == 1
+        assert _stage_key(conn, partial_phone) == "new"
+        assert _task_count(conn, partial_phone) == 0
+
+        outbound, mode, count = _out_mode(conn, follow_phone)
+        deals, proposals = _counts(conn, follow_phone)
+        assert count == 1
+        assert outbound["body"] == PT_HANDOFF
+        assert invented[follow_phone] not in outbound["body"]
+        assert mode == "human"
+        assert deals == 0
+        assert proposals == 0
+        assert _task_count(conn, follow_phone) == 0
+
+        outbound, mode, count = _out_mode(conn, both_phone)
+        _deals, proposals = _counts(conn, both_phone)
+        assert count == 1
+        assert outbound["body"] == _BOTH_TEXT["pt"]
+        assert invented[both_phone] not in outbound["body"]
+        assert mode == "agent"
+        assert proposals == 1
+        assert _stage_key(conn, both_phone) == "new"
+        assert _task_count(conn, both_phone) == 1
+
+        outbound, mode, count = _out_mode(conn, repeat_phone)
+        assert count == 1
+        assert outbound["body"] == _ACK_TEXT["pt"]
+        assert invented[repeat_phone] not in outbound["body"]
+        assert mode == "agent"
+        assert _stage_key(conn, repeat_phone) == "new"
+        pending = conn.execute(
+            """
+            SELECT count(*) AS n
+            FROM proposals AS p
+            JOIN contacts AS ct ON ct.id = p.contact_id
+            WHERE ct.phone = %s AND p.status = 'pending'
+            """,
+            (repeat_phone,),
+        ).fetchone()["n"]
+        assert pending == 1
+
+        outbound, mode, count = _out_mode(conn, done_phone)
+        _deals, proposals = _counts(conn, done_phone)
+        assert count == 1
+        assert outbound["body"] == PT_HANDOFF
+        assert invented[done_phone] not in outbound["body"]
+        assert mode == "human"
+        assert proposals == 0
+        assert _stage_key(conn, done_phone) == "proposal"
+
+        conversation = conn.execute(
+            """
+            SELECT c.id
+            FROM conversations AS c
+            JOIN contacts AS ct ON ct.id = c.contact_id
+            WHERE ct.phone = %s
+            """,
+            (repeat_phone,),
+        ).fetchone()["id"]
+        conn.execute(
+            "UPDATE conversations SET last_inbound_at = clock_timestamp() WHERE id = %s",
+            (conversation,),
+        )
+        again = conn.execute(
+            """
+            INSERT INTO messages (conversation_id, direction, author, body, status)
+            VALUES (%s, 'in', 'customer', %s, 'received')
+            RETURNING id
+            """,
+            (conversation, again_body),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO jobs (kind, message_id) VALUES ('process_inbound', %s)",
+            (again["id"],),
+        )
+        conn.commit()
+        agent.results.append(
+            AgentResult(
+                intent="other",
+                reply="INVENTADO-REPETE-2",
+                language="pt",
+                changes=(ProposedChange("move_stage", "proposal", None, again["id"], again_body),),
+            )
+        )
+        assert _drain(conn, agent, 2) == 2
+        latest = _latest_out(conn, repeat_phone)
+        assert latest["body"] == _ACK_TEXT["pt"]
+        assert "INVENTADO-REPETE-2" not in latest["body"]
+        assert _stage_key(conn, repeat_phone) == "new"
+        statuses = conn.execute(
+            """
+            SELECT p.status
+            FROM proposals AS p
+            JOIN contacts AS ct ON ct.id = p.contact_id
+            WHERE ct.phone = %s
+            ORDER BY p.id
+            """,
+            (repeat_phone,),
+        ).fetchall()
+        assert [row["status"] for row in statuses] == ["expired", "pending"]
+
+
+def test_a_rolled_back_save_keeps_no_confirmation(database_url):
+    """The sentence is inserted in the write transaction. A failure removes it with the rows."""
+    from app.worker.policy import plan_from_agent
+    from app.worker.store import apply_plan, claim, load_inbound
+
+    body = "Quero um orçamento para a minha casa."
+    invented = "INVENTADO-ROLLBACK"
+    phone = "+5511977810099"
+    with connect(database_url) as conn:
+        _seed(conn, body, phone=phone)
+        conn.commit()
+        job = claim(conn)
+        assert job is not None
+        state = load_inbound(conn, job["message_id"])
+        plan = plan_from_agent(
+            AgentResult(
+                intent="sales_interest",
+                reply=invented,
+                language="pt",
+                changes=(ProposedChange("move_stage", "proposal", None, state["message_id"], body),),
+            ),
+            open_deal=state["open_deal"],
+            messages=state["messages"],
+            stages=state["stages"],
+            conversation_id=state["conversation_id"],
+        )
+        assert plan.compose_after_save is True
+        assert plan.outbound is None
+        try:
+            with conn.transaction():
+                apply_plan(conn, job, state, plan, [], language="pt")
+                raise RuntimeError("mid-save")
+        except RuntimeError as exc:
+            assert str(exc) == "mid-save"
+        _outbound, _mode, count = _out_mode(conn, phone)
+        deals, proposals = _counts(conn, phone)
+        assert count == 0
+        assert deals == 0
+        assert proposals == 0
+        leaked = conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE body LIKE %s",
+            ("%INVENTADO-ROLLBACK%",),
+        ).fetchone()["n"]
+        assert leaked == 0
+        conn.rollback()

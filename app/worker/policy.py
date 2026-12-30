@@ -98,6 +98,10 @@ class Plan:
     proposals: tuple[ProposalSpec, ...] = ()
     task: TaskSpec | None = None
     outbound: OutboundSpec | None = None
+    # When a write was asked, the store writes the sentence after the save.
+    compose_after_save: bool = False
+    asked_proposals: int = 0
+    asked_follow_up: bool = False
 
 
 def window_open(last_inbound_at: datetime | None, now: datetime, window: timedelta | None = None) -> bool:
@@ -366,12 +370,30 @@ def plan_from_agent(
             if spec is not None:
                 proposals.append(spec)
 
-    task = build_task(result.follow_up_title, result.follow_up_in_hours) if has_deal else None
+    asked_task = build_task(result.follow_up_title, result.follow_up_in_hours)
+    asked_follow_up = asked_task is not None
+    task = asked_task if has_deal else None
+    asked_proposals = len(result.changes) + max(result.unstored, 0)
+    handoff = bool(result.handoff or result.intent == "human_handoff")
+    # A requested write is confirmed only after the save, from what was stored.
+    if asked_proposals > 0 or asked_follow_up:
+        return Plan(
+            create_deal=create_deal,
+            deal_id=None if open_deal is None else open_deal.id,
+            proposals=tuple(proposals),
+            task=task,
+            outbound=None,
+            mode_human=False,
+            handoff_after_send=handoff,
+            compose_after_save=True,
+            asked_proposals=asked_proposals,
+            asked_follow_up=asked_follow_up,
+        )
+
     outbound = None
     if result.reply is not None and result.reply.strip():
         outbound = OutboundSpec(body=result.reply, chunk_ids=tuple(result.source_chunk_ids))
 
-    handoff = bool(result.handoff or result.intent == "human_handoff")
     # The model asked for a change this plan will not store. The reply is not sent.
     if result.changes and not proposals:
         outbound = OutboundSpec(

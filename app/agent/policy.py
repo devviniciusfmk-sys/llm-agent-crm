@@ -31,6 +31,21 @@ _PROPOSAL_ACK = {
     "es": "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
     "en": "I noted the request and left the suggestion for a person to confirm.",
 }
+_FOLLOW_UP_ACK = {
+    "pt": "Registrei o retorno para a equipe.",
+    "es": "Registré el seguimiento para el equipo.",
+    "en": "I recorded the follow-up for the team.",
+}
+_BOTH_ACK = {
+    "pt": "Anotei o pedido para uma pessoa confirmar e registrei o retorno.",
+    "es": "Anoté el pedido para que una persona lo confirme y registré el seguimiento.",
+    "en": "I noted the request for a person to confirm and recorded the follow-up.",
+}
+_REST = {
+    "pt": " O restante vai para uma pessoa da equipe.",
+    "es": " El resto pasa a una persona del equipo.",
+    "en": " The rest goes to a person on the team.",
+}
 # Words that point to one language only. A word that two of them share (de, para, que, casa,
 # me, no, do, plan) stays out, so it never decides.
 _LANGUAGE_WORDS = {
@@ -422,6 +437,7 @@ def apply_policy(
         follow_up_in_hours=follow_up_in_hours,
         handoff=handoff,
         language=informed,
+        unstored=len(discarded),
     )
     return PolicyOutcome(result=result, proposals=tuple(records), discarded=tuple(discarded))
 
@@ -550,6 +566,39 @@ def _known_confirmation(text: str | None) -> bool:
                 continue
             return True
     return False
+
+
+def confirmation_for_saved(
+    *,
+    saved_proposals: int,
+    saved_follow_up: bool,
+    asked_proposals: int,
+    asked_follow_up: bool,
+    language: str | None = None,
+    customer_text: str | None = None,
+) -> tuple[str, bool]:
+    """Sentence for what this transaction stored, and whether a person must take the rest.
+
+    The model text is not an argument. A pending proposal is a request, not a finished change.
+    Nothing stored becomes the handoff sentence. A rollback never calls this into the database.
+    """
+    spoken = language if language in _HANDOFF_REPLY else customer_language(customer_text)
+    missing_proposals = max(asked_proposals, 0) - max(saved_proposals, 0)
+    if missing_proposals < 0:
+        missing_proposals = 0
+    missing_follow_up = bool(asked_follow_up) and not saved_follow_up
+    if saved_proposals <= 0 and not saved_follow_up:
+        return _handoff_reply(spoken), True
+    if saved_proposals > 0 and saved_follow_up:
+        body = _BOTH_ACK[spoken]
+    elif saved_follow_up:
+        body = _FOLLOW_UP_ACK[spoken]
+    else:
+        body = _PROPOSAL_ACK[spoken]
+    person = missing_proposals > 0 or missing_follow_up
+    if person:
+        body += _REST[spoken]
+    return body, person
 
 
 def handoff_when_unrecorded(customer_text: str | None, language: str | None = None) -> str:
