@@ -118,7 +118,14 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
             if plan.outbound is not None:
                 chunks = load_chunks(conn, plan.outbound.chunk_ids)
                 rows = sources_for(plan.outbound.chunk_ids, chunks, settings.quote_limit)
-            apply_plan(conn, job, fresh, plan, rows)
+            apply_plan(
+                conn,
+                job,
+                fresh,
+                plan,
+                rows,
+                language=None if result is None else result.language,
+            )
     except LostLock:
         raise
     except Exception as exc:

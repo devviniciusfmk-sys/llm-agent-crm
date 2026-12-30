@@ -217,6 +217,14 @@ def apply_policy(
             handoff = True
         else:
             reply = _PROPOSAL_ACK[spoken]
+    # Every change was dropped: do not confirm a proposal that will not exist.
+    # A confirmation with no change request is caught only by the three standard sentences.
+    if drafts and not kept:
+        reply = _handoff_reply(spoken)
+        handoff = True
+    elif not drafts and _known_confirmation(reply):
+        reply = _handoff_reply(spoken)
+        handoff = True
 
     result = AgentResult(
         intent=intent,
@@ -226,6 +234,7 @@ def apply_policy(
         follow_up_title=follow_up_title,
         follow_up_in_hours=follow_up_in_hours,
         handoff=handoff,
+        language=language if language in _HANDOFF_REPLY else None,
     )
     return PolicyOutcome(result=result, proposals=tuple(records), discarded=tuple(discarded))
 
@@ -266,12 +275,18 @@ def _handoff_reply(language: str | None) -> str:
     return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["pt"])
 
 
-def handoff_when_unrecorded(customer_text: str | None) -> str:
+def _known_confirmation(text: str | None) -> bool:
+    return (text or "").strip() in _PROPOSAL_ACK.values()
+
+
+def handoff_when_unrecorded(customer_text: str | None, language: str | None = None) -> str:
     """Handoff sentence when a requested change was not stored.
 
     The model reply is not consulted. The caller decides from the save result.
-    The language follows the customer message.
+    A language the agent already resolved wins. Otherwise the customer message is read.
     """
+    if language in _HANDOFF_REPLY:
+        return _handoff_reply(language)
     return _handoff_reply(customer_language(customer_text))
 
 

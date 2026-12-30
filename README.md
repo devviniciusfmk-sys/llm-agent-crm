@@ -93,6 +93,11 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   `app/rules.py` know, such as `parar`, `sair`, `me tira da lista` or `não me mande mais mensagens`,
   stop the messages. Another wording, such as `não me procure mais`, can pass them, and the customer
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
+- A confirmation in other words, when the model asked for no change, is still sent. Only these
+  three sentences are turned into a handoff: "Anotei o pedido e deixei a sugestão para uma pessoa
+  confirmar.", "Anoté el pedido y dejé la sugerencia para que una persona la confirme." and
+  "I noted the request and left the suggestion for a person to confirm." If the model did ask for a
+  change and every change was discarded, the customer is handed off whatever the wording.
 - One installation per company.
 - Messages are not sent through Meta: the sender is local.
 - Document search combines PostgreSQL text search with a lexical hash vector, not a neural

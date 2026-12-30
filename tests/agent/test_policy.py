@@ -46,8 +46,8 @@ def test_quote_missing_from_the_message_is_discarded():
     assert outcome.result.changes == ()
     assert outcome.proposals == ()
     assert outcome.discarded == ("evidence",)
-    assert outcome.result.handoff is False
-    assert outcome.result.reply == "Segue a informação da garantia."
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == HANDOFF
 
 
 def test_quote_must_match_character_for_character():
@@ -245,7 +245,8 @@ def test_won_lost_and_discount_never_leave():
         assert outcome.result.changes == ()
         assert outcome.proposals == ()
         assert outcome.result.handoff is True
-        assert outcome.result.reply == "A garantia é de 25 anos."
+        assert outcome.result.reply == HANDOFF
+        assert "garantia" not in (outcome.result.reply or "")
     assert won.discarded == ("won",)
     assert lost.discarded == ("lost",)
     assert discount.discarded == ("discount",)
@@ -289,7 +290,8 @@ def test_set_owner_is_not_proposed():
     assert outcome.result.changes == ()
     assert outcome.proposals == ()
     assert outcome.discarded == ("set_owner",)
-    assert outcome.result.handoff is False
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == HANDOFF
 
 
 def test_higher_value_keeps_a_single_field():
@@ -377,6 +379,32 @@ def test_the_whole_message_decides_the_language(text, expected):
 def test_a_given_language_wins_over_the_words_of_the_history(language):
     history = (Turn(1, "customer", "Could you review the green plan?"),)
     assert handoff_language(language, history) == language
+
+
+def test_a_discarded_change_is_never_confirmed():
+    free = "Registrei sua proposta para a equipe avaliar."
+    outcome = apply_policy("support", free, [_move("arquivo")], HISTORY, None, language="en")
+    assert outcome.result.changes == ()
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == ENGLISH_HANDOFF
+    assert outcome.result.language == "en"
+    assert free not in (outcome.result.reply or "")
+
+
+def test_a_known_confirmation_without_a_change_calls_a_person():
+    ack = "Anoté el pedido y dejé la sugerencia para que una persona la confirme."
+    outcome = apply_policy("other", ack, [], HISTORY, None, language="es")
+    assert outcome.result.changes == ()
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == SPANISH_HANDOFF
+    assert outcome.result.language == "es"
+
+
+def test_another_wording_without_a_change_stays():
+    reply = "A garantia dos painéis é de 25 anos."
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
 
 
 def test_a_missing_language_is_read_from_the_history():

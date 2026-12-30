@@ -375,7 +375,10 @@ def plan_from_agent(
     # The model asked for a change this plan will not store. The reply is not sent.
     if result.changes and not proposals:
         outbound = OutboundSpec(
-            body=handoff_when_unrecorded(_customer_body(messages, conversation_id)),
+            body=handoff_when_unrecorded(
+                _customer_body(messages, conversation_id),
+                result.language,
+            ),
             chunk_ids=(),
         )
         handoff = True

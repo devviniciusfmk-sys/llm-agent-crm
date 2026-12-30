@@ -1068,3 +1068,215 @@ def test_stuck_inbound_returns_to_the_queue_and_commits_once(database_url):
         ).fetchone()["n"] == 1
         assert len(sender.sent) == 1
         assert _run(conn, agent, sender) is False
+
+
+def _counts(conn, phone: str) -> tuple[int, int]:
+    deals = conn.execute(
+        """
+        SELECT count(*) AS n
+        FROM deals AS d
+        JOIN contacts AS ct ON ct.id = d.contact_id
+        WHERE ct.phone = %s
+        """,
+        (phone,),
+    ).fetchone()["n"]
+    proposals = conn.execute(
+        """
+        SELECT count(*) AS n
+        FROM proposals AS p
+        JOIN contacts AS ct ON ct.id = p.contact_id
+        WHERE ct.phone = %s
+        """,
+        (phone,),
+    ).fetchone()["n"]
+    return deals, proposals
+
+
+def test_informed_language_is_kept_when_nothing_is_saved(database_url):
+    """No card, valid proposal stage, language the model already resolved. Policy path."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    routes = {
+        "+5511977900001": (
+            "support",
+            "en",
+            "Panels stopped working. Replacement estimate requested.",
+        ),
+        "+5511977900002": ("other", "es", "Solicito cotización urgente."),
+    }
+
+    class _Search:
+        def find(self, question: str, *, limit: int = 5):
+            return [Passage(6, "Garantia", "Prazo", "A garantia dos painéis é de 25 anos.", 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            intent, language, _text = next(item for item in routes.values() if item[2] == body)
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            return json.dumps(
+                {
+                    "intent": intent,
+                    "language": language,
+                    "reply": body,
+                    "source_chunk_ids": [6],
+                    "changes": [
+                        {
+                            "action": "move_stage",
+                            "stage_key": "proposal",
+                            "evidence_message_id": turn["message_id"],
+                            "evidence_quote": body,
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        for phone, (_intent, _language, body) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 4, search=_Search()) == 4
+        for phone, (_intent, language, _body) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == _HANDOFF_TEXT[language]
+            assert PT_HANDOFF not in outbound["body"]
+            assert mode == "human"
+            assert deals == 0
+            assert proposals == 0
+
+
+def test_the_store_keeps_the_language_when_the_write_saves_nothing(database_url):
+    """Same phrases, valid stage, no card. The store rewrites a plan that saved zero rows."""
+    from dataclasses import replace
+
+    from app.worker.policy import ProposalSpec, plan_from_agent
+    from app.worker.store import apply_plan, claim, load_inbound
+
+    routes = (
+        (
+            "+5511977900011",
+            "support",
+            "en",
+            "Panels stopped working. Replacement estimate requested.",
+        ),
+        ("+5511977900012", "other", "es", "Solicito cotización urgente."),
+    )
+    with connect(database_url) as conn:
+        for phone, _intent, _language, body in routes:
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        for _phone, intent, language, body in routes:
+            with conn.transaction():
+                job = claim(conn)
+                assert job is not None and job["kind"] == "process_inbound"
+                state = load_inbound(conn, job["message_id"])
+                assert state["body"] == body
+                fields = {
+                    "intent": intent,
+                    "reply": body,
+                    "changes": (
+                        ProposedChange("move_stage", "proposal", None, state["message_id"], body),
+                    ),
+                }
+                if "language" in AgentResult.__dataclass_fields__:
+                    fields["language"] = language
+                result = AgentResult(**fields)
+                plan = plan_from_agent(
+                    result,
+                    open_deal=None,
+                    messages=state["messages"],
+                    stages=state["stages"],
+                    conversation_id=state["conversation_id"],
+                )
+                plan = replace(
+                    plan,
+                    proposals=(
+                        ProposalSpec(
+                            action="move_stage",
+                            before={"stage_id": 1},
+                            after={"stage_id": 3},
+                            evidence_message_id=state["message_id"],
+                            evidence_quote=body,
+                        ),
+                    ),
+                )
+                extra = {}
+                if "language" in apply_plan.__code__.co_varnames:
+                    extra["language"] = getattr(result, "language", None)
+                apply_plan(conn, job, state, plan, [], **extra)
+        assert _drain(conn, Scripted([]), 2) == 2
+        for phone, _intent, language, _body in routes:
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == _HANDOFF_TEXT[language]
+            assert mode == "human"
+            assert deals == 0
+            assert proposals == 0
+
+
+def test_a_discarded_change_is_not_confirmed(database_url):
+    """Free confirmation, evidence that does not match, no saved proposal."""
+    import json
+
+    from app.agent.graph import GraphAgent
+    from contracts.interfaces import Passage
+
+    free = "Registrei sua proposta para a equipe avaliar."
+    routes = {
+        "+5511977900021": ("support", "Qual é a garantia dos painéis?"),
+        "+5511977900022": ("sales_interest", "Quero um orçamento para a minha casa."),
+    }
+
+    class _Search:
+        def find(self, question: str, *, limit: int = 5):
+            return [Passage(6, "Garantia", "Prazo", "A garantia dos painéis é de 25 anos.", 0.9)]
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            intent = next(item[0] for item in routes.values() if item[1] == body)
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            return json.dumps(
+                {
+                    "intent": intent,
+                    "language": "pt",
+                    "reply": free,
+                    "source_chunk_ids": [6],
+                    "changes": [
+                        {
+                            "action": "move_stage",
+                            "stage_key": "proposal",
+                            "evidence_message_id": turn["message_id"],
+                            "evidence_quote": "essa frase nao esta na mensagem",
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        for phone, (_intent, body) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        assert _drain(conn, GraphAgent(_Model()), 4, search=_Search()) == 4
+        for phone, (intent, _body) in routes.items():
+            outbound, mode, count = _out_mode(conn, phone)
+            deals, proposals = _counts(conn, phone)
+            assert count == 1
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == PT_HANDOFF
+            assert free not in outbound["body"]
+            assert mode == "human"
+            assert proposals == 0
+            assert deals == (1 if intent == "sales_interest" else 0)

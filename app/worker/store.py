@@ -310,7 +310,15 @@ def set_opted_out(conn, contact_id: int) -> None:
     )
 
 
-def apply_plan(conn, job: dict, state: dict, plan: Plan, sources: list[dict]) -> None:
+def apply_plan(
+    conn,
+    job: dict,
+    state: dict,
+    plan: Plan,
+    sources: list[dict],
+    *,
+    language: str | None = None,
+) -> None:
     """Write every effect, then close the job. A lost lock rolls the write back."""
     if not owns(conn, job):
         raise LostLock()
@@ -338,7 +346,7 @@ def apply_plan(conn, job: dict, state: dict, plan: Plan, sources: list[dict]) ->
         sending = replace(
             plan,
             outbound=OutboundSpec(
-                body=handoff_when_unrecorded(state["body"]),
+                body=handoff_when_unrecorded(state["body"], language),
                 chunk_ids=(),
             ),
             handoff_after_send=True,
