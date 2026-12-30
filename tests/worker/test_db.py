@@ -292,6 +292,100 @@ def test_unsaved_suggestion_is_not_confirmed_and_a_person_takes_the_chat(databas
                 assert "Anotei" not in outbound["body"]
 
 
+def test_handoff_is_sent_in_the_customer_language(database_url):
+    """Unknown stage: the sent reply and the conversation mode are read from the database."""
+    import json
+
+    from app.agent.graph import GraphAgent
+
+    portuguese = "Vou chamar uma pessoa da equipe para cuidar disso."
+    routes = {
+        "+5511977002001": (
+            "Necesito una propuesta para el techo",
+            "es",
+            "Voy a llamar a una persona del equipo para ocuparse de esto.",
+        ),
+        "+5511977002002": (
+            "I need a quote for the roof",
+            "en",
+            "I will call someone from the team to take care of this.",
+        ),
+        "+5511977002003": (
+            "preciso de uma proposta para o telhado",
+            "pt",
+            portuguese,
+        ),
+    }
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            language = next(item[1] for item in routes.values() if item[0] == body)
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            return json.dumps(
+                {
+                    "intent": "support",
+                    "language": language,
+                    "reply": None,
+                    "changes": [
+                        {
+                            "action": "move_stage",
+                            "stage_key": "arquivo",
+                            "evidence_message_id": turn["message_id"],
+                            "evidence_quote": body,
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        for phone, (body, _language, _expected) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        worked = 0
+        while _run(conn, GraphAgent(_Model())):
+            worked += 1
+            assert worked <= 6
+        assert worked == 6
+        for phone, (_body, _language, expected) in routes.items():
+            proposals = conn.execute(
+                """
+                SELECT count(*) AS n
+                FROM proposals AS p
+                JOIN contacts AS ct ON ct.id = p.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()["n"]
+            outbound = conn.execute(
+                """
+                SELECT m.body, m.status
+                FROM messages AS m
+                JOIN conversations AS c ON c.id = m.conversation_id
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s AND m.direction = 'out'
+                """,
+                (phone,),
+            ).fetchone()
+            mode = conn.execute(
+                """
+                SELECT c.mode
+                FROM conversations AS c
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()["mode"]
+            assert proposals == 0
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == expected
+            assert mode == "human"
+            if expected != portuguese:
+                assert portuguese not in outbound["body"]
+
+
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):
     agent = Scripted([
         AgentResult(

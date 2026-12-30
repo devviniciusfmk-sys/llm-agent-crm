@@ -184,6 +184,36 @@ def test_proposal_confirmation_follows_the_language():
     assert english.result.reply == "I noted the request and left the suggestion for a person to confirm."
 
 
+SPANISH_HANDOFF = "Voy a llamar a una persona del equipo para ocuparse de esto."
+ENGLISH_HANDOFF = "I will call someone from the team to take care of this."
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [("pt", HANDOFF), ("es", SPANISH_HANDOFF), ("en", ENGLISH_HANDOFF)],
+)
+def test_a_refused_change_calls_a_person_in_the_customer_language(language, expected):
+    outcome = apply_policy("support", None, [_move("arquivo")], HISTORY, DEAL, language=language)
+    assert outcome.result.changes == ()
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == expected
+    assert "Anotei" not in (outcome.result.reply or "")
+    assert "Anoté" not in (outcome.result.reply or "")
+    assert "I noted" not in (outcome.result.reply or "")
+
+
+def test_a_person_request_follows_the_customer_language():
+    spanish = apply_policy("human_handoff", None, [], HISTORY, None, language="es")
+    english = apply_policy(
+        "sales_interest", None, [_move("proposal")], HISTORY, DEAL, handoff=True, language="en"
+    )
+    assert spanish.result.reply == SPANISH_HANDOFF
+    assert spanish.result.handoff is True
+    assert english.result.reply == ENGLISH_HANDOFF
+    assert english.result.handoff is True
+    assert english.result.reply != HANDOFF
+
+
 def test_exact_quote_can_move_an_open_stage():
     outcome = apply_policy("sales_interest", "Vou deixar na fila.", [_move("proposal")], HISTORY, DEAL)
     assert len(outcome.result.changes) == 1

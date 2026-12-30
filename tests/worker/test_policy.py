@@ -190,6 +190,39 @@ def test_a_saved_suggestion_keeps_the_confirmation():
     assert plan.handoff_after_send is False
 
 
+@pytest.mark.parametrize(
+    ("ack", "handoff"),
+    [
+        (
+            "Anoté el pedido y dejé la sugerencia para que una persona la confirme.",
+            "Voy a llamar a una persona del equipo para ocuparse de esto.",
+        ),
+        (
+            "I noted the request and left the suggestion for a person to confirm.",
+            "I will call someone from the team to take care of this.",
+        ),
+    ],
+)
+def test_an_unsaved_confirmation_calls_a_person_in_that_language(ack, handoff):
+    body = "quero uma proposta"
+    plan = plan_from_agent(
+        AgentResult(
+            intent="other",
+            reply=ack,
+            changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
+        ),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.proposals == ()
+    assert plan.outbound is not None
+    assert plan.outbound.body == handoff
+    assert plan.handoff_after_send is True
+    assert plan.outbound.body != HANDOFF
+
+
 def test_repeated_and_invalid_proposals():
     body = "pode mandar a proposta, minha conta é 600 reais"
     result = AgentResult(

@@ -19,7 +19,11 @@ from app.agent.evidence import evidence_holds
 from contracts.interfaces import AgentResult, DealView, Intent, ProposedChange, Turn
 
 _FIELDS = ("stage_id", "value_cents", "owner_id")
-_HANDOFF_REPLY = "Vou chamar uma pessoa da equipe para cuidar disso."
+_HANDOFF_REPLY = {
+    "pt": "Vou chamar uma pessoa da equipe para cuidar disso.",
+    "es": "Voy a llamar a una persona del equipo para ocuparse de esto.",
+    "en": "I will call someone from the team to take care of this.",
+}
 # A kept proposal with no text would leave the customer in silence. No price, no deadline.
 _PROPOSAL_ACK = {
     "pt": "Anotei o pedido e deixei a sugestão para uma pessoa confirmar.",
@@ -150,7 +154,7 @@ def apply_policy(
     if intent == "opt_out":
         return _silent(intent, source_chunk_ids, handoff=False)
     if intent == "human_handoff":
-        return _silent(intent, (), handoff=True, reply=_HANDOFF_REPLY)
+        return _silent(intent, (), handoff=True, reply=_handoff_reply(language))
 
     kept: list[ProposedChange] = []
     records: list[ProposalRecord] = []
@@ -167,14 +171,14 @@ def apply_policy(
         records.append(decision.record)
 
     if _reply_must_stop(reply):
-        reply = _HANDOFF_REPLY
+        reply = _handoff_reply(language)
         handoff = True
     # What remains after the refusal, not what the model asked for.
     # Nothing left and no text calls a person. A kept change with no text is only a confirmation
     # when nobody has to take over. A discount, a close, a deadline or a person request is not that.
     if not (reply and reply.strip()):
         if handoff or not kept:
-            reply = _HANDOFF_REPLY
+            reply = _handoff_reply(language)
             handoff = True
         else:
             reply = _PROPOSAL_ACK.get(language, _PROPOSAL_ACK["pt"])
@@ -198,11 +202,19 @@ class _Decision:
     reason: str | None = None
 
 
+def _handoff_reply(language: str | None) -> str:
+    return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["pt"])
+
+
 def unrecorded_confirmation(text: str | None) -> str | None:
     """Handoff sentence when this reply is a confirmation and nothing was saved."""
-    if text is None or text.strip() not in _PROPOSAL_ACK.values():
+    if text is None:
         return None
-    return _HANDOFF_REPLY
+    stripped = text.strip()
+    for language, ack in _PROPOSAL_ACK.items():
+        if stripped == ack:
+            return _handoff_reply(language)
+    return None
 
 
 def _silent(
