@@ -312,6 +312,8 @@ CLEAR = [
     ("en", "How much does the installation cost?"),
     ("en", "My ceiling is leaking"),
     ("pt", "Quanto custa a instalação?"),
+    ("pt", "Vale a pena?"),
+    ("pt", "Será que vale?"),
 ]
 
 
@@ -382,3 +384,21 @@ def test_queued_notice_is_not_sent_after_opt_out_or_closed_window(monkeypatch, l
     assert sender.sent == []
     assert [m["status"] for m in db.outbound()] == ["failed"]
     assert db.mode == "human"
+
+
+@pytest.mark.parametrize("current", ["vale", "será", "saber", "visitar", "enviar"])
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_shared_words_do_not_override_the_customer_language(monkeypatch, current, language):
+    db = Db(language, current=current, before=[("customer", QUESTION[language])])
+    assert notice_for(monkeypatch, db) == [NOTICE[language]]
+
+
+def test_invalid_output_logs_only_job_id_and_reason(monkeypatch, caplog):
+    db = Db("pt", current="minha conta privada 98765")
+    with caplog.at_level("WARNING", logger="app.worker"):
+        assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+    assert [r.getMessage() for r in caplog.records if r.name == "app.worker"] == [
+        f"job {db.jobs[0]['id']}: invalid model output, requesting human handoff"
+    ]
+    assert MARKER not in caplog.text
+    assert "98765" not in caplog.text

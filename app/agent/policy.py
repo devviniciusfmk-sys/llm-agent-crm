@@ -481,7 +481,8 @@ _NOTICE_WORDS = {
         vir água chuva chove vazamento conserto funciona horário horas pagamento
         entrega endereço fica custa desconto financiamento aprovação disponível
         preços pagamentos parcelar parcelas crédito limpeza manutenção do no dias
-        segunda terça quarta quinta sexta sábado domingo dois uma agendamento
+        segunda terça quarta quinta sexta sábado domingo dois agendamento
+        saber vale será visitar enviar
     """.split()),
     "es": _LANGUAGE_WORDS["es"] | set("""
         aceptan tarjeta plazo valor garantía instalación visita mañana hoy agendar sí
