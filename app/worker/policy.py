@@ -459,8 +459,8 @@ def plan_without_agent(
     and anyone already out, gets no text. A conflict recorded at arrival
     stays in force after the chat returns to the agent: nobody is
     unsubscribed and nothing is sent. release is true only for the message
-    that moved the chat from the agent to a person because the customer asked
-    for one. Media and an exit doubt stay silent. The model is not involved.
+    that moved the chat to a person on request or after an invalid model
+    answer. Media and an exit doubt stay silent.
     """
     rule = _known_rule(rule)
     if conflict:

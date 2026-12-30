@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from app.agent.graph import DONT_KNOW
+from app.agent.graph import DONT_KNOW, InvalidModelOutput
 from app.agent.grounding import passage_before_extra_text, question_heading, supported_text
 from app.agent.policy import forbidden_claim, handoff_when_unrecorded
 from app.worker.policy import (
@@ -93,6 +93,7 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
     rule = _rule_for(fixed_rule, state["body"])
     conflict = conflict_marked(job.get("last_error"))
     result = None
+    invalid_output = False
     if should_call_agent(
         opted_out=state["opted_out"],
         mode=state["mode"],
@@ -101,6 +102,9 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
     ):
         try:
             result = agent.answer(state["history"], state["deal_view"], search)
+        except InvalidModelOutput:
+            # The fixed notice and the handoff must commit together after the state recheck.
+            invalid_output = True
         except AgentUnavailable as exc:
             _retry(conn, job, settings, str(exc), hand_off=True)
             return
@@ -134,6 +138,7 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
                 result,
                 confirm=_should_confirm(job, fresh, rule),
                 release=_should_release(job, fresh, rule),
+                invalid_output=invalid_output,
                 conflict=conflict_marked(job.get("last_error")),
             )
             rows: list[dict] = []
@@ -188,7 +193,11 @@ def _plan(
     confirm: bool = False,
     release: bool = False,
     conflict: bool = False,
+    invalid_output: bool = False,
 ) -> Plan:
+    if invalid_output:
+        rule = "human_handoff"
+        release = state["mode"] == "agent" and not state["opted_out"]
     if conflict or result is None:
         return plan_without_agent(
             opted_out=state["opted_out"],

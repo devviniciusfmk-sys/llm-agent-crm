@@ -91,6 +91,10 @@ class _State(TypedDict, total=False):
     result: AgentResult
 
 
+class InvalidModelOutput(AgentUnavailable):
+    """The provider answered, but its text cannot be used as an agent decision."""
+
+
 class GraphAgent:
     def __init__(self, model: Model, *, label: Label | None = None, guard: Guard | None = None) -> None:
         if label is None or guard is None:
@@ -173,7 +177,7 @@ class GraphAgent:
             return {"output": ModelOutput.model_validate_json(raw)}
         except ValidationError:
             # No "from": the validation error repeats the customer conversation.
-            raise AgentUnavailable("model answer does not follow the schema") from None
+            raise InvalidModelOutput("model answer does not follow the schema") from None
 
     def _check(self, state: _State) -> _State:
         output = state["output"]
