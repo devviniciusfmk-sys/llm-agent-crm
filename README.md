@@ -95,24 +95,14 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
   `darme de baja`, `no me manden más mensajes`, `dejen de escribirme` and `no more messages` still
   do not stop the messages; `não sei se quero parar` does.
-- With no change request, the shape of the sentence decides. A past first person ("reservei o
-  horário", "incluí o desconto") or an object with a participle ("seus dados foram salvos",
-  "pedido registrado") becomes a handoff, in Portuguese, Spanish or English, whichever language
-  was informed, with or without accents and in any capitals. A question ("quer que eu registre
-  seu pedido?"), a request to the customer ("confirme o endereço", "envie seu telefone"), a
-  denial, or a condition (`se`, `if`, `when`) in the same clause lets the text through. A courtesy
-  phrase ("não se preocupe", "no problem") does not count as a denial. An answer that explains how
-  a quote or a registration works is still sent. "Registre su pedido en la web." goes out, because
-  without an accent it is a request; "registré" is a handoff. Free-text detection is not complete,
-  and the real record is the saved proposal. Some common replies also become a handoff, such as
-  those with "incluído", "protegido" or "alterado", or "we" with a past verb ("Seus dados estão
-  protegidos."). When the model did ask for a change and every change was discarded, the customer
-  is handed off whatever the wording.
-- A reply with no valid source, such as `obrigado` or `Claro.`, is already replaced and a person
-  is called. A silent intent is not, and neither is a change request that has no reply. A reply
-  that cites a real source and also says `registrei`, in a shape the frozen list misses
-  (`A garantia é de 25 anos. registrei`), still goes out when `customer_request` is `none`.
-  That limit is marked `known_limit`. A missing or null field is not `none`: the model's text
+- A citation alone does not authorize a reply. The agent selects whole sentences from the
+  passages cited in that turn. The worker checks them again against the stored chunks before
+  queueing a message. A few simple ways of expressing price or contact channel are recognized.
+  In those cases the customer receives the source wording. An unsupported claim, a missing
+  passage or an ambiguous match triggers a fixed message and a handoff to a person.
+  This conservative check can refer correct paraphrases to a person. It cannot establish
+  that the original document is accurate, current or relevant to this particular customer.
+- A missing or null field is not `none`: the model's text
   is not sent and a person is called. A fixed warning, an opt-out and a fake result stay `none`.
   A follow-up with only a title or only a number of
   hours is `follow_up` even if the model said `none` or `change`. The field is compared by type:

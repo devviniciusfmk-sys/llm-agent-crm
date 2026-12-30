@@ -2,8 +2,13 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
+from app.agent.graph import DONT_KNOW
+from app.agent.grounding import supported_text
+from app.agent.policy import handoff_when_unrecorded
 from app.worker.policy import (
+    OutboundSpec,
     Plan,
     Settings,
     asks_for_attendant,
@@ -134,6 +139,8 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
             rows: list[dict] = []
             if plan.outbound is not None:
                 chunks = load_chunks(conn, plan.outbound.chunk_ids)
+                if result is not None:
+                    plan = _check_reply(plan, chunks, fresh["body"], result.language)
                 rows = sources_for(plan.outbound.chunk_ids, chunks, settings.quote_limit)
             apply_plan(
                 conn,
@@ -148,6 +155,26 @@ def _process_inbound(conn, job, agent, search, fixed_rule, settings: Settings) -
     except Exception as exc:
         log.exception("job %s failed while writing", job["id"])
         _retry(conn, job, settings, str(exc), hand_off=False)
+
+
+def _check_reply(
+    plan: Plan, chunks: dict[int, tuple[str, str]], body: str | None, language: str | None
+) -> Plan:
+    """Recheck the agent's answer against the database before queueing a send."""
+    outbound = plan.outbound
+    if outbound is None or plan.confirm_opt_out or plan.release_notice or plan.compose_after_save:
+        return plan
+    ids = outbound.chunk_ids
+    notice = handoff_when_unrecorded(body, language)
+    if not ids and plan.handoff_after_send and (
+        outbound.body == notice or outbound.body in DONT_KNOW.values()
+    ):
+        return plan
+    if ids and all(i in chunks for i in ids):
+        quote = supported_text(outbound.body, [chunks[i][1] for i in ids])
+        if quote:
+            return replace(plan, outbound=OutboundSpec(quote, ids))
+    return replace(plan, outbound=OutboundSpec(notice, ()), handoff_after_send=True)
 
 
 def _plan(
