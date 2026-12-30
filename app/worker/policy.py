@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
+from app.agent.policy import unrecorded_confirmation
 from contracts.interfaces import AgentResult
 
 HANDOFF_MARK = "after_send=handoff"
@@ -361,6 +362,12 @@ def plan_from_agent(
         outbound = OutboundSpec(body=result.reply, chunk_ids=tuple(result.source_chunk_ids))
 
     handoff = bool(result.handoff or result.intent == "human_handoff")
+    # A confirmation names a suggestion. If this write will not store one, call a person.
+    if outbound is not None and not proposals:
+        replacement = unrecorded_confirmation(outbound.body)
+        if replacement is not None:
+            outbound = OutboundSpec(body=replacement, chunk_ids=())
+            handoff = True
     return Plan(
         create_deal=create_deal,
         deal_id=None if open_deal is None else open_deal.id,

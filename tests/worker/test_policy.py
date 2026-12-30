@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.worker.policy import (
     DealSnapshot,
     JobView,
@@ -139,6 +141,53 @@ def test_sales_interest_creates_a_deal_only_when_none_is_open():
     )
     assert kept.create_deal is False
     assert kept.deal_id == 8
+
+
+ACK = "Anotei o pedido e deixei a sugestão para uma pessoa confirmar."
+HANDOFF = "Vou chamar uma pessoa da equipe para cuidar disso."
+
+
+@pytest.mark.parametrize("intent", ["support", "other"])
+def test_a_confirmation_without_a_saved_suggestion_calls_a_person(intent):
+    body = "quero uma proposta"
+    plan = plan_from_agent(
+        AgentResult(
+            intent=intent,
+            reply=ACK,
+            changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
+        ),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.create_deal is False
+    assert plan.proposals == ()
+    assert plan.outbound is not None
+    assert plan.outbound.body == HANDOFF
+    assert plan.handoff_after_send is True
+    assert plan.mode_human is False
+    assert "Anotei" not in plan.outbound.body
+
+
+def test_a_saved_suggestion_keeps_the_confirmation():
+    body = "quero uma proposta"
+    plan = plan_from_agent(
+        AgentResult(
+            intent="sales_interest",
+            reply=ACK,
+            changes=(ProposedChange("move_stage", "proposal", None, 10, body),),
+        ),
+        open_deal=None,
+        messages=_message(body),
+        stages=_stages(),
+        conversation_id=4,
+    )
+    assert plan.create_deal is True
+    assert len(plan.proposals) == 1
+    assert plan.outbound is not None
+    assert plan.outbound.body == ACK
+    assert plan.handoff_after_send is False
 
 
 def test_repeated_and_invalid_proposals():

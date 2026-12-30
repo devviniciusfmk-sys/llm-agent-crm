@@ -198,6 +198,13 @@ class _Decision:
     reason: str | None = None
 
 
+def unrecorded_confirmation(text: str | None) -> str | None:
+    """Handoff sentence when this reply is a confirmation and nothing was saved."""
+    if text is None or text.strip() not in _PROPOSAL_ACK.values():
+        return None
+    return _HANDOFF_REPLY
+
+
 def _silent(
     intent: Intent,
     source_chunk_ids: tuple[int, ...],

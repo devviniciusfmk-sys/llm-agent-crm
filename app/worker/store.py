@@ -1,14 +1,18 @@
 """PostgreSQL queue. Effects of one inbound job commit together with the job."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.agent.policy import unrecorded_confirmation
 from app.worker.policy import (
     HANDOFF_MARK,
     DealSnapshot,
     MessageSnap,
+    OutboundSpec,
     Plan,
     ProposalSpec,
     Settings,
@@ -316,6 +320,7 @@ def apply_plan(conn, job: dict, state: dict, plan: Plan, sources: list[dict]) ->
         set_mode_human(conn, state["conversation_id"])
 
     resolved = _resolve_deal(conn, state, plan)
+    saved = 0
     if resolved is not None:
         deal_id, deal_version, stage_id, value_cents = resolved
         for proposal in plan.proposals:
@@ -323,10 +328,22 @@ def apply_plan(conn, job: dict, state: dict, plan: Plan, sources: list[dict]) ->
             if aligned is None:
                 continue
             _replace_proposal(conn, state, deal_id, deal_version, aligned)
+            saved += 1
         if plan.task is not None:
             _insert_task(conn, deal_id, plan.task)
-    if plan.outbound is not None:
-        _enqueue_reply(conn, state["conversation_id"], plan, sources)
+    sending = plan
+    cited = sources
+    if saved == 0 and plan.outbound is not None:
+        replacement = unrecorded_confirmation(plan.outbound.body)
+        if replacement is not None:
+            sending = replace(
+                plan,
+                outbound=OutboundSpec(body=replacement, chunk_ids=()),
+                handoff_after_send=True,
+            )
+            cited = []
+    if sending.outbound is not None:
+        _enqueue_reply(conn, state["conversation_id"], sending, cited)
     mark_done(conn, job, None)
 
 

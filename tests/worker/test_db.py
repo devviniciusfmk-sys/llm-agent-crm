@@ -191,6 +191,107 @@ def test_a_new_customer_quote_opens_a_card_and_confirms_with_real_search(databas
             assert "garantia" not in outbound["body"].lower()
 
 
+def test_unsaved_suggestion_is_not_confirmed_and_a_person_takes_the_chat(database_url):
+    """No card and support/other: the sent text, the proposal row and the mode come from the database."""
+    import json
+
+    from app.agent.graph import GraphAgent
+
+    ack = "Anotei o pedido e deixei a sugestão para uma pessoa confirmar."
+    handoff = "Vou chamar uma pessoa da equipe para cuidar disso."
+    # The model is routed. The policy may confirm; the worker must not, unless it stores a proposal.
+    routes = {
+        "+5511977001001": ("preciso de suporte para uma proposta", "support", handoff, False),
+        "+5511977001002": ("quero tratar outro assunto com uma proposta", "other", handoff, False),
+        "+5511977001003": ("quero uma proposta para a minha casa", "sales_interest", ack, True),
+    }
+
+    class _Model:
+        def complete(self, messages):
+            payload = json.loads(messages[-1]["content"])
+            body = payload["customer_message"]
+            intent = next(item[1] for item in routes.values() if item[0] == body)
+            turn = next(item for item in reversed(payload["history"]) if item["author"] == "customer")
+            return json.dumps(
+                {
+                    "intent": intent,
+                    "language": "pt",
+                    "reply": None,
+                    "changes": [
+                        {
+                            "action": "move_stage",
+                            "stage_key": "proposal",
+                            "evidence_message_id": turn["message_id"],
+                            "evidence_quote": body,
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    with connect(database_url) as conn:
+        for phone, (body, _intent, _expected, _saved) in routes.items():
+            _seed(conn, body, phone=phone)
+        conn.commit()
+        worked = 0
+        while _run(conn, GraphAgent(_Model())):
+            worked += 1
+            assert worked <= 6
+        assert worked == 6
+        for phone, (body, _intent, expected, saved) in routes.items():
+            deals = conn.execute(
+                """
+                SELECT count(*) AS n
+                FROM deals AS d
+                JOIN contacts AS ct ON ct.id = d.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()["n"]
+            proposals = conn.execute(
+                """
+                SELECT p.action, p.status, p.evidence_quote
+                FROM proposals AS p
+                JOIN contacts AS ct ON ct.id = p.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchall()
+            outbound = conn.execute(
+                """
+                SELECT m.body, m.status
+                FROM messages AS m
+                JOIN conversations AS c ON c.id = m.conversation_id
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s AND m.direction = 'out'
+                """,
+                (phone,),
+            ).fetchone()
+            mode = conn.execute(
+                """
+                SELECT c.mode
+                FROM conversations AS c
+                JOIN contacts AS ct ON ct.id = c.contact_id
+                WHERE ct.phone = %s
+                """,
+                (phone,),
+            ).fetchone()["mode"]
+            assert outbound["status"] == "sent"
+            assert outbound["body"] == expected
+            if saved:
+                assert deals == 1
+                assert len(proposals) == 1
+                assert proposals[0]["action"] == "move_stage"
+                assert proposals[0]["status"] == "pending"
+                assert proposals[0]["evidence_quote"] == body
+                assert mode == "agent"
+            else:
+                assert deals == 0
+                assert proposals == []
+                assert mode == "human"
+                assert "Anotei" not in outbound["body"]
+
+
 def test_sales_interest_creates_one_deal_reply_and_source(database_url):
     agent = Scripted([
         AgentResult(
