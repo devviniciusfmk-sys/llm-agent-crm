@@ -436,9 +436,11 @@ def plan_without_agent(
     """A clear opt-out confirms once. An attendant request notifies once.
 
     confirm is true only for the message that unsubscribed. A later command,
-    and anyone already out, gets no text. release is true only for the message
-    that moved the chat from the agent to a person because the customer asked
-    for one. Media and an exit doubt stay silent. The model is not involved.
+    and anyone already out, gets no text. A human chat without that mark is
+    the arrival decision for two different people: neither opt-out changes
+    and nothing is sent. release is true only for the message that moved the
+    chat from the agent to a person because the customer asked for one. Media
+    and an exit doubt stay silent. The model is not involved.
     """
     rule = _known_rule(rule)
     if release and rule == "human_handoff" and not opted_out:
@@ -451,6 +453,8 @@ def plan_without_agent(
         return Plan(mode_human=True)
     if rule == "opt_out":
         if not confirm:
+            if mode == "human":
+                return Plan(mode_human=True)
             return Plan(set_opted_out=not opted_out)
         return Plan(
             set_opted_out=not opted_out,

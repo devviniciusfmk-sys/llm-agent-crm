@@ -2316,3 +2316,139 @@ def test_attendant_resume_after_expired_lock_sends_one_notice(database_url):
         assert conn.execute(
             "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = 'sent'"
         ).fetchone()["n"] == 1
+
+
+def _people(conn) -> list[dict]:
+    return conn.execute(
+        """
+        SELECT phone, wa_user_id, opted_out_at, mode
+        FROM contacts AS ct
+        JOIN conversations AS c ON c.contact_id = ct.id
+        ORDER BY ct.id
+        """
+    ).fetchall()
+
+
+def _drain_real(conn, sender) -> int:
+    from app.rules import fixed_rule
+
+    agent = Scripted([AgentResult(intent="sales_interest", reply="oferta")] * 8)
+    worked = 0
+    while _run(conn, agent, sender, rule=fixed_rule):
+        worked += 1
+        assert worked <= 8
+        assert agent.calls == 0
+    return worked
+
+
+def test_split_identity_opt_out_leaves_both_people_and_sends_nothing(database_url, monkeypatch):
+    """Arrival through the worker: two people stay apart, with no automatic text."""
+    from app.inbound.parse import Inbound
+    from app.inbound.store import store_messages
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    phone = "+5511987600091"
+    user = "usr.outro"
+    with connect(database_url) as conn:
+        phone_id = conn.execute(
+            "INSERT INTO contacts (phone, name) VALUES (%s, 'Ana') RETURNING id",
+            (phone,),
+        ).fetchone()["id"]
+        user_id = conn.execute(
+            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+            (user,),
+        ).fetchone()["id"]
+        conn.execute(
+            "INSERT INTO conversations (contact_id) VALUES (%s), (%s)",
+            (phone_id, user_id),
+        )
+        conn.commit()
+        assert store_messages([Inbound("wamid.split", phone, user, "Ana", "Parar!", False)]) == 1
+        sender = LocalSender()
+        assert _drain_real(conn, sender) >= 1
+        rows = _people(conn)
+        assert len(rows) == 2
+        assert rows[0]["phone"] == phone
+        assert rows[0]["wa_user_id"] is None
+        assert rows[0]["opted_out_at"] is None
+        assert rows[0]["mode"] == "human"
+        assert rows[1]["phone"] is None
+        assert rows[1]["wa_user_id"] == user
+        assert rows[1]["opted_out_at"] is None
+        assert sender.sent == []
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 0
+
+
+def test_split_identity_keeps_an_opt_out_that_already_happened(database_url, monkeypatch):
+    """One person already left. The clash does not clear that, nor unsubscribe the other."""
+    from app.inbound.parse import Inbound
+    from app.inbound.store import store_messages
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    phone = "+5511987600092"
+    user = "usr.saiu"
+    with connect(database_url) as conn:
+        phone_id = conn.execute(
+            """
+            INSERT INTO contacts (phone, name, opted_out_at)
+            VALUES (%s, 'Ana', clock_timestamp())
+            RETURNING id
+            """,
+            (phone,),
+        ).fetchone()["id"]
+        user_id = conn.execute(
+            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+            (user,),
+        ).fetchone()["id"]
+        conn.execute(
+            "INSERT INTO conversations (contact_id, mode) VALUES (%s, 'agent'), (%s, 'agent')",
+            (phone_id, user_id),
+        )
+        conn.commit()
+        assert store_messages([Inbound("wamid.kept", phone, user, "Ana", "Parar!", False)]) == 1
+        sender = LocalSender()
+        _drain_real(conn, sender)
+        rows = _people(conn)
+        assert rows[0]["opted_out_at"] is not None
+        assert rows[0]["mode"] == "human"
+        assert rows[0]["wa_user_id"] is None
+        assert rows[1]["opted_out_at"] is None
+        assert rows[1]["phone"] is None
+        assert sender.sent == []
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 0
+
+
+def test_plain_opt_out_still_confirms_once_and_a_later_message_stays_out(database_url, monkeypatch):
+    """No identity clash: the exit sticks, one confirmation, and a later text adds none."""
+    from app.inbound.parse import Inbound
+    from app.inbound.store import store_messages
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    phone = "+5511987600093"
+    with connect(database_url) as conn:
+        assert store_messages([Inbound("wamid.out", phone, None, "Ana", "Parar!", False)]) == 1
+        sender = LocalSender()
+        _drain_real(conn, sender)
+        assert [item["body"] for item in sender.sent] == [
+            "Certo. Você não vai receber mais mensagens."
+        ]
+        row = _people(conn)[0]
+        assert row["opted_out_at"] is not None
+        assert row["mode"] == "agent"
+        assert store_messages(
+            [Inbound("wamid.later", phone, None, "Ana", "quanto custa o plano?", False)]
+        ) == 1
+        _drain_real(conn, sender)
+        again = _people(conn)[0]
+        assert again["opted_out_at"] is not None
+        assert again["mode"] == "human"
+        assert [item["body"] for item in sender.sent] == [
+            "Certo. Você não vai receber mais mensagens."
+        ]
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out'"
+        ).fetchone()["n"] == 1
