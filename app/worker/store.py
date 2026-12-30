@@ -22,6 +22,7 @@ from app.worker.policy import (
     TaskSpec,
     align_proposal,
     deal_title,
+    resume_inbound_note,
 )
 from contracts.interfaces import DealView, Turn
 
@@ -76,7 +77,10 @@ def connect(database_url: str):
 
 
 def sweep(conn, settings: Settings) -> None:
-    """A stuck inbound job returns to the queue. A stuck send becomes dead."""
+    """A stuck inbound job returns to the queue. A stuck send becomes dead.
+
+    A recoverable inbound job keeps the once-only mark. A stuck send is not queued again.
+    """
     conn.execute(
         """
         WITH stuck AS (
@@ -98,20 +102,31 @@ def sweep(conn, settings: Settings) -> None:
         """,
         (settings.stuck_after, settings.max_attempts),
     )
-    conn.execute(
+    recoverable = conn.execute(
         """
-        UPDATE jobs
-        SET status = 'queued',
-            locked_at = NULL,
-            run_after = clock_timestamp(),
-            last_error = 'lock expired'
+        SELECT id, last_error
+        FROM jobs
         WHERE kind = 'process_inbound'
           AND status = 'running'
           AND locked_at < clock_timestamp() - %s
           AND attempts < %s
+        FOR UPDATE
         """,
         (settings.stuck_after, settings.max_attempts),
-    )
+    ).fetchall()
+    for row in recoverable:
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'queued',
+                locked_at = NULL,
+                run_after = clock_timestamp(),
+                last_error = %s
+            WHERE id = %s
+              AND status = 'running'
+            """,
+            (resume_inbound_note(row["last_error"]), row["id"]),
+        )
     conn.execute(
         """
         WITH stuck AS (

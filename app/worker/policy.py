@@ -261,6 +261,17 @@ def keep_retry_note(last_error: str | None, error: str | None) -> str | None:
     return error
 
 
+LOCK_EXPIRED_NOTE = "lock expired"
+
+
+def resume_inbound_note(last_error: str | None) -> str:
+    """A recoverable inbound job keeps its once-only mark after the lock dies."""
+    note = keep_retry_note(last_error, LOCK_EXPIRED_NOTE)
+    if note is None:
+        return LOCK_EXPIRED_NOTE
+    return note
+
+
 def expired_send_leaves_human(last_error: str | None) -> bool:
     """A failed confirmation does not move the chat. The notice already did."""
     return handoff_marked(last_error)

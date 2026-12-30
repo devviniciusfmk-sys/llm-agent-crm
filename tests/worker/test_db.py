@@ -2143,3 +2143,176 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
             (complete_phone,),
         ).fetchone()
         assert stored["title"] == "Ligar"
+
+
+def _expire_inbound_lock(conn, job_id: int, mark: str) -> None:
+    """Worker died after arrival and before the inbound job committed."""
+    conn.execute(
+        """
+        UPDATE jobs
+        SET status = 'running',
+            attempts = 1,
+            locked_at = clock_timestamp() - interval '5 minutes',
+            last_error = %s
+        WHERE id = %s
+        """,
+        (mark, job_id),
+    )
+
+
+def _stuck_send_stays_unsent(conn, sender, conversation_id: int, mark: str) -> None:
+    """An expired send lock is not another delivery."""
+    ghost = conn.execute(
+        """
+        INSERT INTO messages (conversation_id, direction, author, body, status)
+        VALUES (%s, 'out', 'agent', 'envio incerto', 'queued')
+        RETURNING id
+        """,
+        (conversation_id,),
+    ).fetchone()
+    conn.execute(
+        """
+        INSERT INTO jobs (kind, message_id, status, locked_at, attempts, last_error)
+        VALUES (
+            'send_message', %s, 'running',
+            clock_timestamp() - interval '5 minutes', 1, %s
+        )
+        """,
+        (ghost["id"], mark),
+    )
+    conn.commit()
+    before = list(sender.sent)
+    idle = Scripted([AgentResult(intent="sales_interest", reply="oferta")])
+    assert _run(conn, idle, sender) is False
+    job = conn.execute(
+        "SELECT status FROM jobs WHERE message_id = %s",
+        (ghost["id"],),
+    ).fetchone()
+    message = conn.execute(
+        "SELECT status FROM messages WHERE id = %s",
+        (ghost["id"],),
+    ).fetchone()
+    assert job["status"] == "dead"
+    assert message["status"] == "failed"
+    assert sender.sent == before
+
+
+def test_opt_out_resume_after_expired_lock_sends_one_confirmation(database_url):
+    """The contact is already out. The expired lock must still confirm once."""
+    from app.worker.policy import CONFIRM_MARK, resume_inbound_note
+    from app.worker.store import sweep
+
+    phone = "+5511999990101"
+    with connect(database_url) as conn:
+        contact, conversation, _message, job = _seed(conn, "parar", opted=True, phone=phone)
+        _expire_inbound_lock(conn, job, CONFIRM_MARK)
+        conn.commit()
+        with conn.transaction():
+            sweep(conn, SETTINGS)
+        resumed = conn.execute(
+            "SELECT status, last_error, attempts FROM jobs WHERE id = %s",
+            (job,),
+        ).fetchone()
+        assert resumed["status"] == "queued"
+        assert resumed["attempts"] == 1
+        assert resumed["last_error"] == resume_inbound_note(CONFIRM_MARK)
+        conn.commit()
+
+        agent = Scripted([AgentResult(intent="sales_interest", reply="oferta")])
+        sender = LocalSender()
+        assert _run(conn, agent, sender) is True
+        assert agent.calls == 0
+        queued = conn.execute(
+            "SELECT id, body, status FROM messages WHERE direction = 'out'"
+        ).fetchall()
+        assert len(queued) == 1
+        assert queued[0]["status"] == "queued"
+        assert queued[0]["body"] == "Certo. Você não vai receber mais mensagens."
+        assert _run(conn, agent, sender) is True
+        assert [item["body"] for item in sender.sent] == [queued[0]["body"]]
+        sent = conn.execute(
+            "SELECT status FROM messages WHERE id = %s",
+            (queued[0]["id"],),
+        ).fetchone()
+        contact_row = conn.execute(
+            "SELECT opted_out_at FROM contacts WHERE id = %s",
+            (contact,),
+        ).fetchone()
+        mode = conn.execute(
+            "SELECT mode FROM conversations WHERE id = %s",
+            (conversation,),
+        ).fetchone()
+        assert sent["status"] == "sent"
+        assert contact_row["opted_out_at"] is not None
+        assert mode["mode"] == "agent"
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = 'sent'"
+        ).fetchone()["n"] == 1
+        _stuck_send_stays_unsent(conn, sender, conversation, CONFIRM_MARK)
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = 'sent'"
+        ).fetchone()["n"] == 1
+
+
+def test_attendant_resume_after_expired_lock_sends_one_notice(database_url):
+    """A person already holds the chat. The expired lock must still notify once."""
+    from app.worker.policy import NOTICE_MARK, resume_inbound_note
+    from app.worker.store import sweep
+
+    phone = "+5511999990102"
+    body = "quero falar com um atendente"
+
+    def rule(text: str):
+        if text == body:
+            return "human_handoff"
+        return None
+
+    with connect(database_url) as conn:
+        contact, conversation, _message, job = _seed(conn, body, mode="human", phone=phone)
+        _expire_inbound_lock(conn, job, NOTICE_MARK)
+        conn.commit()
+        with conn.transaction():
+            sweep(conn, SETTINGS)
+        resumed = conn.execute(
+            "SELECT status, last_error, attempts FROM jobs WHERE id = %s",
+            (job,),
+        ).fetchone()
+        assert resumed["status"] == "queued"
+        assert resumed["attempts"] == 1
+        assert resumed["last_error"] == resume_inbound_note(NOTICE_MARK)
+        conn.commit()
+
+        agent = Scripted([AgentResult(intent="sales_interest", reply="oferta")])
+        sender = LocalSender()
+        assert _run(conn, agent, sender, rule=rule) is True
+        assert agent.calls == 0
+        queued = conn.execute(
+            "SELECT id, body, status FROM messages WHERE direction = 'out'"
+        ).fetchall()
+        assert len(queued) == 1
+        assert queued[0]["status"] == "queued"
+        assert queued[0]["body"] == "Uma pessoa da equipe vai atender."
+        assert _run(conn, agent, sender, rule=rule) is True
+        assert [item["body"] for item in sender.sent] == [queued[0]["body"]]
+        sent = conn.execute(
+            "SELECT status FROM messages WHERE id = %s",
+            (queued[0]["id"],),
+        ).fetchone()
+        contact_row = conn.execute(
+            "SELECT opted_out_at FROM contacts WHERE id = %s",
+            (contact,),
+        ).fetchone()
+        mode = conn.execute(
+            "SELECT mode FROM conversations WHERE id = %s",
+            (conversation,),
+        ).fetchone()
+        assert sent["status"] == "sent"
+        assert contact_row["opted_out_at"] is None
+        assert mode["mode"] == "human"
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = 'sent'"
+        ).fetchone()["n"] == 1
+        _stuck_send_stays_unsent(conn, sender, conversation, NOTICE_MARK)
+        assert conn.execute(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = 'sent'"
+        ).fetchone()["n"] == 1

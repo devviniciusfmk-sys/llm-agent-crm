@@ -15,12 +15,15 @@ from app.worker.policy import (
     asks_for_attendant,
     attendant_notice,
     client_language,
+    confirm_marked,
     defer_human_mode,
     expired_send_leaves_human,
     keep_retry_note,
+    notice_marked,
     opt_out_confirmation,
     outbound_block,
     plan_without_agent,
+    resume_inbound_note,
 )
 from app.worker.runner import _should_confirm, _should_release
 
@@ -221,6 +224,16 @@ def test_a_failed_send_keeps_the_mark_and_does_not_undo_the_opt_out():
     assert expired_send_leaves_human("after_send=handoff") is True
     assert keep_retry_note(CONFIRM_MARK, "network") == f"{CONFIRM_MARK} network"
     assert keep_retry_note(NOTICE_MARK, "network") == f"{NOTICE_MARK} network"
+
+
+def test_expired_inbound_lock_keeps_the_once_only_mark():
+    assert resume_inbound_note(CONFIRM_MARK) == f"{CONFIRM_MARK} lock expired"
+    assert resume_inbound_note(NOTICE_MARK) == f"{NOTICE_MARK} lock expired"
+    assert resume_inbound_note(f"{CONFIRM_MARK} network") == f"{CONFIRM_MARK} lock expired"
+    assert resume_inbound_note(None) == "lock expired"
+    assert resume_inbound_note("boom") == "lock expired"
+    assert confirm_marked(resume_inbound_note(CONFIRM_MARK)) is True
+    assert notice_marked(resume_inbound_note(NOTICE_MARK)) is True
     failed = plan_without_agent(
         opted_out=True, mode="agent", rule="opt_out", body="Parar!", confirm=True
     )
