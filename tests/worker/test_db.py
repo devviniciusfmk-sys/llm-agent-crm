@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
-
 from app.worker.policy import Settings
 from app.worker.runner import LocalSender, run_once
 from app.worker.store import connect
