@@ -148,7 +148,6 @@ _REGISTERED_CLAIM = re.compile(
             rf"\b(?!{_READ}\b)\w{{2,}}ei\s+{_DET}\b",
             rf"\b(?!{_READ}\b)\w{{2,}}ei\s+{_OBJ}\b",
             rf"\b(?:movi|abri|pedi|transferi|inseri|defini|conclui)\s+(?:{_DET}|{_OBJ})\b",
-            rf"\b(?:registr|anot|envi|encaminh|atualiz|agend|marc|cri|salv|confirm|reserv|actualiz|guard|program|solicit)amos\s+{_POSS}\b",
             r"\b(?:acabei|acabamos|acabo)\s+de\s+\w{2,}[aeio]r\b",
             r"\btomei nota\b",
             r"\btome nota\b",
@@ -166,7 +165,7 @@ _REGISTERED_CLAIM = re.compile(
             rf"\byour\s+{_OBJ}\s+(?:is|are){_ADV}\s+(?:{_P_EN}|ready|on its way|in our system|in the queue|with the team)\b",
             rf"\b{_POSS}\s+{_OBJ}(?:\s+\w+)?{_ADV}\s+esta{_ADV}\s+(?:na fila|com a equipe|no sistema|em andamento|a caminho|en la cola|con el equipo|en el sistema|en camino)\b",
             rf"\b{_OBJ}\s+(?:{_REC})\s*(?=[.!;,]|$)",
-            rf"(?:^|[.!?;,:\n])\s*(?:ja |ya )?(?:tudo |todo |all )?(?:{_REC})\s*(?=[.!]|$)",
+            rf"(?:^|[.!?;,:\n])[^\S\n]*(?:ja |ya )?(?:tudo |todo |all )?(?:{_REC})\s*(?=[.!]|$)",
         ]
     )
 )
@@ -234,7 +233,6 @@ _CLAIM_MORE = re.compile(
             rf"\b{_OBJ2}(?:{_MID}\s+(?:esta|estao|estan|is|are|se encontra|se encuentra){_MID}|\s+(?:ja|ya|now|already))\s+(?:com|con|with)\s+{_TEAM}\b",
             rf"\b{_OBJ2}{_MID}\s+(?:foi|foram|fue|fueron|went|has gone)\s+(?:para|ao|a|al|to)\s+{_TEAM}\b",
             rf"\b{_POSS}\s+{_OBJ2}(?:\s+(?!(?:no|nao|not|nunca|never|nem|ainda|todavia|aun|que)\b)\w+){{1,4}}\s+{_AUX}{_MID}\s+{_REC2}\b",
-            rf"\b(?:mand|repass|pass|pas)amos\s+{_POSS}\b",
             rf"\b(?:ja|ya)\s+(?:esta|foi|fue|quedo|ficou)\s+{_REC2}\b",
             rf"\b{_TEAM}{_MID}\s+(?:tem|tiene|has|recebeu|recibio|received|got){_MID}\s+{_POSS}\s+{_OBJ2}\b",
             r"\b(?:repass|mand|envi|encaminh|pass|reenvi)ei\s+(?:para|ao|aos|a)\b",
@@ -251,6 +249,19 @@ _CLAIM_ASK = re.compile(
 )
 _CLAIM_OFFER = re.compile(r"\bque (?:(?:eu|yo) )?(?:ja |ya )?$")
 _CLAIM_ALREADY = re.compile(r"\b(?:ja|ya)\s+$")
+# "nós" may put an article, and an adverb, between the verb and the possessive.
+_WE_AR = (
+    r"(?:registr|anot|envi|encaminh|atualiz|agend|marc|cri|salv|confirm|reserv|actualiz|guard"
+    r"|program|solicit|alter|modific|remarc|reagend|mand|repass|pass|pas)"
+)
+_WE_IR = r"(?:inclu|abr|inser|conclu)"
+_ART = r"(?:los|las|os|as|el|la|lo|o|a)"
+_CLAIM_WE = re.compile(
+    rf"\b(?:{_WE_AR}amos|{_WE_IR}imos){_ADV}\s+(?:{_ART}\s+)?{_POSS}\b"
+)
+# A comma splits clauses, so the offer is read from the whole sentence.
+_CLAIM_WE_EDGE = re.compile(r"[.!?\n]")
+_CLAIM_WE_IF = re.compile(r"[^\S\n]*(?:se|si|quando|cuando|assim que)\b")
 
 
 @dataclass(frozen=True)
@@ -458,6 +469,7 @@ def _known_confirmation(text: str | None) -> bool:
     scans = (
         (_REGISTERED_CLAIM, folded),
         (_CLAIM_MORE, folded),
+        (_CLAIM_WE, folded),
         (_CLAIM_ACCENT, accented),
         (_CLAIM_ACCENT_TO, accented),
     )
@@ -467,6 +479,11 @@ def _known_confirmation(text: str | None) -> bool:
             lead = len(group) - len(group.lstrip(" .!?;,:\n"))
             start = match.start() + lead
             before = _fold(source[:start])
+            if pattern is _CLAIM_WE:
+                cuts = list(_CLAIM_WE_EDGE.finditer(before))
+                sentence = before[cuts[-1].end() :] if cuts else before
+                if _CLAIM_WE_IF.match(sentence):
+                    continue
             edges = list(_CLAIM_EDGE.finditer(before))
             window = before[edges[-1].end() :] if edges else before
             bare = _COURTESY.sub(" ", window)

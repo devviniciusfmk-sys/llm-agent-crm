@@ -93,6 +93,8 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   `app/rules.py` know, such as `parar`, `sair`, `me tira da lista` or `não me mande mais mensagens`,
   stop the messages. Another wording, such as `não me procure mais`, can pass them, and the customer
   may still receive an offer. A real model may label it as a stop request, but nothing guarantees it.
+  `darme de baja`, `no me manden más mensajes`, `dejen de escribirme` and `no more messages` still
+  do not stop the messages; `não sei se quero parar` does.
 - With no change request, the shape of the sentence decides. A past first person ("reservei o
   horário", "incluí o desconto") or an object with a participle ("seus dados foram salvos",
   "pedido registrado") becomes a handoff, in Portuguese, Spanish or English, whichever language
@@ -102,8 +104,10 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   phrase ("não se preocupe", "no problem") does not count as a denial. An answer that explains how
   a quote or a registration works is still sent. "Registre su pedido en la web." goes out, because
   without an accent it is a request; "registré" is a handoff. Free-text detection is not complete,
-  and the real record is the saved proposal. When the model did ask for a change and every change
-  was discarded, the customer is handed off whatever the wording.
+  and the real record is the saved proposal. Some common replies also become a handoff, such as
+  those with "incluído", "protegido" or "alterado", or "we" with a past verb ("Seus dados estão
+  protegidos."). When the model did ask for a change and every change was discarded, the customer
+  is handed off whatever the wording.
 - When one change is saved and another is discarded, free text can still confirm both.
 - Without a card, the follow-up the model asked for is not saved
   (`app/worker/policy.py:369`, `task = build_task(...) if has_deal else None`) and the text can

@@ -1,5 +1,7 @@
 """Quotes, forbidden actions, and the single-field expiry rule."""
 
+import time
+
 import pytest
 
 from app.agent.policy import (
@@ -883,5 +885,60 @@ def test_a_confirmation_in_the_later_list_calls_a_person(reply):
 @pytest.mark.parametrize("reply", _V31_PASS)
 def test_a_request_or_a_denial_in_the_later_list_goes_out(reply):
     outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+
+
+_WE_STOP = (
+    "Registramos seu pedido.",
+    "Registramos o seu pedido.",
+    "Anotamos a sua solicitação.",
+    "Atualizamos o seu endereço.",
+    "Agendamos a sua visita.",
+    "Registramos agora o seu pedido.",
+    "Alteramos o seu pedido.",
+    "Modificamos a sua proposta.",
+    "Remarcamos a sua visita.",
+    "Reagendamos a sua visita.",
+    "Incluímos o seu pedido.",
+    "Abrimos o seu chamado.",
+    "Inserimos o seu contato.",
+    "Concluímos a sua solicitação.",
+    "Não se preocupe, registramos o seu pedido.",
+    "Se precisar de algo, avise. Registramos o seu pedido.",
+    "Oi\n\nRegistrado.",
+)
+_WE_PASS = (
+    "Registramos os pedidos em ordem de chegada.",
+    "Usamos os seus dados só para o orçamento.",
+    "Ainda não registramos o seu pedido.",
+    "Se quiser, registramos o seu pedido.",
+    "Quando você confirmar, agendamos a sua visita.",
+    "Assim que você confirmar, registramos o seu pedido.",
+    "Si quieres, anotamos su pedido.",
+)
+
+
+@pytest.mark.parametrize("reply", _WE_STOP)
+def test_a_plural_claim_with_an_article_calls_a_person(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="en")
+    assert outcome.result.handoff is True
+    assert outcome.result.reply == ENGLISH_HANDOFF
+    assert reply != outcome.result.reply
+
+
+@pytest.mark.parametrize("reply", _WE_PASS)
+def test_a_habit_or_an_offer_in_the_plural_goes_out(reply):
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    assert outcome.result.handoff is False
+    assert outcome.result.reply == reply
+
+
+def test_many_line_breaks_do_not_stall():
+    reply = ("\n" * 4000) + "A garantia cobre 10 anos."
+    started = time.perf_counter()
+    outcome = apply_policy("support", reply, [], HISTORY, None, language="pt")
+    elapsed = time.perf_counter() - started
+    assert elapsed < 0.3
     assert outcome.result.handoff is False
     assert outcome.result.reply == reply
