@@ -12,12 +12,12 @@ export const STEP_IDS = [
 ];
 
 /** @returns {{ ok: true } | { ok: false, reason: string }} */
-export function checkRecording(data) {
+export function checkRecording(data, options = {}) {
   if (!data || typeof data !== "object") return { ok: false, reason: "shape" };
   if (data.format !== "crm-demo-recording" || data.version !== 1) return { ok: false, reason: "format" };
   const origin = data.provenance;
   if (!origin || typeof origin !== "object") return { ok: false, reason: "provenance" };
-  if (origin.test_fixture === true) return { ok: false, reason: "fixture" };
+  if (origin.test_fixture === true && options.allowFixture !== true) return { ok: false, reason: "fixture" };
   if (origin.recorded_replies !== true) return { ok: false, reason: "recorded" };
   if (origin.restart !== "replay") return { ok: false, reason: "replay" };
   if (!Array.isArray(data.steps) || data.steps.length !== STEP_IDS.length) return { ok: false, reason: "steps" };

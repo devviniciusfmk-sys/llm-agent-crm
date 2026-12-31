@@ -1,6 +1,8 @@
 // Run after integrating the CRM entry and replay. The output is a NEW directory.
 // Usage: node web/prepare-replay.mjs /path/to/new/crm
-// Add the verified demo recording as recording.json next to index.html.
+// Then copy an 8-step recording.json beside index.html, outside Git.
+// The owner's recorder file opens as-is. The identified fixture
+// provas/[M-055 CRM] EXEMPLO-TESTE-08970b0.json also needs ?allowFixture=1.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
@@ -44,4 +46,4 @@ for (const [name, data] of files) {
   await mkdir(dirname(target), {recursive: true});
   await writeFile(target, data, {flag: 'wx'});
 }
-console.log('Static files prepared. Add the verified demo recording as recording.json before testing /crm/.');
+console.log('Static files prepared. Copy recording.json beside index.html outside Git. A recorder file opens directly; the identified fixture needs ?allowFixture=1.');

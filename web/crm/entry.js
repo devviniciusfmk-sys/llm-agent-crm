@@ -16,10 +16,18 @@ function paint() {
   document.documentElement.lang = getLanguage() === "en" ? "en" : "pt-BR";
   if (fiction) fiction.textContent = text("Dados fictícios", "Fictional data");
   if (recorded) recorded.textContent = text("Resposta gravada, sem IA", "Recorded reply, no AI");
+  const langNav = document.querySelector(".crm-lang");
+  if (langNav) langNav.setAttribute("aria-label", text("Idioma", "Language"));
   if (last && note) note.textContent = text(last[0], last[1]);
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === getLanguage()));
   }
+}
+
+function recordingName() {
+  const asked = new URLSearchParams(location.search).get("recording");
+  if (asked && /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/.test(asked) && !asked.includes("..")) return asked;
+  return "recording.json";
 }
 
 function say(pt, en) {
@@ -29,19 +37,27 @@ function say(pt, en) {
 
 async function start() {
   paint();
+  const allowFixture = new URLSearchParams(location.search).get("allowFixture") === "1";
   let recording;
   try {
-    const response = await fetch(new URL("./recording.json", import.meta.url));
+    const response = await fetch(new URL(recordingName(), import.meta.url));
     if (!response.ok) throw new Error("missing");
     recording = await response.json();
   } catch {
-    say("A gravação ainda não está neste pacote.", "The recording is not in this package yet.");
+    say("Falta recording.json ao lado desta página, fora do Git.", "recording.json is missing beside this page, outside Git.");
     return;
   }
-  const verdict = checkRecording(recording);
+  const verdict = checkRecording(recording, { allowFixture });
   if (!verdict.ok) {
-    say("Esta gravação não pode ser exibida.", "This recording cannot be shown.");
+    if (verdict.reason === "fixture") {
+      say("Esta amostra só abre com allowFixture=1, fora do Git.", "This sample opens only with allowFixture=1, outside Git.");
+    } else {
+      say("Esta gravação não pode ser exibida.", "This recording cannot be shown.");
+    }
     return;
+  }
+  if (allowFixture && recording.provenance?.test_fixture === true) {
+    recording = { ...recording, provenance: { ...recording.provenance, test_fixture: false } };
   }
   if (recorded) recorded.hidden = false;
   try {

@@ -9,32 +9,53 @@
     @font-face{font-family:Inter;font-weight:600;font-style:normal;font-display:swap;src:url("/fonts/Inter-SemiBold.woff2") format("woff2")}
     @font-face{font-family:Inter;font-weight:700;font-style:normal;font-display:swap;src:url("/fonts/Inter-Bold.woff2") format("woff2")}
     body{margin:0;background:#F2F5F4;color:#112D30;font:16px/1.45 Inter,sans-serif}
-    header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#103536;color:#fff;padding:8px 16px;min-height:64px}
-    header strong{font-weight:600}
-    .marks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-    .pill{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#FFF0C8;color:#744500;font-weight:700;font-size:13px}
+    .crm-top{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;background:#103536;color:#fff;padding:0 16px;min-height:64px}
+    .crm-brand{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600;white-space:nowrap}
+    .crm-brand svg{flex:none;display:block}
+    .crm-lang{display:flex;flex:none;gap:4px;margin-left:auto}
+    .crm-lang button{min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+    .crm-lang button[aria-pressed="true"]{background:#fff;color:#103536}
+    .crm-top :focus-visible{outline:2px solid #fff;outline-offset:2px}
+    .crm-marks{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin:0;padding:8px 16px}
+    .crm-marks .pill{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#FFF0C8;color:#744500;font-weight:700;font-size:13px;white-space:nowrap}
     #recorded[hidden]{display:none}
-    nav{display:flex;gap:4px}
-    nav button{min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-    nav button[aria-pressed="true"]{background:#fff;color:#103536}
     #note{margin:16px;color:#506569}
     #replay{margin:0 16px 16px}
-    :focus-visible{outline:2px solid #1464BD;outline-offset:2px}
-    header :focus-visible{outline-color:#fff}
+    @media (max-width:760px){
+      .crm-top{padding:0 12px}
+      .crm-marks{padding:8px 12px;gap:6px}
+      .crm-marks .pill{padding:0 8px;font-size:12px}
+    }
   </style>
 </head>
 <body>
-  <header>
-    <strong>Sol do Pampa</strong>
-    <div class="marks">
-      <span class="pill" id="fiction">Dados fictícios</span>
-      <span class="pill" id="recorded" hidden>Resposta gravada, sem IA</span>
-    </div>
-    <nav aria-label="Idioma">
+  <header class="crm-top">
+    <span class="crm-brand">
+      <svg viewBox="-1 -1 40 32" width="20" height="16" aria-hidden="true" focusable="false">
+        <g fill="#FFCB53">
+          <rect x="17.2" y="0.2" width="3.6" height="6.2" rx="1.2" />
+          <rect x="9.2" y="2.6" width="6.2" height="3" rx="1.15" transform="rotate(58 12.3 4.1)" />
+          <rect x="22.6" y="2.6" width="6.2" height="3" rx="1.15" transform="rotate(-58 25.7 4.1)" />
+          <rect x="1.2" y="9.4" width="6.6" height="2.8" rx="1.15" transform="rotate(36 4.5 10.8)" />
+          <rect x="30.2" y="9.4" width="6.6" height="2.8" rx="1.15" transform="rotate(-36 33.5 10.8)" />
+          <rect x="0.6" y="17.4" width="6.4" height="2.8" rx="1.15" />
+          <rect x="31" y="17.4" width="6.4" height="2.8" rx="1.15" />
+          <path d="M8.8 20.2A10.2 10.2 0 0 1 19 10A10.2 10.2 0 0 1 29.2 20.2Z" />
+        </g>
+        <rect x="2" y="23.1" width="34" height="2.4" rx="1.2" fill="#83DBC2" />
+        <rect x="9.2" y="27.3" width="19.6" height="2.4" rx="1.2" fill="#83DBC2" />
+      </svg>
+      <strong>Sol do Pampa</strong>
+    </span>
+    <nav class="crm-lang" aria-label="Idioma">
       <button type="button" data-lang="pt" aria-pressed="true">PT</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </nav>
   </header>
+  <p class="crm-marks">
+    <span class="pill" id="fiction">Dados fictícios</span>
+    <span class="pill" id="recorded" hidden>Resposta gravada, sem IA</span>
+  </p>
   <p id="note" role="status"></p>
   <div id="replay"></div>
   <script type="module" src="./entry.js"></script>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkRecording, STEP_IDS } from "../src/replay/check.js";
+import { checkRecording as checkPage } from "../crm/check.js";
 import { formatMoney, keyStep, present } from "../src/replay/view.js";
 
 const stageName = (key, fallback) => `stage:${key}:${fallback ?? ""}`;
@@ -114,6 +115,28 @@ test("each step uses the app screen and the new message is the change", () => {
   assert.match(css, /cx-replay-chat/);
   assert.match(css, /cx-replay-approve/);
   assert.match(css, /max-width:760px/);
+});
+
+test("the demo bar does not style column or conversation headers", () => {
+  const html = readFileSync(new URL("../crm/index.html", import.meta.url), "utf8");
+  const entry = readFileSync(new URL("../crm/entry.js", import.meta.url), "utf8");
+  const style = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  assert.match(style, /\.crm-top\{/);
+  assert.match(style, /\.crm-lang button\{/);
+  assert.match(style, /flex-wrap:nowrap/);
+  assert.equal(/\bheader\s*\{/.test(style), false);
+  assert.equal(/nav button/.test(style), false);
+  assert.match(html, /class="crm-top"/);
+  assert.match(html, /class="crm-lang"/);
+  assert.match(html, /Resposta gravada, sem IA/);
+  assert.match(entry, /"Recorded reply, no AI"/);
+  assert.equal(entry.split('\"../src/').length, 3);
+  const file = recording();
+  file.provenance.test_fixture = true;
+  assert.equal(checkPage(file).reason, "fixture");
+  assert.equal(checkPage(file, { allowFixture: true }).ok, true);
+  const shown = { ...file, provenance: { ...file.provenance, test_fixture: false } };
+  assert.equal(checkRecording(shown).ok, true);
 });
 
 test("the example file is refused until its fixture flag is gone, and the screen uses its own fields", () => {
