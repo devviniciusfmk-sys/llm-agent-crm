@@ -23,6 +23,25 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+function SolMark() {
+  return (
+    <svg viewBox="-1 -1 40 32" width="20" height="16" aria-hidden="true" focusable="false">
+      <g fill="#FFCB53">
+        <rect x="17.2" y="0.2" width="3.6" height="6.2" rx="1.2" />
+        <rect x="9.2" y="2.6" width="6.2" height="3" rx="1.15" transform="rotate(58 12.3 4.1)" />
+        <rect x="22.6" y="2.6" width="6.2" height="3" rx="1.15" transform="rotate(-58 25.7 4.1)" />
+        <rect x="1.2" y="9.4" width="6.6" height="2.8" rx="1.15" transform="rotate(36 4.5 10.8)" />
+        <rect x="30.2" y="9.4" width="6.6" height="2.8" rx="1.15" transform="rotate(-36 33.5 10.8)" />
+        <rect x="0.6" y="17.4" width="6.4" height="2.8" rx="1.15" />
+        <rect x="31" y="17.4" width="6.4" height="2.8" rx="1.15" />
+        <path d="M8.8 20.2A10.2 10.2 0 0 1 19 10A10.2 10.2 0 0 1 29.2 20.2Z" />
+      </g>
+      <rect x="2" y="23.1" width="34" height="2.4" rx="1.2" fill="#83DBC2" />
+      <rect x="9.2" y="27.3" width="19.6" height="2.4" rx="1.2" fill="#83DBC2" />
+    </svg>
+  );
+}
+
 const ICONS = {
   board: "M4 5h6v14H4zM14 5h6v6h-6zM14 13h6v6h-6z",
   chats: "M5 6h14v9H8l-3 3z",
@@ -125,7 +144,7 @@ export function Shell({ current, extra, children }: {
   return (
     <div className="cx-shell">
       <div className="cx-brand">
-        <Icon d="M12 4v2M12 18v2M4 12H2M22 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4l-1.4 1.4M12 8a4 4 0 100 8 4 4 0 000-8z" />
+        <SolMark />
         <span>Sol do Pampa</span>
         <span className="cx-demo">DEMO</span>
       </div>
