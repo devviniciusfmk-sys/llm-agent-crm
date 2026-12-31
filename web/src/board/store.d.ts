@@ -16,6 +16,8 @@ export interface BoardStore {
   refresh(): Promise<void>;
   retry(): Promise<void>;
   say(text: string): void;
+  /** Relabel columns by stage key. Deals, order and versions stay. */
+  applyNames(names: Record<string, string>): void;
   move(dealId: number, stageId: number, index: number): Promise<void>;
 }
 export function createBoardStore(api: BoardApi, options?: { stageNames?: Record<string, string> }): BoardStore;

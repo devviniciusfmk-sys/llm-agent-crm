@@ -6,10 +6,9 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Response
-from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.api.deps import ApiError, ApiRoute, DbConn, User, Writer
+from app.api.deps import ApiError, ApiRoute, DbConn, User, Writer, response_json
 from app.db import writes_c2 as writes
 from app.db.deals import load_deal
 
@@ -57,7 +56,7 @@ def refuse(conn: Any, user: User, refused: writes.Refused) -> ApiError:
     if refused.status == 409 and refused.deal_id is not None:
         current = view(conn, user, refused.deal_id)
         if current is not None:
-            extra["current"] = jsonable_encoder(current)
+            extra["current"] = response_json(current)
     return ApiError(refused.status, refused.code, refused.message, **extra)
 
 

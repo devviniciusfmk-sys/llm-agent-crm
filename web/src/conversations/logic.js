@@ -10,6 +10,33 @@ export function contactName(contact) {
   return contact.name?.trim() || contact.phone || 'Sem nome';
 }
 
+/** Visible Brazilian number. The value sent to the API stays compact. */
+export function formatPhone(phone) {
+  const raw = String(phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
+    const area = digits.slice(2, 4);
+    const rest = digits.slice(4);
+    const split = rest.length === 9 ? 5 : 4;
+    return `+55 ${area} ${rest.slice(0, split)}-${rest.slice(split)}`;
+  }
+  return raw;
+}
+
+/** Compact form for POST /simulator/messages. Presentation spaces are not part of the number. */
+export function phoneForApi(phone) {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return `+${digits}`;
+  return String(phone ?? '').trim();
+}
+
+/** True when both values are the same phone after the visual spacing is removed. */
+export function samePhone(a, b) {
+  const left = phoneForApi(a).replace(/^\+/, '');
+  const right = phoneForApi(b).replace(/^\+/, '');
+  return left.length > 0 && left === right;
+}
+
 /** Window state of a conversation: 'open' | 'closed', plus time left. */
 export function windowState(conversation, now = Date.now()) {
   const until = conversation.window_open_until
@@ -77,11 +104,11 @@ export function filterConversations(list, { text = '', mode = null } = {}) {
   });
 }
 
-/** Short preview for the list. */
-export function preview(conversation, max = 60) {
+/** Short preview for the list. `label` replaces only the author prefix. */
+export function preview(conversation, max = 60, label = authorLabel) {
   const m = conversation.last_message;
   if (!m) return 'Sem mensagens';
-  const prefix = m.direction === 'out' ? `${authorLabel(m)}: ` : '';
+  const prefix = m.direction === 'out' ? `${label(m)}: ` : '';
   const body = m.body.replace(/\s+/g, ' ').trim();
   const text = prefix + body;
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -140,4 +167,28 @@ export function upsertConversation(list, conversation) {
   const copy = [...list];
   copy[i] = conversation;
   return copy;
+}
+
+/** Pending approval tied to this conversation. Stage names stay on the board rows. */
+export function pendingNotice(conversationId, proposals, stages) {
+  if (conversationId == null || !Array.isArray(proposals)) return null;
+  const mine = proposals.filter((item) =>
+    item && item.deal && item.deal.conversation_id === conversationId
+    && (item.status == null || item.status === 'pending'));
+  if (!mine.length) return null;
+  const byId = new Map((Array.isArray(stages) ? stages : []).map((stage) => [stage.id, stage]));
+  const move = mine.find((item) =>
+    item.action === 'move_stage'
+    && item.before && Object.prototype.hasOwnProperty.call(item.before, 'stage_id')
+    && item.after && Object.prototype.hasOwnProperty.call(item.after, 'stage_id'));
+  const from = move ? byId.get(move.before.stage_id) : null;
+  const to = move ? byId.get(move.after.stage_id) : null;
+  return {
+    count: mine.length,
+    fromKey: from?.key || '',
+    fromName: from?.name || '',
+    toKey: to?.key || '',
+    toName: to?.name || '',
+    href: '/aprovacoes',
+  };
 }

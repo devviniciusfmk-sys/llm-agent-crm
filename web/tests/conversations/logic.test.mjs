@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canSend, contactName, filterConversations, formatRemaining, mergeMessages, modeAction, olderCursor,
-  preview, sendBlock, sortConversations, upsertConversation, windowState,
+  canSend, contactName, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction, olderCursor,
+  pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, upsertConversation, windowState,
 } from '../../src/conversations/logic.js';
 import { createFakeApi, ApiError } from '../../src/conversations/fakeApi.js';
 import { createHttpApi } from '../../src/conversations/httpApi.js';
@@ -68,6 +68,9 @@ test('preview prefixes own messages and truncates', () => {
   assert.equal(p.length, 20);
   assert.ok(p.startsWith('Atendente: '));
   assert.ok(preview(conv({ last_message: { ...m, author: 'agent' } })).startsWith('Agente: '));
+  const body = 'Minha conta vem perto de 450 reais.';
+  const en = preview(conv({ last_message: { direction: 'out', author: 'agent', body } }), 60, () => 'Agent');
+  assert.equal(en, `Agent: ${body}`);
   assert.equal(preview(conv()), 'Sem mensagens');
 });
 
@@ -148,4 +151,43 @@ test('a contact without name shows the phone, else Sem nome', () => {
   assert.equal(contactName({ name: 'Ana', phone: '5551999' }), 'Ana');
   assert.equal(contactName({ name: '  ', phone: '5551999' }), '5551999');
   assert.equal(contactName({ name: '', phone: null }), 'Sem nome');
+});
+
+test('the demo phone is formatted only for display', () => {
+  assert.equal(formatPhone('+5553999990000'), '+55 53 99999-0000');
+  assert.equal(formatPhone('+55 53 99999-0000'), '+55 53 99999-0000');
+  assert.equal(formatPhone('5551999'), '5551999');
+  assert.equal(phoneForApi('+55 53 99999-0000'), '+5553999990000');
+  assert.equal(phoneForApi('5551990000001'), '+5551990000001');
+});
+
+test('same phone ignores visual spacing', () => {
+  assert.equal(samePhone('5551990000001', '+55 51 99000-0001'), true);
+  assert.equal(samePhone('+5553999990000', '+55 53 99999-0000'), true);
+  assert.equal(samePhone('5551990000001', '5551990000002'), false);
+  assert.equal(samePhone('', '+5553999990000'), false);
+});
+
+const STAGES = [
+  { id: 2, key: 'qualifying', name: 'Qualifying' },
+  { id: 3, key: 'proposal', name: 'Proposal' },
+];
+
+test('pending notice follows the open conversation and its stage move', () => {
+  const proposals = [
+    { id: 1, status: 'pending', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 7 } },
+    { id: 2, status: 'pending', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 8 } },
+    { id: 3, status: 'approved', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 7 } },
+  ];
+  assert.equal(pendingNotice(9, proposals, STAGES), null);
+  const notice = pendingNotice(7, proposals, STAGES);
+  assert.equal(notice.count, 1);
+  assert.equal(notice.fromKey, 'qualifying');
+  assert.equal(notice.toKey, 'proposal');
+  assert.equal(notice.href, '/aprovacoes');
+  assert.equal(pendingNotice(7, [], STAGES), null);
+  const countOnly = pendingNotice(7, [{ status: 'pending', action: 'set_value', before: {}, after: {}, deal: { conversation_id: 7 } }], STAGES);
+  assert.equal(countOnly.count, 1);
+  assert.equal(countOnly.fromKey, '');
+  assert.equal(countOnly.toKey, '');
 });

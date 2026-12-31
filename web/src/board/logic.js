@@ -1,4 +1,5 @@
-// Pure board logic: no DOM, no network. Tested in web/tests.
+// Board logic: no DOM, no network. The stage age reads the page language. Tested in web/tests.
+import { getLanguage } from "../lib/i18n.js";
 export function findDeal(stages, dealId) {
   for (const s of stages) {
     const i = s.deals.findIndex((d) => d.id === dealId);
@@ -62,8 +63,11 @@ export function cardDeal(deal) {
 export function stageAge(enteredAt, now = Date.now()) {
   const h = Math.floor((now - new Date(enteredAt).getTime()) / 3.6e6);
   if (Number.isNaN(h)) return "";
-  if (h < 1) return "na etapa há menos de 1 h";
-  return h < 24 ? `na etapa há ${h} h` : `na etapa há ${Math.floor(h / 24)} d`;
+  const en = getLanguage() === "en";
+  if (h < 1) return en ? "in stage for less than 1 h" : "na etapa há menos de 1 h";
+  const amount = h < 24 ? h : Math.floor(h / 24);
+  const unit = h < 24 ? "h" : "d";
+  return en ? `in stage for ${amount} ${unit}` : `na etapa há ${amount} ${unit}`;
 }
 
 // Keyboard: Space lifts, arrows move, Space/Enter drop, Escape or Tab cancel.
@@ -120,4 +124,21 @@ export function explain(err) {
   if (err && err.status === 401) return { refresh: false, text: "Sessão expirada. Entre de novo." };
   if (err && err.status === 403) return { refresh: false, text: "Você não pode mover este cartão." };
   return { refresh: false, text: "Não deu para mover agora. O cartão voltou ao lugar." };
+}
+
+/** Local view only. "open" is every stage still in play; won and lost are the other two filters. */
+export function stagesForFilter(stages, filter) {
+  if (filter === "won") return stages.filter((s) => s.kind === "won");
+  if (filter === "lost") return stages.filter((s) => s.kind === "lost");
+  return stages.filter((s) => s.kind === "open");
+}
+
+export function dealsIn(stages) {
+  return stages.reduce((n, s) => n + s.deals.length, 0);
+}
+
+/** Five cards on a wide board, four on a narrow one, until the reader asks for the rest. */
+export function shownDeals(deals, limit, expanded) {
+  if (expanded || deals.length <= limit) return { deals, hidden: 0 };
+  return { deals: deals.slice(0, limit), hidden: deals.length - limit };
 }

@@ -31,11 +31,13 @@ export function createHttpApi({ baseUrl = '', csrfToken = () => '', fetchImpl = 
     sendMessage: (id, { body }) => call('POST', `/api/conversations/${id}/messages`, { body }),
     setMode: (id, { mode }) => call('PUT', `/api/conversations/${id}/mode`, { mode }),
     simulateMessage: (payload) => call('POST', '/simulator/messages', payload),
+    listProposals: (status = 'pending') => call('GET', `/api/proposals?status=${encodeURIComponent(status)}`),
+    board: () => call('GET', '/api/board'),
     // Live events carry only ids, so the screen refetches. Returns the unsubscribe function.
     subscribe(onChange) {
       if (!EventSourceImpl) return () => {};
       const source = new EventSourceImpl(`${baseUrl}/api/stream`);
-      for (const name of ['message.created', 'message.changed', 'conversation.changed']) {
+      for (const name of ['message.created', 'message.changed', 'conversation.changed', 'proposal.changed', 'deal.changed']) {
         source.addEventListener(name, () => onChange());
       }
       let dropped = false;

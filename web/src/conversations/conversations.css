@@ -3,9 +3,33 @@
 .cx-side .cx-list{flex:1}
 .cx-side input,.cx-simulator input,.cx-simulator textarea{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:10px;background:var(--card)}
 .cx-thread .cx-notice,.cx-thread .cx-banner{margin:0}
-.cx-simulator{background:var(--paper-2);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:var(--s3);overflow:auto}
+.cx-simulator{background:var(--paper-2);border:1px solid var(--line-strong);border-radius:28px;padding:var(--s3);overflow:auto;box-sizing:border-box;max-width:100%}
 .cx-simulator form,.cx-simulator label{display:grid;gap:var(--s2);margin-top:var(--s2);font-size:13px}
-.cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr) 260px}
+.cx-phone{display:grid;gap:var(--s3);min-width:0}
+.cx-phone-top{display:grid;gap:2px;background:var(--pine);color:var(--on-pine);border-radius:var(--radius);padding:var(--s3)}
+.cx-phone-top .cx-demo{justify-self:start}
+.cx-taps{display:grid;gap:var(--s2);min-width:0}
+.cx-taps-title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
+.cx-tap{min-height:44px;width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+.cx-icon-btn{min-width:44px;min-height:44px;padding:0}
+.cx-source{display:grid;gap:var(--s2)}
+.cx-source-btn{display:flex;width:100%;min-height:44px;justify-content:space-between;gap:var(--s2);text-align:left}
+.cx-source-name{font-weight:600}
+.cx-source q{display:block;margin:0;padding:var(--s2);background:var(--paper);border-radius:var(--radius-sm)}
+.cx-thread{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head mode" "msgs msgs" "err err" "pending pending" "banner banner" "compose compose"}
+.cx-thread-head{grid-area:head;flex-wrap:wrap}
+.cx-thread>.cx-msgs{grid-area:msgs}
+.cx-thread>.cx-notice{grid-area:err}
+.cx-thread>.cx-pending{grid-area:pending}
+.cx-thread>.cx-banner{grid-area:banner}
+.cx-thread>.cx-composer{grid-area:compose}
+.cx-thread>[data-key="mode"]{grid-area:mode;align-self:center;margin:12px 16px 12px 0;min-height:44px}
+.cx-chat[data-narrow] .cx-thread{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "msgs" "err" "pending" "banner" "mode" "compose"}
+.cx-chat[data-narrow] .cx-thread-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+.cx-chat[data-narrow] .cx-thread-who{min-width:0}
+.cx-chat[data-narrow] .cx-thread-who strong,.cx-chat[data-narrow] .cx-thread-who .cx-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx-chat[data-narrow] .cx-thread>[data-key="mode"]{width:calc(100% - 24px);margin:0 12px 8px;justify-self:stretch}
+.cx-chat[data-sim]{grid-template-columns:342px minmax(0,1fr) 390px}
 @media (max-width:1100px){
   .cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr)}
   .cx-simulator{grid-column:1/-1}
@@ -37,9 +61,78 @@
 .cx-chat[data-narrow][data-pane="sim"]>:is(.cx-side,.cx-thread){display:none}
 /* An open conversation on a narrow screen fills the space above the shell's bottom menu, so the
    reply box is in view and only the messages scroll. No menu height is written here. */
-.cx-shell:has(.cx-chat[data-narrow][data-pane="thread"]){height:100vh;height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+.cx-shell:has(.cx-chat[data-narrow][data-pane="thread"]){height:100vh;height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto}
 .cx-main:has(.cx-chat[data-narrow][data-pane="thread"]){display:flex;flex-direction:column;min-height:0;overflow:auto}
 .cx-main>:has(>.cx-chat[data-narrow][data-pane="thread"]){flex:1;min-height:0;display:flex;flex-direction:column}
 /* The floor keeps the conversation usable on a very short screen: there the main area scrolls. */
 .cx-chat[data-narrow][data-pane="thread"]{flex:1 0 320px;height:320px;grid-template-rows:minmax(0,1fr)}
 .cx-chat[data-narrow][data-pane="thread"] .cx-msgs{min-height:0;max-height:none}
+/* Narrow simulator: Send as customer stays fully above the bottom bar. The shortcuts scroll. */
+.cx-shell:has(.cx-chat[data-narrow][data-pane="sim"]){height:100vh;height:100dvh;min-height:0;overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto}
+.cx-main:has(.cx-chat[data-narrow][data-pane="sim"]){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.cx-main>:has(>.cx-chat[data-narrow][data-pane="sim"]){flex:1;min-height:0;display:flex;flex-direction:column}
+.cx-main:has(.cx-chat[data-narrow][data-pane="sim"]) .cx-head{flex:none}
+.cx-chat[data-narrow][data-pane="sim"]{flex:1 1 auto;min-height:0;height:auto;display:flex;flex-direction:column}
+.cx-chat[data-narrow][data-pane="sim"] .cx-simulator{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.cx-chat[data-narrow][data-pane="sim"] .cx-phone{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.cx-chat[data-narrow][data-pane="sim"] .cx-phone-top,
+.cx-chat[data-narrow][data-pane="sim"] .cx-simulator>.cx-btn,
+.cx-chat[data-narrow][data-pane="sim"] .cx-simulator>.cx-narrow,
+.cx-chat[data-narrow][data-pane="sim"] .cx-phone>form{flex:none}
+.cx-chat[data-narrow][data-pane="sim"] .cx-taps{flex:1 1 auto;min-height:0;overflow:auto}
+.cx-chat[data-narrow][data-pane="sim"] [data-key="sim-send"]{width:100%}
+
+/* Sources control, agent bubble, approval bar and one-tap lines. The shell grid above stays as it is. */
+.cx-source{min-width:0}
+.cx-source-btn{
+  appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;
+  margin:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);
+  font:inherit;font-weight:600;cursor:pointer;text-align:left;box-shadow:none
+}
+.cx-source-btn:hover{background:var(--paper)}
+.cx-source-ico,.cx-source-chev{flex:none;color:var(--pine)}
+.cx-source-label{flex:none}
+.cx-source-rule{width:1px;align-self:stretch;margin:8px 0;background:var(--line);flex:none}
+.cx-source-name{color:var(--pine);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.cx-source-chev{margin-left:auto;color:var(--ink-2)}
+.cx-source-btn[aria-expanded="true"] .cx-source-chev{transform:rotate(180deg)}
+.cx-thread .cx-bubble[data-author="agent"]{
+  align-self:flex-end;background:var(--pine-wash);color:var(--ink);
+  border:1px solid color-mix(in srgb,var(--pine) 18%,transparent);border-radius:16px 16px 6px 16px
+}
+.cx-thread .cx-bubble[data-author="agent"] .cx-agent-mark{background:transparent;color:var(--pine);padding:0;font-weight:700}
+.cx-thread .cx-bubble[data-author="agent"] .cx-sources{margin-top:8px;padding-top:0;border-top:0}
+.cx-pending{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"check count go" "move move go";
+  align-items:center;column-gap:10px;row-gap:2px;margin:0 var(--s3) var(--s2);padding:8px 12px;min-height:44px;
+  border-radius:12px;background:var(--saffron-wash);color:var(--saffron-ink);text-decoration:none;font-weight:600
+}
+.cx-pending-check{grid-area:check}
+.cx-pending-count{grid-area:count}
+.cx-pending-move{grid-area:move;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-weight:500;overflow-wrap:normal;word-break:normal}
+.cx-pending-move strong{font-weight:700}
+.cx-pending-go{grid-area:go}
+.cx-pending-go{
+  margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;
+  border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);flex:none
+}
+.cx-btn.cx-tap{
+  display:flex;width:100%;max-width:100%;min-height:44px;height:auto;align-items:center;justify-content:space-between;
+  gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);
+  font-weight:500;white-space:normal;text-align:left;overflow:visible;box-sizing:border-box
+}
+.cx-tap-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.cx-tap-icon{flex:none;color:var(--pine)}
+@media (min-width:761px){
+  .cx-shell:has(.cx-chat){height:100vh;height:100dvh;min-height:0}
+  .cx-main:has(.cx-chat){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .cx-main:has(.cx-chat)>:has(>.cx-chat){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .cx-main:has(.cx-chat) .cx-head{flex:none}
+  .cx-main:has(.cx-chat) .cx-chat{flex:1 1 auto;height:auto;min-height:0}
+  .cx-main:has(.cx-chat) .cx-simulator{min-height:0}
+  .cx-thread>.cx-thread-head,.cx-thread>.cx-banner,.cx-thread>.cx-pending,.cx-thread>.cx-composer,.cx-thread>[data-key="mode"]{flex-shrink:0}
+}
+@media (max-width:760px){
+  .cx-pending-go{width:44px;padding:0;background:transparent;border:0}
+  .cx-pending-go-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}

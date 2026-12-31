@@ -1,4 +1,6 @@
 // Text and rules of the D3 screens, without DOM.
+import { stageName, text } from "../lib/i18n.js";
+
 export const STAGE_PT = {
   new: "Novo", qualifying: "Qualificando", proposal: "Proposta", negotiation: "Negociação", won: "Ganho", lost: "Perdido",
 };
@@ -11,13 +13,16 @@ export const dateTime = (iso) =>
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
   }).format(new Date(iso));
 
-/** Names for stage and user ids, from GET /api/board. */
+/** Names for stage and user ids, from GET /api/board. Translate at read time so PT/EN updates without a reload. */
 export function lookup(board) {
-  const stages = new Map(board.stages.map((s) => [s.id, STAGE_PT[s.key] ?? s.name]));
+  const stages = new Map(board.stages.map((s) => [s.id, s]));
   const users = new Map(board.users.map((u) => [u.id, u.name]));
   return {
-    stage: (id) => stages.get(id) ?? `etapa ${id}`,
-    user: (id) => (id == null ? "sem dono" : users.get(id) ?? `pessoa ${id}`),
+    stage: (id) => {
+      const stage = stages.get(id);
+      return stage ? stageName(stage.key, stage.name) : text(`etapa ${id}`, `stage ${id}`);
+    },
+    user: (id) => (id == null ? text("sem dono", "no owner") : users.get(id) ?? text(`pessoa ${id}`, `person ${id}`)),
   };
 }
 
@@ -25,11 +30,42 @@ export function lookup(board) {
 export function describeSide(side, names, currency) {
   if (!side) return "";
   const parts = [];
-  if ("stage_id" in side) parts.push(`Etapa: ${names.stage(side.stage_id)}`);
-  if ("value_cents" in side) parts.push(`Valor: ${money(side.value_cents, currency)}`);
-  if ("owner_id" in side) parts.push(`Responsável: ${names.user(side.owner_id)}`);
-  if ("title" in side) parts.push(`Título: ${side.title}`);
+  if ("stage_id" in side) parts.push(`${text("Etapa", "Stage")}: ${names.stage(side.stage_id)}`);
+  if ("value_cents" in side) parts.push(`${text("Valor", "Value")}: ${money(side.value_cents, currency)}`);
+  if ("owner_id" in side) parts.push(`${text("Responsável", "Owner")}: ${names.user(side.owner_id)}`);
+  if ("title" in side) parts.push(`${text("Título", "Title")}: ${side.title}`);
   return parts.join(" · ");
+}
+
+/** Short origin and destination for the queue, translated when the line is read. */
+export function queueChange(before, after, names, currency) {
+  const left = shortSide(before, names, currency);
+  const right = shortSide(after, names, currency);
+  if (left && right) return `${left} → ${right}`;
+  return right || left;
+}
+
+function shortSide(side, names, currency) {
+  if (!side) return "";
+  const parts = [];
+  if ("stage_id" in side) parts.push(names.stage(side.stage_id));
+  if ("value_cents" in side) parts.push(money(side.value_cents, currency));
+  if ("owner_id" in side) parts.push(names.user(side.owner_id));
+  if ("title" in side) parts.push(side.title);
+  return parts.join(" · ");
+}
+
+/**
+ * Split a message around the exact evidence quote.
+ * A missing quote leaves the body whole, with nothing marked.
+ */
+export function splitQuote(body, quote) {
+  const whole = typeof body === "string" ? body : "";
+  const needle = typeof quote === "string" ? quote : "";
+  if (!needle) return { before: whole, quote: "", after: "" };
+  const at = whole.indexOf(needle);
+  if (at < 0) return { before: whole, quote: "", after: "" };
+  return { before: whole.slice(0, at), quote: needle, after: whole.slice(at + needle.length) };
 }
 
 const ACTION_PT = {
@@ -47,6 +83,14 @@ export function describeEvent(event, names, currency) {
     detail = `${describeSide(event.before, names, currency)} → ${describeSide(event.after, names, currency)}`;
   }
   return { title, who, detail, approved: event.proposal_id != null };
+}
+
+/** Literal evidence.quote for an event, only when the approved proposal is this deal. */
+export function quoteForEvent(event, proposals, dealId) {
+  if (!event || event.proposal_id == null || !Array.isArray(proposals)) return "";
+  const found = proposals.find((p) => p && p.id === event.proposal_id && p.deal?.id === dealId);
+  const quote = found?.evidence?.quote;
+  return typeof quote === "string" ? quote : "";
 }
 
 /** The event written by an approval, and whether it was already undone. */
@@ -74,10 +118,10 @@ export function errorText(err) {
 }
 
 export const percent = (ratio) =>
-  ratio == null ? "sem dados" : new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 }).format(ratio);
+  ratio == null ? text("sem dados", "no data") : new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 }).format(ratio);
 
 export function duration(seconds) {
-  if (seconds == null) return "sem dados";
+  if (seconds == null) return text("sem dados", "no data");
   if (seconds < 60) return `${Math.round(seconds)} s`;
   const min = Math.round(seconds / 60);
   if (min < 60) return `${min} min`;
@@ -85,7 +129,7 @@ export function duration(seconds) {
 }
 
 export const days = (n) =>
-  `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(n)} ${n === 1 ? "dia" : "dias"}`;
+  `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(n)} ${n === 1 ? text("dia", "day") : text("dias", "days")}`;
 
 export function dealIdFrom(search) {
   const raw = new URLSearchParams(search).get("id");

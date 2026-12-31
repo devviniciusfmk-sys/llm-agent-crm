@@ -24,13 +24,14 @@ SCRIPT_PHONE = "+5553999990000"
 SCRIPT_NAME = "Cliente DEMO"
 
 USERS = (
-    ("marta@demo.test", "Marta (DEMO)", "manager"),
-    ("ana@demo.test", "Ana (DEMO)", "seller"),
-    ("bruno@demo.test", "Bruno (DEMO)", "seller"),
+    ("marta@demo.test", "Marta", "manager"),
+    ("ana@demo.test", "Ana", "seller"),
+    ("bruno@demo.test", "Bruno", "seller"),
 )
 FIRST = ("Alice", "Breno", "Carla", "Davi", "Elisa", "Fábio", "Gisele", "Heitor", "Iara", "Joel")
 LAST = ("Azevedo", "Brum", "Couto", "Duarte")
 PRODUCTS = ("Sistema residencial", "Sistema comercial", "Ampliação", "Manutenção anual")
+TASK_TITLE = "Retornar contato"
 STAGES = ("new",) * 12 + ("qualifying",) * 10 + ("proposal",) * 8 + ("negotiation",) * 5 + (
     "won",
 ) * 2 + ("lost",) * 2
@@ -43,6 +44,35 @@ TALKS = (
 BUSINESS_TABLES = (
     "jobs, tasks, deal_events, proposals, deals, messages, conversations, contacts"
 )
+
+
+def demo_people() -> list[tuple[str, str, str]]:
+    """The walkthrough contact, then one invented person for each other seeded card."""
+    generated = [f"{first} {last}" for last in LAST for first in FIRST]
+    people = [(SCRIPT_NAME, SCRIPT_PHONE, "qualifying")]
+    people += [
+        (name, f"+55539000{i:05d}", stage)
+        for i, (name, stage) in enumerate(zip(generated, STAGES, strict=False), start=1)
+    ]
+    return people[:40]
+
+
+def seeded_person_names() -> frozenset[str]:
+    """Names written by the seed. The header badge already says this is a demo."""
+    return frozenset(
+        {name for name, _phone, _stage in demo_people()}
+        | {name for _email, name, _role in USERS}
+    )
+
+
+def seeded_card_titles() -> frozenset[str]:
+    """Titles the seed writes on cards. The header badge already says this is a demo."""
+    return frozenset(PRODUCTS)
+
+
+def card_value(rng: random.Random) -> int:
+    """Invented price in cents, including a card that starts in Novo."""
+    return rng.randrange(8, 61) * 100_000
 
 
 def seed_users(conn: psycopg.Connection) -> None:
@@ -69,21 +99,16 @@ def seed_business(conn: psycopg.Connection) -> None:
     users = dict(conn.execute("SELECT lower(email), id FROM users").fetchall())
     sellers = (users["ana@demo.test"], users["bruno@demo.test"])
     stages = dict(conn.execute("SELECT key, id FROM stages").fetchall())
-    names = [f"{first} {last}" for last in LAST for first in FIRST]
-    people = [(SCRIPT_NAME, SCRIPT_PHONE, "qualifying")]
-    people += [
-        (f"{name} (DEMO)", f"+55539000{i:05d}", stage)
-        for i, (name, stage) in enumerate(zip(names, STAGES, strict=False), start=1)
-    ][:39]
+    people = demo_people()
 
     for index, (name, phone, stage) in enumerate(people):
         owner = sellers[index % 2]
         entered = now - timedelta(days=rng.randrange(0, 15), hours=rng.randrange(0, 24))
-        value = 0 if stage == "new" else rng.randrange(8, 61) * 100_000
+        value = card_value(rng)
         contact_id = _one(
             conn, "INSERT INTO contacts (name, phone) VALUES (%s, %s) RETURNING id", (name, phone)
         )
-        title = f"{PRODUCTS[index % len(PRODUCTS)]} (DEMO)"
+        title = PRODUCTS[index % len(PRODUCTS)]
         deal_id = _one(
             conn,
             """INSERT INTO deals (contact_id, title, value_cents, stage_id, position, owner_id,
@@ -99,8 +124,8 @@ def seed_business(conn: psycopg.Connection) -> None:
         if index and index % 4 == 0:
             conn.execute(
                 """INSERT INTO tasks (deal_id, title, due_at, created_by, user_id)
-                   VALUES (%s, 'Retornar contato (DEMO)', %s, 'user', %s)""",
-                (deal_id, now + timedelta(days=rng.randrange(-2, 5)), owner),
+                   VALUES (%s, %s, %s, 'user', %s)""",
+                (deal_id, TASK_TITLE, now + timedelta(days=rng.randrange(-2, 5)), owner),
             )
         if 1 <= index <= 12:
             _conversation(conn, now, rng, index, contact_id, deal_id, stages)
@@ -159,6 +184,18 @@ def next_reset(now: datetime, hour: int) -> datetime:
     return target if target > now else target + timedelta(days=1)
 
 
+def reset_hour(text: str) -> int:
+    """RESET_HOUR_UTC as an hour from 0 to 23, checked before anything is scheduled."""
+    digits = text.strip()
+    if digits.isascii() and digits.isdigit():
+        # int() refuses very long strings, leading zeros included.
+        number = digits.lstrip("0") or "0"
+        if len(number) <= 2 and int(number) <= 23:
+            return int(number)
+    shown = repr(text) if len(text) <= 20 else f"{len(text)} characters"
+    raise SystemExit(f"RESET_HOUR_UTC must be a whole hour from 0 to 23, got {shown}")
+
+
 def main(argv: list[str]) -> None:
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -166,7 +203,7 @@ def main(argv: list[str]) -> None:
     if "--daily" not in argv:
         run(url, reset="--reset" in argv)
         return
-    hour = int(os.environ.get("RESET_HOUR_UTC", "6"))
+    hour = reset_hour(os.environ.get("RESET_HOUR_UTC", "6"))
     while True:
         now = datetime.now(UTC)
         time.sleep((next_reset(now, hour) - now).total_seconds())

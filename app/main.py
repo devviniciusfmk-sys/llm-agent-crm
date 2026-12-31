@@ -11,7 +11,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app import wiring
 
-WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
+WEB = Path(__file__).resolve().parent.parent / "web"
+WEB_DIST = WEB / "dist"
+CRM_DIR = WEB / "crm"
+FONT_DIR = WEB / "public" / "fonts"
 # Paths of the screens in web/src/screens. Each gets index.html; any other unknown path stays 404.
 SCREEN_PATHS = ("/conversas", "/aprovacoes", "/ficha", "/painel", "/entrar")
 
@@ -42,6 +45,12 @@ def create_app() -> FastAPI:
             {"status": "ok" if ready else "not_ready", "fake_parts": wiring.fake_parts()},
             status_code=200 if ready else 503,
         )
+
+    # Static replay and the local Inter files, before the app catch-all.
+    if FONT_DIR.is_dir():
+        app.mount("/fonts", StaticFiles(directory=FONT_DIR), name="fonts")
+    if CRM_DIR.is_dir():
+        app.mount("/crm", StaticFiles(directory=CRM_DIR, html=True), name="crm")
 
     # Last, so that the API routes win over the files.
     if WEB_DIST.is_dir():

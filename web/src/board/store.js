@@ -64,6 +64,7 @@ export function createBoardStore(api, { stageNames = {} } = {}) {
     refresh,
     retry() { set({ status: "loading", alert: "" }); return refresh(); },
     say(text) { set({ announce: text }); },
+    applyNames(names) { set({ stages: localizeStages(state.stages, names) }); },
     move,
   };
 }
