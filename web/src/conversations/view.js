@@ -244,6 +244,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
 
   const modeName = (mode) => text(mode === 'human' ? 'Atendente' : 'Agente', mode === 'human' ? 'Teammate' : 'Agent');
   const authorEn = (author) => (author === 'customer' ? 'Customer' : author === 'agent' ? 'Agent' : 'Teammate');
+  const listPreview = (c) => preview(c, 60, (m) => text(authorLabel(m), authorEn(m.author)));
 
   function listItems() {
     if (state.loadingList) return [el(doc, 'li', { class: 'cx-sr', role: 'status' }, text('Carregando conversas', 'Loading conversations')), ...skeletons('li')];
@@ -254,7 +255,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return items.map((c) => el(doc, 'li', { 'aria-current': c.id === state.selected ? 'true' : 'false' },
       el(doc, 'a', { href: `#conversa-${c.id}`, 'data-key': `conv-${c.id}`, onclick: (ev) => { ev.preventDefault(); select(c.id); } },
         el(doc, 'span', { class: 'cx-avatar', 'aria-hidden': 'true' }, initials(contactName(c.contact))),
-        el(doc, 'div', {}, el(doc, 'strong', {}, contactName(c.contact)), el(doc, 'p', {}, preview(c))),
+        el(doc, 'div', {}, el(doc, 'strong', {}, contactName(c.contact)), el(doc, 'p', {}, listPreview(c))),
         el(doc, 'span', { class: 'cx-tags' },
           el(doc, 'span', { class: 'cx-badge', 'data-tone': c.mode === 'human' ? 'human' : 'agent' }, modeName(c.mode)),
           c.contact.opted_out ? el(doc, 'span', { class: 'cx-badge', 'data-tone': 'risk' }, text('Pediu para sair', 'Asked to stop')) : null))));
@@ -374,11 +375,18 @@ export async function mountConversations(root, api, { simulator = false, recorde
     syncButton();
     const action = modeAction(c);
     const actionLabel = text(action.label, action.next === 'human' ? 'Take over conversation' : 'Return to the agent');
+    const modeButton = el(doc, 'button', {
+      type: 'button', class: 'cx-btn', 'data-variant': 'primary', 'data-key': 'mode', disabled: state.busy,
+      onclick: () => toggleMode(c),
+    }, actionLabel);
     return el(doc, 'section', { class: 'cx-thread', 'aria-label': `${text('Conversa com', 'Conversation with')} ${contactName(c.contact)}` },
       el(doc, 'header', { class: 'cx-thread-head' },
-        el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'back',
-          onclick: () => show('list', `conv-${c.id}`) }, text('Voltar', 'Back')),
-        el(doc, 'div', {},
+        el(doc, 'button', {
+          type: 'button', class: 'cx-btn cx-icon-btn cx-narrow', 'data-key': 'back',
+          'aria-label': text('Voltar', 'Back'),
+          onclick: () => show('list', `conv-${c.id}`),
+        }, glyph(['M15 6l-6 6 6 6'])),
+        el(doc, 'div', { class: 'cx-thread-who' },
           el(doc, 'div', { class: 'cx-thread-title' },
             el(doc, 'strong', {}, contactName(c.contact))),
           el(doc, 'div', { class: 'cx-sub' }, windowInfo.open
@@ -388,8 +396,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
           type: 'button', class: 'cx-btn cx-icon-btn cx-narrow', 'data-key': 'open-sim-thread',
           'aria-label': text('Abrir simulador', 'Open simulator'),
           onclick: () => show('sim', 'sim-back'),
-        }, phoneIcon()) : null,
-        el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'mode', disabled: state.busy, onclick: () => toggleMode(c) }, actionLabel)),
+        }, phoneIcon()) : null),
       el(doc, 'div', { class: 'cx-msgs', role: 'log', 'aria-live': 'polite' },
         state.older != null ? el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'older', onclick: loadOlder }, text('Ver anteriores', 'See earlier')) : null,
         state.loadingThread
@@ -398,6 +405,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
       errorView(),
       approvalNotice(c),
       block ? el(doc, 'p', { class: 'cx-banner', 'data-block': block.code, 'data-tone': block.code === 'agent_mode' ? null : 'risk' }, blockLabel(block)) : null,
+      modeButton,
       el(doc, 'form', { class: 'cx-composer', onsubmit: (ev) => { ev.preventDefault(); send(c); } },
         el(doc, 'textarea', { 'aria-label': text('Mensagem', 'Message'), 'data-key': `draft-${c.id}`, disabled: block !== null || state.busy, maxlength: 4096, rows: 1,
           value: state.drafts.get(c.id) ?? '',
@@ -509,7 +517,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
     root.replaceChildren(
       // Outside the panes, so a narrow screen shows it on every one of them.
       el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, text('Conversas', 'Conversations')),
-        recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, 'Resposta gravada, sem IA') : null),
+        recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, text('Resposta gravada, sem IA', 'Recorded reply, no AI')) : null),
       el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane, 'data-narrow': state.narrow }, listView(), threadView(), simulator ? simulatorView() : null));
     root.querySelector('.cx-list').scrollTop = listTop;
     const next = key ? root.querySelector(`[data-key="${key}"]`) : null;

@@ -88,12 +88,33 @@ try {
   check('360x420: scrolling reaches the whole reply box', uncovered(short.doc, '.cx-composer textarea')
     && box(short.doc, '.cx-composer').bottom <= box(short.doc, '.cx-nav').top + 1);
 
-  const back = await open(360, 740, 1);
-  back.doc.querySelector('[data-key="back"]').click();
-  check('360x740: the menu stays at the bottom on the list', Math.round(box(back.doc, '.cx-nav').bottom) === 740);
+  const listed = await open(360, 740, 1);
+  listed.doc.querySelector('[data-key="back"]').click();
+  check('360x740: the menu stays at the bottom on the list', Math.round(box(listed.doc, '.cx-nav').bottom) === 740);
 
   const wide = await open(1280, 740, 1);
-  check('1280: the panes keep their height', Math.round(box(wide.doc, '.cx-chat').height) === 740 - 130);
+  check('1280: the whole reply field stays inside the page',
+    uncovered(wide.doc, '.cx-composer textarea') && uncovered(wide.doc, '.cx-composer button')
+    && box(wide.doc, '.cx-composer').bottom <= 740 && box(wide.doc, '.cx-composer textarea').height >= 44);
+
+  const desk = await open(1440, 900, 1, { recordedReplies: true });
+  const deskBox = box(desk.doc, '.cx-composer');
+  check('1440x900: field and send stay inside the page',
+    uncovered(desk.doc, '.cx-composer textarea') && uncovered(desk.doc, '.cx-composer button')
+    && deskBox.top >= 0 && deskBox.bottom <= 900 && box(desk.doc, '.cx-composer textarea').height >= 44);
+
+  const phoneRow = await open(360, 800, 1);
+  const back = box(phoneRow.doc, '[data-key="back"]');
+  const who = box(phoneRow.doc, '.cx-thread-who');
+  const phone = box(phoneRow.doc, '[data-key="open-sim-thread"]');
+  const mode = box(phoneRow.doc, '[data-key="mode"]');
+  const field = box(phoneRow.doc, '.cx-composer');
+  const sharesRow = (a, b) => a.top < b.bottom && b.top < a.bottom;
+  check('360: arrow, name and phone share a row',
+    sharesRow(back, who) && sharesRow(phone, who) && back.right <= who.left + 1 && phone.left + 1 >= who.right
+    && back.height >= 44 && phone.height >= 44);
+  check('360: take over sits with the reply field',
+    mode.height >= 44 && mode.top >= who.bottom - 1 && field.top >= mode.bottom - 1 && field.top - mode.bottom < 24);
 } catch (error) {
   lines.push(`FAIL exception ${error && error.stack ? error.stack : error}`);
 }

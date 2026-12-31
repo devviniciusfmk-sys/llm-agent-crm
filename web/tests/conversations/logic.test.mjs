@@ -68,6 +68,9 @@ test('preview prefixes own messages and truncates', () => {
   assert.equal(p.length, 20);
   assert.ok(p.startsWith('Atendente: '));
   assert.ok(preview(conv({ last_message: { ...m, author: 'agent' } })).startsWith('Agente: '));
+  const body = 'Minha conta vem perto de 450 reais.';
+  const en = preview(conv({ last_message: { direction: 'out', author: 'agent', body } }), 60, () => 'Agent');
+  assert.equal(en, `Agent: ${body}`);
   assert.equal(preview(conv()), 'Sem mensagens');
 });
 

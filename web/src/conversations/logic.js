@@ -104,11 +104,11 @@ export function filterConversations(list, { text = '', mode = null } = {}) {
   });
 }
 
-/** Short preview for the list. */
-export function preview(conversation, max = 60) {
+/** Short preview for the list. `label` replaces only the author prefix. */
+export function preview(conversation, max = 60, label = authorLabel) {
   const m = conversation.last_message;
   if (!m) return 'Sem mensagens';
-  const prefix = m.direction === 'out' ? `${authorLabel(m)}: ` : '';
+  const prefix = m.direction === 'out' ? `${label(m)}: ` : '';
   const body = m.body.replace(/\s+/g, ' ').trim();
   const text = prefix + body;
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;

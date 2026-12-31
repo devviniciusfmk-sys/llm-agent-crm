@@ -171,3 +171,26 @@ test('a long shortcut keeps the full line and the approval bar uses that convers
   screen.destroy();
   setLanguage('pt');
 });
+
+test('english chrome translates the notice and the list prefix only', async () => {
+  const { root, textOf } = makeDoc();
+  const api = createFakeApi();
+  setLanguage('en');
+  const screen = await mountConversations(root, api, { simulator: true, recordedReplies: true });
+  assert.equal(textOf(root.querySelector('[data-key="recorded"]')), 'Recorded reply, no AI');
+  const row = textOf(root.querySelector('[data-key="conv-1"]'));
+  assert.equal(row.includes('Agent: '), true);
+  assert.equal(row.includes('Agente: '), false);
+  assert.equal(row.includes('A garantia do painel é de 12 anos contra defeito de fabricação (DEMO).') || row.includes('garantia do painel'), true);
+  await screen.select(1);
+  const bodies = [];
+  const walk = (n) => {
+    if (String(n.className || '').split(/\s+/).includes('cx-bubble')) bodies.push(textOf(n));
+    for (const kid of n.kids || []) walk(kid);
+  };
+  walk(root);
+  assert.equal(bodies.join('\n').includes('Oi, a garantia do painel cobre quantos anos?'), true);
+  assert.equal(textOf(root.querySelector('[data-key="mode"]')), 'Take over conversation');
+  screen.destroy();
+  setLanguage('pt');
+});
