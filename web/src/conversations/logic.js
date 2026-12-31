@@ -10,6 +10,26 @@ export function contactName(contact) {
   return contact.name?.trim() || contact.phone || 'Sem nome';
 }
 
+/** Visible Brazilian number. The value sent to the API stays compact. */
+export function formatPhone(phone) {
+  const raw = String(phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
+    const area = digits.slice(2, 4);
+    const rest = digits.slice(4);
+    const split = rest.length === 9 ? 5 : 4;
+    return `+55 ${area} ${rest.slice(0, split)}-${rest.slice(split)}`;
+  }
+  return raw;
+}
+
+/** Compact form for POST /simulator/messages. Presentation spaces are not part of the number. */
+export function phoneForApi(phone) {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return `+${digits}`;
+  return String(phone ?? '').trim();
+}
+
 /** Window state of a conversation: 'open' | 'closed', plus time left. */
 export function windowState(conversation, now = Date.now()) {
   const until = conversation.window_open_until

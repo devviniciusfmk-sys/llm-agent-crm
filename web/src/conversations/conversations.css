@@ -3,9 +3,21 @@
 .cx-side .cx-list{flex:1}
 .cx-side input,.cx-simulator input,.cx-simulator textarea{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:10px;background:var(--card)}
 .cx-thread .cx-notice,.cx-thread .cx-banner{margin:0}
-.cx-simulator{background:var(--paper-2);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:var(--s3);overflow:auto}
+.cx-simulator{background:var(--paper-2);border:1px solid var(--line-strong);border-radius:28px;padding:var(--s3);overflow:auto;box-sizing:border-box;max-width:100%}
 .cx-simulator form,.cx-simulator label{display:grid;gap:var(--s2);margin-top:var(--s2);font-size:13px}
-.cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr) 260px}
+.cx-phone{display:grid;gap:var(--s3);min-width:0}
+.cx-phone-top{display:grid;gap:2px;background:var(--pine);color:var(--on-pine);border-radius:var(--radius);padding:var(--s3)}
+.cx-phone-top .cx-demo{justify-self:start}
+.cx-taps{display:grid;gap:var(--s2)}
+.cx-tap{min-height:44px;width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+.cx-icon-btn{min-width:44px;min-height:44px;padding:0}
+.cx-source{display:grid;gap:var(--s2)}
+.cx-source-btn{display:flex;width:100%;min-height:44px;justify-content:space-between;gap:var(--s2);text-align:left}
+.cx-source-name{font-weight:600}
+.cx-source q{display:block;margin:0;padding:var(--s2);background:var(--paper);border-radius:var(--radius-sm)}
+.cx-thread-head{flex-wrap:wrap}
+.cx-chat[data-narrow] .cx-thread-head [data-key="mode"]{flex:1 1 100%}
+.cx-chat[data-sim]{grid-template-columns:342px minmax(0,1fr) 390px}
 @media (max-width:1100px){
   .cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr)}
   .cx-simulator{grid-column:1/-1}

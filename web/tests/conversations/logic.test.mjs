@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canSend, contactName, filterConversations, formatRemaining, mergeMessages, modeAction, olderCursor,
-  preview, sendBlock, sortConversations, upsertConversation, windowState,
+  canSend, contactName, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction, olderCursor,
+  phoneForApi, preview, sendBlock, sortConversations, upsertConversation, windowState,
 } from '../../src/conversations/logic.js';
 import { createFakeApi, ApiError } from '../../src/conversations/fakeApi.js';
 import { createHttpApi } from '../../src/conversations/httpApi.js';
@@ -148,4 +148,12 @@ test('a contact without name shows the phone, else Sem nome', () => {
   assert.equal(contactName({ name: 'Ana', phone: '5551999' }), 'Ana');
   assert.equal(contactName({ name: '  ', phone: '5551999' }), '5551999');
   assert.equal(contactName({ name: '', phone: null }), 'Sem nome');
+});
+
+test('the demo phone is formatted only for display', () => {
+  assert.equal(formatPhone('+5553999990000'), '+55 53 99999-0000');
+  assert.equal(formatPhone('+55 53 99999-0000'), '+55 53 99999-0000');
+  assert.equal(formatPhone('5551999'), '5551999');
+  assert.equal(phoneForApi('+55 53 99999-0000'), '+5553999990000');
+  assert.equal(phoneForApi('5551990000001'), '+5551990000001');
 });
