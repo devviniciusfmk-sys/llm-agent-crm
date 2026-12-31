@@ -34,17 +34,19 @@ const STAGE_ICON: Record<string, string> = {
   won: "M6 12.5l3.8 3.8L18 8",
   lost: "M8 8l8 8M16 8l-8 8",
 };
+const FALLBACK_ICON = "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z";
 
 function StageMark({ stageKey }: { stageKey: string }) {
   return (
     <svg className="cx-stage-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d={STAGE_ICON[stageKey] ?? STAGE_ICON.new} />
+      <path d={STAGE_ICON[stageKey] ?? FALLBACK_ICON} />
     </svg>
   );
 }
 
+const OPEN_FILTER: { id: BoardFilter; pt: string; en: string } = { id: "open", pt: "Em aberto", en: "Open" };
 const FILTERS: { id: BoardFilter; pt: string; en: string }[] = [
-  { id: "open", pt: "Em aberto", en: "Open" },
+  OPEN_FILTER,
   { id: "won", pt: "Ganho", en: "Won" },
   { id: "lost", pt: "Perdido", en: "Lost" },
 ];
@@ -86,7 +88,7 @@ function BoardFilters({ narrow, filter, stages, onChoose }: {
       </div>
     );
   }
-  const current = FILTERS.find((item) => item.id === filter) ?? FILTERS[0];
+  const current = FILTERS.find((item) => item.id === filter) ?? OPEN_FILTER;
   return (
     <div className="cx-filter-one" ref={box}>
       <button
