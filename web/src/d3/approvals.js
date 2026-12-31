@@ -117,8 +117,10 @@ export function mountApprovals(root, api) {
         const talk = p.deal.conversation_id != null
           ? h("a", { class: "d3-link", href: "/conversas" }, text("Abrir conversa", "Open conversation"))
           : null;
+        const dealName = p.deal.title || text("Ficha", "Deal");
+        const dealLabel = text(`Abrir ficha: ${dealName}`, `Open deal: ${dealName}`);
         const links = h("div", { class: "d3-links" },
-          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, text(`Abrir ficha: ${p.deal.title}`, `Open deal: ${p.deal.title}`)),
+          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}`, title: dealLabel, "aria-label": dealLabel }, dealName),
           talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },
