@@ -18,6 +18,8 @@ function paint() {
   if (recorded) recorded.textContent = text("Resposta gravada, sem IA", "Recorded reply, no AI");
   const langNav = document.querySelector(".crm-lang");
   if (langNav) langNav.setAttribute("aria-label", text("Idioma", "Language"));
+  const mainNav = document.querySelector("#crm-nav");
+  if (mainNav) mainNav.setAttribute("aria-label", text("Principal", "Main"));
   if (last && note) note.textContent = text(last[0], last[1]);
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === getLanguage()));

@@ -65,15 +65,17 @@ function proof(body, quote) {
 }
 
 function nav(view) {
-  const bar = el("div", "cx-replay-nav");
-  bar.setAttribute("role", "navigation");
+  const slot = document.getElementById("crm-nav");
+  const bar = slot ?? el("div", "cx-replay-nav");
+  bar.replaceChildren();
+  if (!slot) bar.setAttribute("role", "navigation");
   for (const item of view.nav) {
     const tab = el("span", "cx-replay-tab");
     tab.textContent = item.label;
     if (item.current) tab.setAttribute("aria-current", "page");
     bar.append(tab);
   }
-  return bar;
+  return slot ? null : bar;
 }
 
 function board(view) {
@@ -162,7 +164,7 @@ function conversation(view, index, open, draw) {
     block.dataset.author = message.kind || "customer";
     if (message.changed) block.dataset.changed = "true";
     const who = el("p", "cx-replay-who");
-    who.textContent = message.recorded ? `${message.author} · ${view.recorded}` : message.author;
+    who.textContent = message.author;
     const body = el("p");
     body.textContent = message.body;
     block.append(who, body);
@@ -283,6 +285,7 @@ export function mountReplay(root, recording) {
       ? document.activeElement?.dataset?.replay
       : null;
     root.replaceChildren();
+    root.classList.toggle("cx-replay-docked", Boolean(document.getElementById("crm-nav")));
 
     if (!document.getElementById("fiction") || !document.getElementById("recorded")) {
       const notes = el("div", "cx-replay-notes");
@@ -299,7 +302,8 @@ export function mountReplay(root, recording) {
     live.setAttribute("aria-live", "polite");
     live.textContent = `${view.position} · ${view.title} · ${view.change}`;
     root.append(live);
-    root.append(nav(view));
+    const tabs = nav(view);
+    if (tabs) root.append(tabs);
 
     const stage = el("div", "cx-replay-stage");
     stage.dataset.screen = view.screen;

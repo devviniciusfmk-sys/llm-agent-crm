@@ -99,6 +99,34 @@ test("the player does not fetch, ask for a password, or accept typed text", () =
   assert.match(css, /#1464BD/);
 });
 
+test("the changed card leads its column and the count stays whole", () => {
+  const file = recording();
+  const current = file.steps[0].state.deal.deal;
+  const other = {
+    ...current,
+    id: 2,
+    title: "Outro",
+    contact: { ...current.contact, id: 2, name: "Outro (DEMO)" },
+  };
+  const moved = { ...current, stage_id: 3 };
+  file.steps[5] = step("stage_changed", {
+    ...file.steps[4].state,
+    board: {
+      stages: [{
+        id: 3, key: "proposal", name: "Proposal", kind: "open", total_cents: 200,
+        deals: [other, moved],
+      }],
+      users: [],
+    },
+    deal: { deal: moved, events: [], tasks: [] },
+  });
+  const column = present(file, 5, "pt", stageName).stages.find((item) => item.focus);
+  assert.equal(column.deals[0].changed, true);
+  assert.equal(column.deals[0].name, "Pessoa (DEMO)");
+  assert.equal(column.deals[1].changed, false);
+  assert.equal(column.count, 2);
+});
+
 test("each step uses the app screen and the new message is the change", () => {
   const file = recording();
   assert.equal(present(file, 0, "pt", stageName).screen, "board");

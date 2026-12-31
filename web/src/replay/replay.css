@@ -1,4 +1,5 @@
 .cx-replay{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;flex:1 1 auto;min-height:0;height:auto;max-height:none;overflow:hidden;color:#112D30;background:#F2F5F4;font:15px/1.45 Inter,sans-serif}
+.cx-replay.cx-replay-docked{grid-template-rows:auto minmax(0,1fr) auto}
 .cx-replay-notes{display:flex;flex-wrap:wrap;gap:8px}
 .cx-replay-note{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#FFF0C8;color:#744500;font-weight:700;font-size:13px}
 .cx-replay-live{margin:0;padding:8px 16px 0;color:#506569}
@@ -21,7 +22,7 @@
 .cx-replay-col h2,.cx-replay-thread h2,.cx-replay-decision h2,.cx-replay-sim h2{margin:0;font-size:16px;font-weight:600}
 .cx-replay-count{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
 .cx-replay-total{margin:0;color:#506569;font-size:13px}
-.cx-replay-col ol,.cx-replay-list,.cx-replay-queue{list-style:none;margin:0;padding:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.cx-replay-col ol,.cx-replay-list,.cx-replay-queue{list-style:none;margin:0;padding:4px;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px}
 .cx-replay-deal,.cx-replay-decision,.cx-replay-list li,.cx-replay-queue li{background:#fff;border:1px solid #D5E0DE;border-radius:12px;padding:12px}
 .cx-replay-deal[data-changed="true"],.cx-replay-bubble[data-changed="true"],.cx-replay-decision{outline:2px solid #744500;outline-offset:2px}
 .cx-replay-deal[data-pending="true"]{border-left:4px solid #744500}
@@ -39,7 +40,7 @@
 .cx-replay-msgs{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:12px}
 .cx-replay-bubble{max-width:88%;padding:8px 12px;border-radius:14px;background:#fff;border:1px solid #D5E0DE}
 .cx-replay-bubble[data-author="customer"]{align-self:flex-start}
-.cx-replay-bubble[data-author="agent"]{align-self:flex-end;background:#FFF0C8}
+.cx-replay-bubble[data-author="agent"]{align-self:flex-end;background:#E5F4EF;color:#112D30}
 .cx-replay-bubble[data-author="user"]{align-self:flex-end;background:#006858;color:#fff}
 .cx-replay-bubble p{margin:0}
 .cx-replay-who{font-size:12px;font-weight:700}
