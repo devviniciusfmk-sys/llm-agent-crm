@@ -10,9 +10,14 @@
 .cx-replay-board,.cx-replay-chat,.cx-replay-approve{flex:1;min-width:0;min-height:0}
 .cx-replay-board{display:flex;gap:16px;overflow:hidden}
 .cx-replay-col{flex:1 1 0;max-width:332px;min-width:0;background:#E6EEEC;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
-.cx-replay-col header{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:4px solid #744500;padding-top:8px}
-.cx-replay-col[data-kind="won"] header{border-top-color:#005646}
-.cx-replay-col[data-kind="lost"] header{border-top-color:#9F2D2D}
+.cx-replay-col header{display:flex;align-items:center;gap:8px;border-top:0;padding-top:0}
+.cx-replay-mark{width:18px;height:18px;border-radius:50%;box-sizing:border-box;flex:none;border:1.75px solid currentColor;background:conic-gradient(from -90deg, currentColor var(--pie, 0%), #0000 0)}
+.cx-replay-col[data-stage="new"]{--pie:0%}.cx-replay-col[data-stage="new"] .cx-replay-mark{color:#506569}
+.cx-replay-col[data-stage="qualifying"]{--pie:25%}.cx-replay-col[data-stage="qualifying"] .cx-replay-mark{color:#006858}
+.cx-replay-col[data-stage="proposal"]{--pie:50%}.cx-replay-col[data-stage="proposal"] .cx-replay-mark{color:#1464BD}
+.cx-replay-col[data-stage="negotiation"]{--pie:75%}.cx-replay-col[data-stage="negotiation"] .cx-replay-mark{color:#744500}
+.cx-replay-col[data-stage="won"]{--pie:100%}.cx-replay-col[data-stage="won"] .cx-replay-mark{color:#006858}
+.cx-replay-col[data-stage="lost"]{--pie:0%}.cx-replay-col[data-stage="lost"] .cx-replay-mark{color:#9F2D2D}
 .cx-replay-col h2,.cx-replay-thread h2,.cx-replay-decision h2,.cx-replay-sim h2{margin:0;font-size:16px;font-weight:600}
 .cx-replay-count{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
 .cx-replay-total{margin:0;color:#506569;font-size:13px}

@@ -186,6 +186,7 @@ export function present(recording, index, lang, stageName) {
   const focusId = deal?.id ?? null;
   const shown = stages.map((item) => ({
     id: item.id,
+    key: item.key ?? "",
     name: stageName(item.key ?? "", item.name ?? ""),
     kind: item.kind ?? "open",
     count: (item.deals ?? []).length,

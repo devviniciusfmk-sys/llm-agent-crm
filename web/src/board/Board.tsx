@@ -26,20 +26,28 @@ function moreLabel(hidden: number): string {
   return text(`Ver mais ${hidden} negócios`, `Show ${hidden} more deals`);
 }
 
-const STAGE_ICON: Record<string, string> = {
-  new: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z",
-  qualifying: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 8v4.2l2.6 1.6",
-  proposal: "M7 3.5h6.2L18 8.2V20.5H7zM13.2 3.5V8.2H18",
-  negotiation: "M4.5 13.5l3.2-3.2a2.2 2.2 0 0 1 3.1 0L12.5 12l1.6-1.6a2.2 2.2 0 0 1 3.1 0l2.3 2.3",
-  won: "M6 12.5l3.8 3.8L18 8",
-  lost: "M8 8l8 8M16 8l-8 8",
-};
-const FALLBACK_ICON = "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z";
+function stageFill(key: string): number {
+  if (key === "qualifying") return 0.25;
+  if (key === "proposal") return 0.5;
+  if (key === "negotiation") return 0.75;
+  if (key === "won") return 1;
+  return 0;
+}
+
+function pie(fraction: number): string {
+  if (fraction >= 0.75) return "M12 12L12 5A7 7 0 0 1 19 12A7 7 0 0 1 12 19A7 7 0 0 1 5 12Z";
+  if (fraction >= 0.5) return "M12 12L12 5A7 7 0 0 1 19 12A7 7 0 0 1 12 19Z";
+  return "M12 12L12 5A7 7 0 0 1 19 12Z";
+}
 
 function StageMark({ stageKey }: { stageKey: string }) {
+  const fill = stageFill(stageKey);
   return (
     <svg className="cx-stage-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d={STAGE_ICON[stageKey] ?? FALLBACK_ICON} />
+      <circle cx="12" cy="12" r="7" />
+      {fill === 1 && <circle cx="12" cy="12" r="7" fill="currentColor" stroke="none" />}
+      {fill > 0 && fill < 1 && <path d={pie(fill)} fill="currentColor" stroke="none" />}
+      {stageKey === "lost" && <path d="M9 9l6 6" />}
     </svg>
   );
 }
@@ -319,7 +327,7 @@ function StageColumnView({ stage, narrow, position, total, onPrev, onNext, deals
 }) {
   const title = stageName(stage.key, stage.name);
   return (
-    <section className="cx-col" data-kind={stage.kind} aria-labelledby={`st-${stage.id}`}>
+    <section className="cx-col" data-kind={stage.kind} data-stage={stage.key} aria-labelledby={`st-${stage.id}`}>
       <header className={narrow ? "cx-col-head-narrow" : undefined}>
         {narrow && (
           <button type="button" className="cx-stage-nav" aria-label={text("Etapa anterior", "Previous stage")} disabled={position <= 1} onClick={onPrev}>‹</button>

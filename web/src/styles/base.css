@@ -53,10 +53,7 @@ button,input,textarea{font:inherit;color:inherit}
 /* Board */
 .cx-board{display:flex;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s3);scroll-snap-type:x proximity}
 .cx-col{flex:0 0 var(--col-w);background:var(--paper-2);border-radius:var(--radius);padding:var(--s3);scroll-snap-align:start;display:flex;flex-direction:column;gap:var(--s2);max-height:calc(100vh - 150px)}
-.cx-col header{display:flex;justify-content:space-between;align-items:baseline;border-top:4px solid var(--line-strong);padding-top:var(--s2)}
-.cx-col[data-kind="won"] header{border-color:var(--pine-2)}
-.cx-col[data-kind="lost"] header{border-color:var(--clay)}
-.cx-col[data-kind="open"] header{border-color:var(--saffron)}
+.cx-col header{display:flex;justify-content:space-between;align-items:baseline;border-top:0;padding-top:0}
 .cx-col h2{font-size:16px}
 .cx-col-total{font-size:13px;color:var(--ink-2)}
 .cx-col ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s2);overflow-y:auto;min-height:48px}

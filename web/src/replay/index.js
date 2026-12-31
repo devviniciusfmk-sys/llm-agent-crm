@@ -87,15 +87,18 @@ function board(view) {
   for (const stage of view.stages) {
     const col = el("section", "cx-replay-col");
     col.dataset.kind = stage.kind || "open";
+    if (stage.key) col.dataset.stage = stage.key;
     if (stage.focus) col.dataset.focus = "true";
     const head = el("header", "cx-replay-col-head");
+    const mark = el("span", "cx-replay-mark");
+    mark.setAttribute("aria-hidden", "true");
     const title = document.createElement("h2");
     title.textContent = stage.name;
     const count = el("span", "cx-replay-count");
     count.textContent = String(stage.count);
     const total = el("p", "cx-replay-total");
     total.textContent = stage.total;
-    head.append(title, count);
+    head.append(mark, title, count);
     const list = document.createElement("ol");
     for (const card of stage.deals) {
       const item = document.createElement("li");
