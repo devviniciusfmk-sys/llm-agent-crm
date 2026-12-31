@@ -159,6 +159,14 @@ def next_reset(now: datetime, hour: int) -> datetime:
     return target if target > now else target + timedelta(days=1)
 
 
+def reset_hour(text: str) -> int:
+    """RESET_HOUR_UTC as an hour from 0 to 23, checked before anything is scheduled."""
+    digits = text.strip()
+    if not (digits.isascii() and digits.isdigit() and int(digits) <= 23):
+        raise SystemExit(f"RESET_HOUR_UTC must be a whole hour from 0 to 23, got {text!r}")
+    return int(digits)
+
+
 def main(argv: list[str]) -> None:
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -166,7 +174,7 @@ def main(argv: list[str]) -> None:
     if "--daily" not in argv:
         run(url, reset="--reset" in argv)
         return
-    hour = int(os.environ.get("RESET_HOUR_UTC", "6"))
+    hour = reset_hour(os.environ.get("RESET_HOUR_UTC", "6"))
     while True:
         now = datetime.now(UTC)
         time.sleep((next_reset(now, hour) - now).total_seconds())
