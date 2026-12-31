@@ -26,6 +26,8 @@
 @media (max-width:760px){
   .d3-split{grid-template-columns:minmax(0,1fr)}
   .d3-split[data-pane="list"]>.d3-decision,.d3-split[data-pane="detail"]>.d3-queue-list{display:none}
+  .d3-tabs.cx-actions{flex-wrap:nowrap;gap:0}
+  .d3-tabs .cx-btn{flex:1 1 0;min-width:0;padding:0 2px;font-size:13px;white-space:nowrap}
 }
 .d3-link{color:var(--pine);display:inline-flex;align-items:center;min-height:44px}
 .cx-proposal h2{font-size:18px}

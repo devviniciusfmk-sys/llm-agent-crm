@@ -13,12 +13,15 @@ export const dateTime = (iso) =>
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
   }).format(new Date(iso));
 
-/** Names for stage and user ids, from GET /api/board. */
+/** Names for stage and user ids, from GET /api/board. Translate at read time so PT/EN updates without a reload. */
 export function lookup(board) {
-  const stages = new Map(board.stages.map((s) => [s.id, stageName(s.key, s.name)]));
+  const stages = new Map(board.stages.map((s) => [s.id, s]));
   const users = new Map(board.users.map((u) => [u.id, u.name]));
   return {
-    stage: (id) => stages.get(id) ?? text(`etapa ${id}`, `stage ${id}`),
+    stage: (id) => {
+      const stage = stages.get(id);
+      return stage ? stageName(stage.key, stage.name) : text(`etapa ${id}`, `stage ${id}`);
+    },
     user: (id) => (id == null ? text("sem dono", "no owner") : users.get(id) ?? text(`pessoa ${id}`, `person ${id}`)),
   };
 }

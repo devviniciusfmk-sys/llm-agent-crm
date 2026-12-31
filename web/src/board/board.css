@@ -68,6 +68,17 @@
 .cx-more{
   width:100%;border:0;background:transparent;color:var(--pine);font-weight:700;padding:0 8px;
 }
+@media (max-width:760px){
+  /* Four cards plus Ver mais have to sit above the 72 px menu. The hint is not in that screen. */
+  .cx-touch-hint{display:none}
+  .cx-board-notes:not(:has(.cx-notice)){display:none}
+  .cx-main:has(.cx-board){padding-top:12px;padding-bottom:8px}
+  .cx-main:has(.cx-board) .cx-head{margin-bottom:8px}
+  .cx-board .cx-deal{position:relative;padding:8px 52px 8px 12px;gap:2px 8px;line-height:1.25}
+  .cx-board .cx-move{position:absolute;top:4px;right:4px}
+  .cx-board .cx-avatar{width:32px;height:32px;font-size:12px}
+  .cx-board .cx-deal-foot{margin-top:0}
+}
 @media (min-width:761px){
   .cx-board{gap:16px}
   .cx-board>.cx-col{flex-basis:332px}
