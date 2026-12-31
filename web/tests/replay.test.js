@@ -127,6 +127,41 @@ test("the changed card leads its column and the count stays whole", () => {
   assert.equal(column.count, 2);
 });
 
+test("stage_changed still leads when approval already has the new stage", () => {
+  const file = recording();
+  const current = file.steps[0].state.deal.deal;
+  const other = {
+    ...current,
+    id: 2,
+    title: "Outro",
+    contact: { ...current.contact, id: 2, name: "Outro (DEMO)" },
+  };
+  const moved = { ...current, stage_id: 3 };
+  const board = {
+    stages: [{
+      id: 3, key: "proposal", name: "Proposal", kind: "open", total_cents: 200,
+      deals: [other, moved],
+    }],
+    users: [],
+  };
+  const state = {
+    ...file.steps[4].state,
+    board,
+    deal: { deal: moved, events: [], tasks: [] },
+  };
+  file.steps[4] = step("approval", state);
+  file.steps[5] = step("stage_changed", state);
+  const approved = present(file, 4, "pt", stageName);
+  assert.equal(approved.screen, "approval");
+  assert.equal(approved.card.stage, "stage:proposal:Proposal");
+  const column = present(file, 5, "pt", stageName).stages.find((item) => item.focus);
+  assert.equal(column.deals[0].changed, true);
+  assert.equal(column.deals[0].name, "Pessoa (DEMO)");
+  assert.equal(column.deals[1].name, "Outro (DEMO)");
+  assert.equal(column.deals[1].changed, false);
+  assert.equal(column.count, 2);
+});
+
 test("each step uses the app screen and the new message is the change", () => {
   const file = recording();
   assert.equal(present(file, 0, "pt", stageName).screen, "board");

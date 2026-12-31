@@ -208,7 +208,7 @@ export function present(recording, index, lang, stageName) {
       title: card.title ?? "",
       money: formatMoney(card.value_cents, card.currency || deal?.currency, lang),
       pending: Number(card.pending_proposals) > 0,
-      changed: card.id === focusId && (step.id === "initial" || step.id === "restart" || card.stage_id !== previousStage),
+      changed: card.id === focusId && (step.id === "initial" || step.id === "restart" || step.id === "stage_changed" || card.stage_id !== previousStage),
     })).sort((left, right) => Number(right.changed) - Number(left.changed)),
   }));
   if (!shown.some((item) => item.focus) && shown[0]) shown[0].focus = true;
