@@ -56,3 +56,20 @@ def test_the_scheduler_uses_the_hour(
         seed.main(["--daily"])
     assert used == [hour]
     assert calls == ["sleep"]
+
+
+def test_a_huge_bad_hour_is_refused_without_being_echoed(
+    monkeypatch: pytest.MonkeyPatch, calls: list[str]
+) -> None:
+    monkeypatch.setenv("RESET_HOUR_UTC", "9" * 5000)
+    with pytest.raises(SystemExit) as refused:
+        seed.main(["--daily"])
+    assert str(refused.value) == (
+        "RESET_HOUR_UTC must be a whole hour from 0 to 23, got 5000 characters"
+    )
+    assert calls == []
+
+
+def test_leading_zeros_do_not_count_towards_the_limit() -> None:
+    assert seed.reset_hour("0" * 5000 + "6") == 6
+    assert seed.reset_hour("0" * 5000) == 0

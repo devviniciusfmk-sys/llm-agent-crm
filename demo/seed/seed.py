@@ -162,9 +162,13 @@ def next_reset(now: datetime, hour: int) -> datetime:
 def reset_hour(text: str) -> int:
     """RESET_HOUR_UTC as an hour from 0 to 23, checked before anything is scheduled."""
     digits = text.strip()
-    if not (digits.isascii() and digits.isdigit() and int(digits) <= 23):
-        raise SystemExit(f"RESET_HOUR_UTC must be a whole hour from 0 to 23, got {text!r}")
-    return int(digits)
+    if digits.isascii() and digits.isdigit():
+        # int() refuses very long strings, leading zeros included.
+        number = digits.lstrip("0") or "0"
+        if len(number) <= 2 and int(number) <= 23:
+            return int(number)
+    shown = repr(text) if len(text) <= 20 else f"{len(text)} characters"
+    raise SystemExit(f"RESET_HOUR_UTC must be a whole hour from 0 to 23, got {shown}")
 
 
 def main(argv: list[str]) -> None:
