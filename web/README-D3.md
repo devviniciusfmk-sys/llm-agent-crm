@@ -10,6 +10,4 @@ For the integrator
 - The router (`main.tsx`) and toolchain come from D1; this branch does not have them until D1 is merged.
 - `app/main.py` serves `index.html` only at `/`: every path above needs the SPA fallback, query string kept.
 - The D1 board does not open the card yet: `<Board onOpenDeal={(d) => location.assign(`/ficha?id=${d.id}`)} />`.
-- `Shell` has no links to `/painel`, `/ficha` or `/entrar`. The navigation needs them as direct `<a>` children of
-  `extra` (Painel, Ficha, Entrar), with `aria-current="page"` on the open one (`current` only knows
-  board, chats and approvals). Up to 760 px the bar is a 3-column grid, so six links make two rows.
+- The bar is only Quadro, Conversas and Aprovações, one row down to 760 px. Painel and Sair are in the account menu. Entrar shows only when signed out. Ficha opens from a deal, not from the bar.

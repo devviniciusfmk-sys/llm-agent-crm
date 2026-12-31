@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sol do Pampa · CRM</title>
+  <style>
+    @font-face{font-family:Inter;font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/Inter-Regular.otf") format("opentype")}
+    @font-face{font-family:Inter;font-weight:600;font-style:normal;font-display:swap;src:url("/fonts/Inter-SemiBold.otf") format("opentype")}
+    @font-face{font-family:Inter;font-weight:700;font-style:normal;font-display:swap;src:url("/fonts/Inter-Bold.otf") format("opentype")}
+    body{margin:0;background:#F2F5F4;color:#112D30;font:16px/1.45 Inter,sans-serif}
+    header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#103536;color:#fff;padding:8px 16px;min-height:64px}
+    header strong{font-weight:600}
+    .marks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .pill{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#FFF0C8;color:#744500;font-weight:700;font-size:13px}
+    #recorded[hidden]{display:none}
+    nav{display:flex;gap:4px}
+    nav button{min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+    nav button[aria-pressed="true"]{background:#fff;color:#103536}
+    #note{margin:16px;color:#506569}
+    #replay{margin:0 16px 16px}
+    :focus-visible{outline:2px solid #1464BD;outline-offset:2px}
+    header :focus-visible{outline-color:#fff}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Sol do Pampa</strong>
+    <div class="marks">
+      <span class="pill" id="fiction">Dados fictícios</span>
+      <span class="pill" id="recorded" hidden>Resposta gravada, sem IA</span>
+    </div>
+    <nav aria-label="Idioma">
+      <button type="button" data-lang="pt" aria-pressed="true">PT</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </nav>
+  </header>
+  <p id="note" role="status"></p>
+  <div id="replay"></div>
+  <script type="module" src="./entry.js"></script>
+</body>
+</html>

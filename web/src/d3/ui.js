@@ -1,4 +1,5 @@
 // Small DOM helpers and the load / error / signed-out cycle shared by the D3 screens.
+import { text } from "../lib/i18n.js";
 import { errorText } from "./logic.js";
 
 export function h(tag, attrs = {}, ...children) {
@@ -31,18 +32,38 @@ export function screen(root, { title, api, load, draw }) {
   let seq = 0;
   let alive = true;
 
+  const sel = (key) => `[data-key="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(key) : key}"]`;
+
+  function snapshot() {
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const values = [...root.querySelectorAll("input, textarea")].filter((el) => el.dataset.key).map((el) => [el.dataset.key, el.value]);
+    return { key: active?.dataset.key, start: active?.selectionStart, end: active?.selectionEnd, values };
+  }
+
+  function restore(snap) {
+    for (const [key, value] of snap.values) {
+      const el = root.querySelector(sel(key));
+      if (el && "value" in el) el.value = value;
+    }
+    if (!snap.key) return;
+    const next = root.querySelector(`${sel(snap.key)}:not(:disabled)`) ?? root.querySelector('[data-key="title"]');
+    next?.focus({ preventScroll: true });
+    if (snap.start != null && next?.setSelectionRange) {
+      try { next.setSelectionRange(snap.start, snap.end ?? snap.start); } catch { /* not a text field */ }
+    }
+  }
+
   function render() {
     if (!alive) return;
-    const active = root.contains(document.activeElement) ? document.activeElement : null;
-    const key = active?.dataset.key;
-    const caret = active?.selectionStart;
+    const snap = snapshot();
+    const heading = typeof title === "function" ? title() : title;
     let body;
     if (state.status === "loading") {
-      body = [head(title), h("span", { class: "cx-skeleton", role: "status", "aria-label": "Carregando" })];
+      body = [head(heading), h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })];
     } else if (state.status === "signed-out") {
-      body = [head(title), notice("Sua sessão terminou.", "warn", h("a", { class: "cx-btn", href: "/entrar" }, "Entrar"))];
+      body = [head(heading), notice(text("Sua sessão terminou.", "Your session ended."), "warn", h("a", { class: "cx-btn", href: "/entrar" }, text("Entrar", "Sign in")))];
     } else if (state.status === "error") {
-      body = [head(title), notice(state.alert, "risk", button("Tentar de novo", { onclick: retry }))];
+      body = [head(heading), notice(state.alert, "risk", button(text("Tentar de novo", "Try again"), { onclick: retry }))];
     } else {
       body = [
         ...draw(state, actions),
@@ -51,12 +72,7 @@ export function screen(root, { title, api, load, draw }) {
       ];
     }
     root.replaceChildren(...body.filter(Boolean));
-    if (key) {
-      // The control may be gone after a decision: the title keeps keyboard users on the screen.
-      const next = root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('[data-key="title"]');
-      next?.focus({ preventScroll: true });
-      if (caret != null && next?.setSelectionRange && next.type === "text") next.setSelectionRange(caret, caret);
-    }
+    restore(snap);
     if (state.alert) root.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
   }
 
@@ -111,7 +127,9 @@ export function screen(root, { title, api, load, draw }) {
 
   const actions = { act, render, refresh, retry };
   const unsubscribe = api.subscribe?.(() => { if (!state.busy) refresh(); });
+  const onLang = () => render();
+  window.addEventListener("crm:languagechange", onLang);
   render();
   refresh();
-  return { state, ...actions, destroy: () => { alive = false; unsubscribe?.(); } };
+  return { state, ...actions, destroy: () => { alive = false; unsubscribe?.(); window.removeEventListener("crm:languagechange", onLang); } };
 }

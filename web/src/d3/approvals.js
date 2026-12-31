@@ -1,25 +1,29 @@
-// Approval queue: the agent suggests, a person decides, and an approval can be undone.
+// Approval queue: the list stays separate from the decision, and an approval can be undone.
+import { text } from "../lib/i18n.js";
 import { contactName } from "../conversations/logic.js";
 import { approvalEvent, describeSide, lookup } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
-const TABS = [["pending", "Pendentes"], ["approved", "Aprovadas"], ["rejected", "Recusadas"], ["expired", "Expiradas"]];
+const TABS = [["pending", "Pendentes", "Pending"], ["approved", "Aprovadas", "Approved"], ["rejected", "Recusadas", "Rejected"], ["expired", "Expiradas", "Expired"]];
 const EMPTY = {
-  pending: "Nada para aprovar agora.", approved: "Nenhuma proposta aprovada.",
-  rejected: "Nenhuma proposta recusada.", expired: "Nenhuma proposta expirada.",
+  pending: ["Nada para aprovar agora.", "Nothing to approve right now."],
+  approved: ["Nenhuma proposta aprovada.", "No approved proposals."],
+  rejected: ["Nenhuma proposta recusada.", "No rejected proposals."],
+  expired: ["Nenhuma proposta expirada.", "No expired proposals."],
 };
 
 function proof({ quote, body }) {
-  const i = body.indexOf(quote);
+  const i = quote ? body.indexOf(quote) : -1;
   return h("blockquote", { class: "cx-proof" },
-    i < 0 ? body : [body.slice(0, i), h("mark", {}, quote), body.slice(i + quote.length)],
-    h("footer", {}, "Trecho da mensagem do cliente"));
+    h("footer", {}, text("Trecho da mensagem do cliente", "Excerpt from the customer's message")),
+    i < 0 ? body : [body.slice(0, i), h("mark", {}, quote), body.slice(i + quote.length)]);
 }
 
 export function mountApprovals(root, api) {
   let tab = "pending";
+  let selectedId = null;
   return screen(root, {
-    title: "Aprovações",
+    title: () => text("Aprovações", "Approvals"),
     api,
     async load() {
       const status = tab;
@@ -27,7 +31,6 @@ export function mountApprovals(root, api) {
       const history = {};
       if (status === "approved") {
         const ids = [...new Set(proposals.map((p) => p.deal.id))];
-        // An archived card answers 404: it just has nothing to undo. Any other failure must show.
         const details = await Promise.all(ids.map((id) => api.dealDetail(id).catch((err) => {
           if (err?.status !== 404) throw err;
           return { events: [] };
@@ -39,45 +42,62 @@ export function mountApprovals(root, api) {
     draw(state, { act, render, refresh }) {
       const { status, proposals, names, history } = state.data;
       const busy = state.busy !== null;
-      const tabs = h("div", { class: "cx-actions d3-tabs", role: "group", "aria-label": "Situação" },
-        TABS.map(([id, label]) => button(label, {
+      const current = proposals.find((p) => p.id === selectedId) ?? proposals[0] ?? null;
+      const tabs = h("div", { class: "cx-actions d3-tabs", role: "group", "aria-label": text("Situação", "Status") },
+        TABS.map(([id, pt, en]) => button(text(pt, en), {
           "data-key": `tab-${id}`, "aria-pressed": String(tab === id), disabled: busy,
-          "data-variant": tab === id ? "primary" : null,
-          onclick: () => { tab = id; render(); refresh(); },
+          onclick: () => { tab = id; selectedId = null; render(); refresh(); },
         })));
 
-      const card = (p) => {
+      const row = (p) => {
+        const name = contactName(p.deal.contact);
+        return h("button", {
+          type: "button", class: "d3-pick", "data-key": `pick-${p.id}`,
+          "aria-current": current && p.id === current.id ? "true" : "false",
+          disabled: busy,
+          onclick: () => { selectedId = p.id; render(); },
+        }, h("strong", {}, name), h("span", {}, p.deal.title), h("span", {}, describeSide(p.after, names, p.deal.currency)));
+      };
+
+      const detail = (p) => {
+        if (!p) return h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]));
         const name = contactName(p.deal.contact);
         const { event, undone } = status === "approved" ? approvalEvent(history[p.deal.id] ?? [], p.id) : {};
-        const label = undone ? badge("Desfeita")
-          : p.status === "pending" ? badge("Agente sugere", "agent")
-          : p.status === "approved" ? badge("Aprovada", "ok")
-          : p.status === "rejected" ? badge("Recusada", "risk")
-          : badge("Expirada: o negócio mudou");
-        const decide = (verb, done) => () => act(`${verb}-${p.id}`, () => api[verb](p.id), done);
-        return h("article", { class: "cx-proposal", "data-status": p.status, "aria-label": `Proposta para ${name}` },
-          h("h2", {}, name, " ", label),
-          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, `Abrir ficha: ${p.deal.title}`),
+        const stateLabel = undone ? badge(text("Desfeita", "Undone"))
+          : p.status === "pending" ? badge(text("Agente sugere", "Agent suggests"), "agent")
+          : p.status === "approved" ? badge(text("Aprovada", "Approved"), "ok")
+          : p.status === "rejected" ? badge(text("Recusada", "Rejected"), "risk")
+          : badge(text("Expirada: o negócio mudou", "Expired: the deal changed"));
+        const stageMove = p.before && "stage_id" in p.before || p.after && "stage_id" in p.after;
+        const decide = (verb, done) => () => {
+          if (busy) return;
+          act(`${verb}-${p.id}`, () => api[verb](p.id), done);
+        };
+        return h("article", { class: "d3-decision", "data-status": p.status, "aria-label": text(`Proposta para ${name}`, `Proposal for ${name}`) },
+          h("h2", {}, name, " ", stateLabel),
+          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, text(`Abrir ficha: ${p.deal.title}`, `Open deal: ${p.deal.title}`)),
+          p.deal.conversation_id != null && h("a", { class: "d3-link", href: "/conversas" }, text("Abrir conversa", "Open conversation")),
+          h("p", {}, stageMove ? text("Mover para", "Move to") : text("Mudança", "Change")),
           h("div", { class: "cx-diff" },
             h("div", {}, describeSide(p.before, names, p.deal.currency)),
-            h("span", { "aria-label": "passa para" }, "→"),
+            h("span", { "aria-label": text("passa para", "changes to") }, "→"),
             h("div", {}, describeSide(p.after, names, p.deal.currency))),
           proof(p.evidence),
           p.status === "pending" && h("div", { class: "cx-actions" },
-            button("Aprovar", { "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", `Proposta de ${name} aprovada.`) }),
-            button("Recusar", { "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", `Proposta de ${name} recusada.`) })),
+            button(text("Recusar", "Reject"), { "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", text(`Proposta de ${name} recusada.`, `Proposal for ${name} rejected.`)) }),
+            button(text("Aprovar", "Approve"), { "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", text(`Proposta de ${name} aprovada.`, `Proposal for ${name} approved.`)) })),
           event?.can_undo && h("div", { class: "cx-actions" },
-            button("Desfazer", { "data-key": `undo-${p.id}`, disabled: busy, onclick: () => act(`undo-${p.id}`, () => api.undo(event.id), `Mudança de ${name} desfeita.`) })));
+            button(text("Desfazer", "Undo"), { "data-key": `undo-${p.id}`, disabled: busy, onclick: () => act(`undo-${p.id}`, () => api.undo(event.id), text(`Mudança de ${name} desfeita.`, `Change for ${name} undone.`)) })));
       };
 
       return [
-        head("Aprovações"),
+        head(text("Aprovações", "Approvals")),
         tabs,
         status !== tab
-          ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": "Carregando" })
-          : proposals.length
-          ? h("div", { class: "cx-queue" }, proposals.map(card))
-          : h("p", { class: "cx-empty" }, EMPTY[status]),
+          ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })
+          : h("div", { class: "d3-split" },
+              h("div", { class: "d3-queue-list" }, proposals.length ? proposals.map(row) : h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]))),
+              detail(current)),
       ];
     },
   });

@@ -3,21 +3,28 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-ui)}
 h1,h2,h3{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em;margin:0}
 button,input,textarea{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:var(--radius-sm)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cx-num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 .cx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
-/* Shell */
-.cx-shell{display:grid;grid-template-columns:208px 1fr;min-height:100vh}
-.cx-nav{background:var(--pine);color:var(--on-pine-soft);padding:var(--s5) var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
-.cx-brand{font-family:var(--font-display);font-size:20px;padding:0 var(--s3) var(--s4)}
-.cx-brand small{display:block;font:12px var(--font-ui);opacity:.7}
-.cx-nav a{display:flex;gap:var(--s2);align-items:center;color:inherit;text-decoration:none;padding:10px var(--s3);border-radius:var(--radius-sm);min-height:44px}
-.cx-nav a[aria-current="page"]{background:color-mix(in srgb,var(--on-pine) 14%,transparent);box-shadow:inset 3px 0 0 var(--saffron)}
-.cx-nav a:hover{background:color-mix(in srgb,var(--on-pine) 8%,transparent)}
-/* The blue ring is too faint on pine; drawn inside so the screen edge does not cut it. */
-.cx-nav :focus-visible{outline-color:var(--saffron);outline-offset:-3px}
-.cx-main{padding:var(--s5);min-width:0}
+/* Shell: one dark bar. Up to 760 px the three links drop to a single 72 px row. */
+.cx-shell{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"brand nav tools" "main main main";min-height:100vh;min-height:100dvh;background:var(--bar);color:#fff}
+.cx-brand{grid-area:brand;display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4);font-weight:600;min-height:64px}
+.cx-brand svg{flex:none}
+.cx-nav{grid-area:nav;display:flex;align-items:stretch;gap:4px;min-width:0}
+.cx-nav a{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;padding:0 12px;min-height:44px;border-radius:var(--radius-sm);font-weight:600}
+.cx-nav a[aria-current="page"]{box-shadow:inset 0 -3px 0 #b7e4c7}
+.cx-nav a:hover{background:color-mix(in srgb,#fff 8%,transparent)}
+.cx-tools{grid-area:tools;display:flex;align-items:center;gap:var(--s2);padding-right:var(--s3)}
+.cx-tools :focus-visible,.cx-brand :focus-visible,.cx-nav :focus-visible{outline-color:#fff}
+.cx-lang{display:flex;gap:2px}
+.cx-lang button,.cx-account button,.cx-account-link{min-width:44px;min-height:44px;border:0;border-radius:var(--radius-sm);background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;padding:0 10px}
+.cx-lang button[aria-pressed="true"]{background:#fff;color:var(--bar)}
+.cx-account{position:relative}
+.cx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);color:var(--ink);min-width:200px;border-radius:var(--radius);box-shadow:var(--shadow-2);display:grid;padding:var(--s2)}
+.cx-menu a,.cx-menu button{min-height:44px;color:var(--ink);background:transparent;border:0;text-align:left;text-decoration:none;font:inherit;font-weight:600;padding:0 var(--s3);border-radius:var(--radius-sm);cursor:pointer}
+.cx-count{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--saffron-wash);color:var(--saffron-ink);font-size:12px;font-weight:700;display:inline-grid;place-items:center}
+.cx-main{grid-area:main;background:var(--paper);color:var(--ink);padding:var(--s5);min-width:0;overflow:auto}
 .cx-head{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:baseline;justify-content:space-between;margin-bottom:var(--s4)}
 .cx-head h1{font-size:28px}
 .cx-sub{color:var(--ink-2)}
@@ -39,7 +46,7 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-badge[data-tone="risk"]{background:var(--clay-wash);color:var(--clay-ink)}
 
 /* Avatar */
-.cx-avatar{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:var(--pine-wash);color:var(--pine);font-weight:700;font-size:12px;flex:none}
+.cx-avatar{width:36px;height:36px;border-radius:50%;display:inline-grid;place-items:center;background:#d7ebe4;color:var(--ink);font-weight:700;font-size:13px;flex:none}
 .cx-avatar[data-agent]{background:var(--saffron);color:var(--ink)}
 
 /* Board */
@@ -53,6 +60,7 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-col-total{font-size:13px;color:var(--ink-2)}
 .cx-col ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s2);overflow-y:auto;min-height:48px}
 .cx-deal{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3);box-shadow:var(--shadow-1);display:grid;gap:6px;cursor:grab}
+.cx-deal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s2)}
 .cx-deal:hover{border-color:var(--line-strong)}
 .cx-deal[data-dragging]{box-shadow:var(--shadow-2);transform:rotate(1.5deg);cursor:grabbing}
 .cx-deal h3{font-family:var(--font-ui);font-size:15px;font-weight:600}
@@ -73,12 +81,13 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-thread-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line)}
 .cx-msgs{flex:1;overflow:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s2);background:
   repeating-linear-gradient(135deg,transparent 0 22px,color-mix(in srgb,var(--pine) 3.5%,transparent) 22px 23px),var(--paper)}
-.cx-bubble{max-width:72%;padding:var(--s2) var(--s3);border-radius:14px;box-shadow:var(--shadow-1);background:var(--card)}
+.cx-bubble{max-width:72%;padding:var(--s2) var(--s3);border-radius:14px;box-shadow:var(--shadow-1);background:var(--card);font-size:16px}
 .cx-bubble[data-author="customer"]{align-self:flex-start;border-bottom-left-radius:4px}
 .cx-bubble[data-author="agent"]{align-self:flex-end;background:var(--saffron-wash);border-bottom-right-radius:4px}
 .cx-bubble[data-author="user"]{align-self:flex-end;background:var(--pine);color:var(--on-pine);border-bottom-right-radius:4px}
 .cx-bubble time{display:block;font-size:11px;opacity:.65;margin-top:2px}
-.cx-sources{margin-top:6px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,transparent);font-size:12px}
+.cx-sources{margin-top:6px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,transparent);font-size:13px}
+.cx-source-seal{min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:left}
 .cx-sources q{display:block;color:var(--ink-2)}
 .cx-bubble[data-author="user"] .cx-sources{border-top-color:color-mix(in srgb,var(--on-pine) 40%,transparent)}
 .cx-bubble[data-author="user"] .cx-sources q{color:var(--on-pine-soft)}
@@ -102,8 +111,8 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-actions{display:flex;gap:var(--s2);flex-wrap:wrap}
 
 /* "Move to" (keyboard and 360 px alternative to dragging) */
-.cx-move{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-2)}
-.cx-move select{flex:1;min-width:0;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--card);color:var(--ink);padding:0 var(--s2)}
+.cx-move{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);font-size:13px;color:var(--ink-2)}
+.cx-move button,.cx-move a,.cx-move select{min-width:44px;min-height:44px}
 
 /* States: loading, error, 409 conflict, opted out, recorded fallback */
 .cx-skeleton{display:block;min-height:88px;border-radius:var(--radius);background:linear-gradient(90deg,var(--paper-2) 25%,var(--card) 50%,var(--paper-2) 75%);background-size:200% 100%;border:1px solid var(--line);animation:cx-shimmer 1.4s linear infinite}
@@ -115,28 +124,21 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-proposal[data-status="rejected"]{border-top-color:var(--clay)}
 .cx-proposal[data-status="expired"] .cx-badge{background:var(--card)}
 .cx-proposal[data-status="expired"]{border-top-color:var(--line-strong);background:var(--paper-2);box-shadow:none}
-.cx-demo{display:inline-block;margin-left:var(--s2);padding:1px 6px;border-radius:4px;background:var(--saffron);color:var(--ink);font:700 11px var(--font-ui);letter-spacing:.06em;vertical-align:middle}
-.cx-nav-extra{display:flex;flex-direction:column;gap:var(--s2);margin-top:auto}
-
-/* 360 px */
+.cx-demo{display:inline-flex;align-items:center;min-height:22px;margin-left:var(--s2);padding:0 6px;border-radius:4px;background:var(--saffron-wash);color:var(--saffron-ink);font:700 11px/1 var(--font-ui);letter-spacing:.06em}
+/* 360 px: brand and account stay on top. Exactly three links, one row, 72 px plus the safe area. */
 @media (max-width:760px){
-  .cx-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto}
-  html{scroll-padding:36px 0 120px}
-  /* Three links per row: the D3 links wrap to a second row instead of squeezing. */
-  .cx-nav{order:2;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0;position:sticky;bottom:0}
-  /* A thin top bar holds the DEMO mark, so it never sits on top of a button. */
-  .cx-brand{position:fixed;top:0;left:0;right:0;height:28px;display:flex;align-items:center;justify-content:flex-end;padding:0 var(--s3);background:var(--paper);font-size:0;z-index:2}
-  .cx-brand small{display:none}
-  .cx-demo{margin:0;font-size:11px}
-  .cx-nav-extra{display:contents}
-  .cx-nav a{min-width:0;padding:10px 2px;justify-content:center;flex-direction:column;gap:0;font-size:12px;border-radius:0}
-  .cx-nav a[aria-current="page"]{box-shadow:inset 0 3px 0 var(--saffron)}
-  .cx-main{padding:36px var(--s3) var(--s3)}
+  .cx-shell{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"brand tools" "main main" "nav nav"}
+  html{scroll-padding:16px 0 calc(72px + env(safe-area-inset-bottom))}
+  .cx-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);color:var(--ink);min-height:calc(72px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);border-top:1px solid var(--line)}
+  .cx-nav :focus-visible{outline-color:var(--focus)}
+  .cx-nav a{min-width:0;padding:8px 2px;justify-content:center;flex-direction:column;gap:2px;font-size:12px;border-radius:0}
+  .cx-nav a[aria-current="page"]{box-shadow:inset 0 3px 0 var(--pine);color:var(--pine)}
+  .cx-main{padding:var(--s4) var(--s3)}
   .cx-head h1{font-size:22px}
   .cx-col{flex-basis:84vw;max-height:none}
   .cx-chat{grid-template-columns:minmax(0,1fr);height:auto}
   .cx-list{max-height:220px}
   .cx-msgs{min-height:320px}
-  .cx-bubble{max-width:88%}
+  .cx-bubble{max-width:88%;font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

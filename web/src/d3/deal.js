@@ -1,6 +1,7 @@
 // Contact card: who, the deal, follow-up tasks and the history with undo.
+import { text as label } from "../lib/i18n.js";
 import { contactName } from "../conversations/logic.js";
-import { dateTime, describeEvent, lookup, money, toIso } from "./logic.js";
+import { dateTime, describeEvent, lookup, money, quoteForEvent, toIso } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
 export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
@@ -8,20 +9,28 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
   let confirming = null; // undoing "created" archives the card, so it asks twice
 
   return screen(root, {
-    title: id ? "Ficha" : "Fichas",
+    title: () => (id ? label("Ficha", "Deal") : label("Fichas", "Deals")),
     api,
     async load() {
       const board = await api.board();
-      if (!id) return { board };
+      if (!id) return { board, quotes: [] };
       try {
-        return { board, detail: await api.dealDetail(id) };
+        const detail = await api.dealDetail(id);
+        let quotes = null;
+        try {
+          const approved = await api.listProposals("approved");
+          quotes = Array.isArray(approved) ? approved : [];
+        } catch {
+          quotes = null;
+        }
+        return { board, detail, quotes };
       } catch (err) {
         if (err?.status !== 404) throw err;
-        return { board, gone: true };
+        return { board, gone: true, quotes: [] };
       }
     },
     draw(state, { act, render }) {
-      const { board, detail, gone } = state.data;
+      const { board, detail, gone, quotes } = state.data;
       const names = lookup(board);
       const busy = state.busy !== null;
       if (!id) {
@@ -87,13 +96,15 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
       const history = h("section", { class: "d3-panel", "aria-label": "Histórico" },
         h("h2", {}, "Histórico"),
         h("ol", { class: "d3-items" }, [...events].reverse().map((event) => {
-          const text = describeEvent(event, names, deal.currency);
+          const told = describeEvent(event, names, deal.currency);
+          const quote = quotes == null ? "" : quoteForEvent(event, quotes, deal.id);
           return h("li", {},
             h("div", {},
-              h("strong", {}, text.title), " ", event.actor === "agent" && badge("Agente", "agent"), text.approved && badge("Aprovado", "ok"),
-              text.detail && h("p", {}, text.detail),
-              h("small", {}, `${text.who} · ${dateTime(event.created_at)}`)),
-            event.can_undo && button(confirming === event.id ? "Confirmar: tirar do quadro" : "Desfazer", {
+              h("strong", {}, told.title), " ", event.actor === "agent" && badge(label("Agente", "Agent"), "agent"), told.approved && badge(label("Aprovado", "Approved"), "ok"),
+              told.detail && h("p", {}, told.detail),
+              quote && h("blockquote", { class: "cx-proof" }, h("p", {}, quote)),
+              h("small", {}, `${told.who} · ${dateTime(event.created_at)}`)),
+            event.can_undo && button(confirming === event.id ? label("Confirmar: tirar do quadro", "Confirm: remove from the board") : label("Desfazer", "Undo"), {
               "data-key": `undo-${event.id}`, disabled: busy,
               "data-variant": confirming === event.id ? "danger" : null, onclick: () => undo(event),
             }));

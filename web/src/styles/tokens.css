@@ -1,37 +1,41 @@
-/* D0 design tokens. "Pampa": warm paper, deep pine ink, saffron signal, clay for risk.
-   Everything else in web/ should use these variables, never raw colours. */
+/* D0 tokens. Inter is the local OFL face in web/public/fonts. Use variables, not raw colours. */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/Inter-Regular.otf") format("opentype")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/Inter-Medium.otf") format("opentype")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/Inter-SemiBold.otf") format("opentype")}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/Inter-Bold.otf") format("opentype")}
 :root {
-  --paper: #f6f1e7;        /* app background */
-  --paper-2: #efe8d8;      /* column / sunken surface */
-  --card: #fffdf8;         /* raised surface */
-  --line: #ddd3bd;         /* hairlines */
-  --line-strong: #bfb294;
-  --ink: #1f2a24;          /* text */
-  --ink-2: #4d5a51;        /* secondary text */
-  --ink-3: #5c675f;        /* hints, AA on --paper and --paper-2 */
-  --pine: #1f4d3a;         /* primary */
-  --pine-2: #2d6a50;
-  --pine-wash: #dfeadf;
-  --saffron: #e0a526;      /* attention, agent signal */
-  --saffron-wash: #faedc8;
-  --clay: #b5482d;         /* danger, lost, stale */
-  --clay-wash: #f5dcd3;
-  --sky: #2f6f8f;          /* info, human mode */
-  --sky-wash: #d9e9f1;
-  --focus: #0b5cff;
-  --on-pine: #ffffff;      /* text on pine */
-  --on-pine-soft: #eef3ea;
-  --saffron-ink: #6b4a00;  /* text on the matching wash */
+  --paper: #f2f5f4;
+  --paper-2: #e6eeec;
+  --card: #ffffff;
+  --line: #d5e0de;
+  --line-strong: #b7c7c4;
+  --ink: #112d30;
+  --ink-2: #506569;
+  --ink-3: #506569;
+  --pine: #006858;
+  --pine-2: #005646;
+  --pine-wash: #e5f4ef;
+  --saffron: #744500;
+  --saffron-wash: #fff0c8;
+  --clay: #9f2d2d;
+  --clay-wash: #f8e4e4;
+  --sky: #174a63;
+  --sky-wash: #e4f0f6;
+  --focus: #1464bd;
+  --on-pine: #ffffff;
+  --on-pine-soft: #e7f3ef;
+  --saffron-ink: #744500;
   --sky-ink: #174a63;
-  --clay-ink: #8a3019;
-  --mark: #f3cf6b;         /* quoted evidence */
-  --radius: 10px;
-  --radius-sm: 6px;
-  --shadow-1: 0 1px 0 rgba(31,42,36,.06), 0 1px 3px rgba(31,42,36,.08);
-  --shadow-2: 0 8px 24px rgba(31,42,36,.16);
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-num: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --clay-ink: #8a2424;
+  --mark: #f3e2a2;
+  --bar: #103536;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-1: 0 1px 2px rgba(17,45,48,.06);
+  --shadow-2: 0 8px 24px rgba(17,45,48,.12);
+  --font-display: Inter, sans-serif;
+  --font-ui: Inter, sans-serif;
+  --font-num: Inter, sans-serif;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --col-w: 288px;
+  --col-w: 332px;
 }
