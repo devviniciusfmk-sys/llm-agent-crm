@@ -78,6 +78,7 @@ function makeDoc() {
 const MARINA = 'Oi, a garantia do painel cobre quantos anos?';
 
 test('shortcuts stay on the open contact and manual send keeps its own number', async () => {
+  setLanguage('pt');
   const { root, textOf } = makeDoc();
   const api = createFakeApi();
   const real = api.simulateMessage.bind(api);
@@ -96,7 +97,23 @@ test('shortcuts stay on the open contact and manual send keeps its own number', 
   };
 
   assert.equal(phone().value, '+55 53 99999-0000');
-  assert.equal(tap(), null);
+  const taps = () => root.querySelector('[data-key="taps"]');
+  assert.equal(textOf(taps()).includes('Enviar com um toque'), true);
+  assert.equal(textOf(tap()), 'Qual é a garantia dos painéis?');
+  assert.equal(textOf(root.querySelector('[data-key="tap-1"]')), 'Pode mandar a proposta, minha conta é 600 reais.');
+  assert.equal(textOf(root.querySelector('[data-key="tap-2"]')), 'quero falar com um atendente');
+  const demoClick = tap().listeners.click[0];
+  typePhone('+55 51 99000-0002');
+  assert.equal(tap(), null, 'leaving the demo number removes the walkthrough shortcuts');
+  await demoClick();
+  assert.equal(calls.length, 0, 'the demo shortcut does not send after the number changes');
+  typePhone('+55 53 99999-0000');
+  await tap().listeners.click[0]();
+  assert.deepEqual(calls.at(-1), {
+    phone: '+5553999990000',
+    body: 'Qual é a garantia dos painéis?',
+    name: 'Cliente DEMO',
+  });
 
   const draft = root.querySelector('[data-key="sim-body"]');
   draft.value = 'mensagem privada';
@@ -131,6 +148,7 @@ test('shortcuts stay on the open contact and manual send keeps its own number', 
   assert.equal(calls.length, sent, 'a shortcut from the previous conversation does not send');
 
   screen.destroy();
+  setLanguage('pt');
 });
 
 test('a long shortcut keeps the full line and the approval bar uses that conversation', async () => {

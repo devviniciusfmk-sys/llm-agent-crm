@@ -8,6 +8,13 @@ import {
 // Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
 const DEMO_PHONE = '+5553999990000';
 const DEMO_NAME = 'Cliente DEMO';
+// The three lines of the README walkthrough, the same ones drawn on the simulator.
+// They appear only while no conversation is open and the destination is still this number.
+const WALKTHROUGH_LINES = [
+  'Qual é a garantia dos painéis?',
+  'Pode mandar a proposta, minha conta é 600 reais.',
+  'quero falar com um atendente',
+];
 
 function el(doc, tag, attrs = {}, ...kids) {
   const n = doc.createElement(tag);
@@ -211,19 +218,9 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return state.list.find((item) => item.id === state.selected) ?? null;
   }
 
-  // A shortcut may leave only for the contact whose phone is the current destination.
+  // A shortcut may leave only for the lines currently offered for this destination.
   function shortcutAllowed(line) {
-    const conversation = selectedConversation();
-    if (!conversation || !samePhone(conversation.contact?.phone, state.sim.phone)) return false;
-    const seen = new Set();
-    for (const message of state.messages) {
-      if (message.direction !== 'in' || message.author !== 'customer') continue;
-      const body = String(message.body ?? '').trim();
-      if (!body || seen.has(body)) continue;
-      seen.add(body);
-      if (body === line) return true;
-    }
-    return false;
+    return oneTouchLines().includes(line);
   }
 
   function simulate(body = state.sim.body, fromShortcut = false) {
@@ -435,24 +432,30 @@ export async function mountConversations(root, api, { simulator = false, recorde
 
   function oneTouchLines() {
     const conversation = selectedConversation();
-    if (!conversation || !samePhone(conversation.contact?.phone, state.sim.phone)) return [];
-    const seen = new Set();
-    const lines = [];
-    for (const message of state.messages) {
-      if (message.direction !== 'in' || message.author !== 'customer') continue;
-      const body = String(message.body ?? '').trim();
-      if (!body || seen.has(body)) continue;
-      seen.add(body);
-      lines.push(body);
+    // An open conversation supplies its own customer lines, and only when the phones match.
+    if (conversation) {
+      if (!samePhone(conversation.contact?.phone, state.sim.phone)) return [];
+      const seen = new Set();
+      const lines = [];
+      for (const message of state.messages) {
+        if (message.direction !== 'in' || message.author !== 'customer') continue;
+        const body = String(message.body ?? '').trim();
+        if (!body || seen.has(body)) continue;
+        seen.add(body);
+        lines.push(body);
+      }
+      return lines;
     }
-    return lines;
+    // No conversation is open. The desktop simulator still offers the walkthrough on Cliente DEMO.
+    if (phoneForApi(state.sim.phone) !== DEMO_PHONE) return [];
+    return WALKTHROUGH_LINES.slice();
   }
 
   function tapsView() {
     const taps = oneTouchLines();
     if (!taps.length) return el(doc, 'div', { 'data-key': 'taps' });
     return el(doc, 'div', { class: 'cx-taps', 'data-key': 'taps' },
-      el(doc, 'p', {}, text('Enviar com um toque', 'Send with one tap')),
+      el(doc, 'p', { class: 'cx-taps-title' }, text('Enviar com um toque', 'Send with one tap')),
       ...taps.map((line, index) => el(doc, 'button', {
         type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
         onclick: () => {

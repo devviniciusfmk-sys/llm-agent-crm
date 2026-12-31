@@ -8,7 +8,8 @@
 .cx-phone{display:grid;gap:var(--s3);min-width:0}
 .cx-phone-top{display:grid;gap:2px;background:var(--pine);color:var(--on-pine);border-radius:var(--radius);padding:var(--s3)}
 .cx-phone-top .cx-demo{justify-self:start}
-.cx-taps{display:grid;gap:var(--s2)}
+.cx-taps{display:grid;gap:var(--s2);min-width:0}
+.cx-taps-title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
 .cx-tap{min-height:44px;width:100%;justify-content:flex-start;text-align:left;white-space:normal}
 .cx-icon-btn{min-width:44px;min-height:44px;padding:0}
 .cx-source{display:grid;gap:var(--s2)}
@@ -103,10 +104,11 @@
 }
 .cx-btn.cx-tap{
   display:flex;width:100%;max-width:100%;min-height:44px;height:auto;align-items:center;justify-content:space-between;
-  gap:8px;white-space:normal;text-align:left;overflow:visible;box-sizing:border-box
+  gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);
+  font-weight:500;white-space:normal;text-align:left;overflow:visible;box-sizing:border-box
 }
 .cx-tap-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
-.cx-tap-icon{flex:none}
+.cx-tap-icon{flex:none;color:var(--pine)}
 @media (min-width:761px){
   .cx-shell:has(.cx-chat){height:100vh;height:100dvh;min-height:0}
   .cx-main:has(.cx-chat){display:flex;flex-direction:column;min-height:0;overflow:hidden}
