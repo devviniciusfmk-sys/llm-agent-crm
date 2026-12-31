@@ -1,0 +1,21 @@
+{
+  "slug": "financiamento-residencial",
+  "title": "Financiamento residencial (DEMO Sol do Pampa)",
+  "lang": "pt",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Plano Pampa Residencial",
+          "body": "No plano Pampa Residencial a entrada mínima é de 10% e o prazo chega a 72 parcelas. A taxa fixa é de 1,49% ao mês. A análise do financiamento sai em 2 dias úteis."
+        },
+        {
+          "heading": "O que fica de fora",
+          "body": "O financiamento residencial não inclui conta de luz atrasada. Não existe abatimento para pagamento à vista."
+        }
+      ]
+    }
+  ]
+}

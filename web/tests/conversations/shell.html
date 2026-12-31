@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone layout inside the app shell</title>
+<pre id="out">running</pre>
+<script type="module">
+import { createFakeApi } from '../../src/conversations/fakeApi.js';
+import { mountConversations } from '../../src/conversations/view.js';
+
+const lines = [];
+const check = (name, cond) => lines.push(`${cond ? 'PASS' : 'FAIL'} ${name}`);
+async function until(fn) {
+  for (let i = 0; i < 50; i += 1) {
+    if (fn()) return true;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return false;
+}
+
+// The markup of Shell (src/components) with the extra links of src/main.tsx.
+const links = (names) => names.map((n) => `<a href="#">${n}</a>`).join('');
+const SHELL = `<div class="cx-shell"><nav class="cx-nav" aria-label="Principal">
+  <div class="cx-brand">Sol do Pampa<span class="cx-demo">DEMO</span><small>CRM</small></div>
+  ${links(['Quadro', 'Conversas', 'Aprovações'])}<div class="cx-nav-extra">${links(['Painel', 'Ficha', 'Entrar'])}</div>
+  </nav><main class="cx-main"><div id="screen"></div></main></div>`;
+
+// A long history, so the message list must scroll.
+function longApi() {
+  const api = createFakeApi();
+  const read = api.listMessages.bind(api);
+  api.listMessages = async (id, options) => {
+    const [first] = await read(id, options);
+    return Array.from({ length: 30 }, (_, i) => ({ ...first, id: i + 1, body: `Mensagem ${i + 1}` }));
+  };
+  return api;
+}
+
+async function open(width, height, id, options = {}) {
+  const f = document.createElement('iframe');
+  f.style.cssText = `width:${width}px;height:${height}px;border:0;display:block`;
+  document.body.append(f);
+  const doc = f.contentDocument;
+  doc.open();
+  doc.write('<!doctype html><meta charset="utf-8">');
+  doc.close();
+  await Promise.all(['styles/tokens.css', 'styles/base.css', 'conversations/conversations.css'].map((path) => new Promise((ok, no) => {
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL(`../../src/${path}`, location.href).href;
+    link.onload = ok;
+    link.onerror = no;
+    doc.head.append(link);
+  })));
+  doc.body.innerHTML = SHELL;
+  const screen = await mountConversations(doc.getElementById('screen'), longApi(), { simulator: true, ...options });
+  if (id) {
+    doc.querySelector(`[data-key="conv-${id}"]`).click();
+    await until(() => doc.querySelector('.cx-bubble'));
+  }
+  return { doc, win: f.contentWindow, screen };
+}
+
+const box = (doc, selector) => doc.querySelector(selector).getBoundingClientRect();
+// True when the whole control is on screen and nothing lies over its corners or middle.
+function uncovered(doc, selector) {
+  const node = doc.querySelector(selector);
+  const r = node.getBoundingClientRect();
+  const points = [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2], [r.left + 2, r.bottom - 2], [r.left + r.width / 2, r.top + r.height / 2]];
+  return r.height > 0 && points.every(([x, y]) => node.contains(doc.elementFromPoint(x, y)));
+}
+
+try {
+  for (const [id, label] of [[1, 'agent replying'], [2, 'window closed'], [3, 'opted out']]) {
+    for (const recordedReplies of [false, true]) {
+      const { doc } = await open(360, 740, id, { recordedReplies });
+      const name = `360x740, ${label}${recordedReplies ? ', warning' : ''}`;
+      const nav = box(doc, '.cx-nav').top;
+      check(`${name}: reply box clear of the menu (bottom ${Math.round(box(doc, '.cx-composer').bottom)}, menu ${Math.round(nav)})`,
+        uncovered(doc, '.cx-composer textarea') && uncovered(doc, '.cx-composer button') && box(doc, '.cx-composer').bottom <= nav);
+      const log = doc.querySelector('.cx-msgs');
+      check(`${name}: newest message in view (list ${log.clientHeight} px)`,
+        log.clientHeight >= 100 && doc.querySelector('.cx-bubble:last-child').getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom + 1);
+      check(`${name}: nothing overflows sideways`, doc.documentElement.scrollWidth <= 360);
+    }
+  }
+
+  const short = await open(360, 420, 1);
+  short.doc.querySelector('.cx-composer').scrollIntoView({ block: 'end' });
+  check('360x420: scrolling reaches the whole reply box', uncovered(short.doc, '.cx-composer textarea')
+    && box(short.doc, '.cx-composer').bottom <= box(short.doc, '.cx-nav').top + 1);
+
+  const back = await open(360, 740, 1);
+  back.doc.querySelector('[data-key="back"]').click();
+  check('360x740: the menu stays at the bottom on the list', Math.round(box(back.doc, '.cx-nav').bottom) === 740);
+
+  const wide = await open(1280, 740, 1);
+  check('1280: the panes keep their height', Math.round(box(wide.doc, '.cx-chat').height) === 740 - 130);
+} catch (error) {
+  lines.push(`FAIL exception ${error && error.stack ? error.stack : error}`);
+}
+const failed = lines.some((line) => line.startsWith('FAIL'));
+document.getElementById('out').textContent = `${failed ? 'FAILED' : 'OK'} ${lines.length}\n${lines.join('\n')}`;
+</script>

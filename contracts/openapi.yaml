@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: llm-agent-crm
+  version: 1.1.0-contract
+  description: |
+    Contract v1.1, 2026-12-29. Cookie session (HttpOnly, Secure, SameSite=Lax). Every write needs the
+    X-CSRF-Token header returned by /api/session. Sellers see their own deals and deals with no owner;
+    anything else is 404. A seller sees a conversation when they see a deal of that contact or are its
+    assignee. Managers see all. Money in cents, times in UTC ISO 8601.
+paths:
+  /health:
+    get: {operationId: health, security: [], responses: {'200': {description: Database and queue are reachable}, '503': {description: Not ready}}}
+  /webhook:
+    get:
+      operationId: verifyWebhook
+      security: []
+      description: Meta handshake. Echoes hub.challenge as plain text.
+      responses: {'200': {description: Challenge}, '403': {description: Wrong token}}
+    post:
+      operationId: receiveWebhook
+      security: []
+      description: Meta payload with X-Hub-Signature-256 over the raw body. Stores message and job in one transaction, never calls the LLM.
+      responses: {'200': {description: Stored or already known}, '401': {description: Bad signature}}
+  /simulator/messages:
+    post:
+      operationId: simulateMessage
+      description: Only when SIMULATOR=1. Builds a signed Meta payload and goes through the same code path as /webhook.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [body], anyOf: [{required: [phone]}, {required: [wa_user_id]}], properties: {phone: {type: string}, wa_user_id: {type: string}, name: {type: string}, body: {type: string, maxLength: 4096}, provider_message_id: {type: string}}}}}}
+      responses: {'202': {description: Accepted}, '404': {description: Simulator is off}}
+  /api/login:
+    post:
+      operationId: login
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [email, password], properties: {email: {type: string}, password: {type: string}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Session'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}
+  /api/logout:
+    post: {operationId: logout, responses: {'204': {description: Session deleted}}}
+  /api/session:
+    get: {operationId: session, responses: {'200': {$ref: '#/components/responses/Session'}, '401': {$ref: '#/components/responses/Error'}}}
+  /api/board:
+    get:
+      operationId: board
+      responses:
+        '200': {description: Stages in order with their deals in order, content: {application/json: {schema: {type: object, required: [stages, users], properties: {stages: {type: array, items: {$ref: '#/components/schemas/StageColumn'}}, users: {type: array, items: {$ref: '#/components/schemas/User'}}}}}}}
+  /api/deals:
+    post:
+      operationId: createDeal
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [contact_id, title], properties: {contact_id: {type: integer}, title: {type: string}, value_cents: {type: integer, minimum: 0}}}}}}
+      responses: {'201': {$ref: '#/components/responses/Deal'}, '422': {$ref: '#/components/responses/Error'}}
+  /api/deals/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: dealDetail
+      responses:
+        '200': {description: Deal with history and tasks, content: {application/json: {schema: {type: object, required: [deal, events, tasks], properties: {deal: {$ref: '#/components/schemas/Deal'}, events: {type: array, items: {$ref: '#/components/schemas/Event'}}, tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: editDeal
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: integer}, title: {type: string}, value_cents: {type: integer, minimum: 0}, owner_id: {type: [integer, 'null']}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Deal'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/deals/{id}/move:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: moveDeal
+      description: The client sends neighbours, not a number. The server computes the position inside the transaction.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [stage_id, version], properties: {stage_id: {type: integer}, version: {type: integer}, above_id: {type: [integer, 'null']}, below_id: {type: [integer, 'null']}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Deal'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/deals/{id}/archive:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: archiveDeal
+      description: Takes the deal off the board and expires its pending proposals. History stays.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: integer}}}}}}
+      responses: {'204': {description: Archived}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/events/{id}/undo:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: undoEvent
+      description: Only the last event of the deal. Creates a new event; never deletes. Already undone or not the last is 409.
+      responses: {'200': {$ref: '#/components/responses/Deal'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/proposals:
+    get:
+      operationId: listProposals
+      parameters: [{name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, expired], default: pending}}]
+      responses: {'200': {description: Newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Proposal'}}}}}}
+  /api/proposals/{id}/approve:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: approveProposal
+      description: Applies the change, writes the event and closes the proposal in one transaction. If the field it changes no longer equals "before", or the deal is archived, it becomes expired and returns 409. A repeated approve returns the same deal and applies nothing.
+      responses: {'200': {$ref: '#/components/responses/Deal'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/proposals/{id}/reject:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post: {operationId: rejectProposal, responses: {'204': {description: Rejected}, '409': {$ref: '#/components/responses/Conflict'}}}
+  /api/conversations:
+    get: {operationId: listConversations, responses: {'200': {description: Last message first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Conversation'}}}}}}}
+  /api/conversations/{id}/messages:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: listMessages
+      parameters: [{name: before, in: query, schema: {type: integer}}]
+      responses: {'200': {description: "Up to 50, oldest first", content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Message'}}}}}}
+    post:
+      operationId: sendMessage
+      description: A person replies. Needs mode=human. 409 when the 24h window is closed, the contact opted out, or mode is agent.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, minLength: 1, maxLength: 4096}}}}}}
+      responses: {'202': {description: Queued, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}, '409': {$ref: '#/components/responses/Error'}}
+  /api/conversations/{id}/mode:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    put:
+      operationId: setMode
+      description: human = take over, agent = give back.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [mode], properties: {mode: {type: string, enum: [agent, human]}}}}}}
+      responses: {'200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}}
+  /api/deals/{id}/tasks:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: createTask
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [title, due_at], properties: {title: {type: string}, due_at: {type: string, format: date-time}}}}}}
+      responses: {'201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}}
+  /api/tasks/{id}/done:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    put: {operationId: finishTask, responses: {'200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}}}
+  /api/metrics:
+    get:
+      operationId: metrics
+      responses:
+        '200': {description: Five numbers for the dashboard, content: {application/json: {schema: {type: object, required: [conversion_by_stage, idle_days_by_stage, median_first_reply_seconds, proposals_accepted_rate, outbound_service_messages_month], properties: {conversion_by_stage: {type: object, additionalProperties: {type: number}}, idle_days_by_stage: {type: object, additionalProperties: {type: number}}, median_first_reply_seconds: {type: [number, 'null']}, proposals_accepted_rate: {type: [number, 'null']}, outbound_service_messages_month: {type: integer}}}}}}
+  /api/stream:
+    get:
+      operationId: stream
+      description: "SSE. Events: deal.changed, proposal.changed, message.created, message.changed, conversation.changed. Source: LISTEN crm_events. Data is {id, version?}; the client refetches. Comment ping every 20 s. On reconnect the client refetches the board."
+      responses: {'200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}}
+components:
+  securitySchemes: {cookie: {type: apiKey, in: cookie, name: crm_session}}
+  parameters: {Id: {name: id, in: path, required: true, schema: {type: integer}}}
+  responses:
+    Session: {description: Current user, content: {application/json: {schema: {type: object, required: [user, csrf_token, recorded_replies], properties: {user: {$ref: '#/components/schemas/User'}, csrf_token: {type: string}, recorded_replies: {type: boolean}}}}}}
+    Deal: {description: The deal after the change, content: {application/json: {schema: {$ref: '#/components/schemas/Deal'}}}}
+    Error: {description: Error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    Forbidden: {description: "Only a manager changes the owner of a card. A seller may claim a card with no owner and undo that claim. Code: forbidden.", content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    Conflict: {description: "Someone changed it first. Carries the current deal so the screen can fix itself.", content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/Error'}, {type: object, properties: {current: {$ref: '#/components/schemas/Deal'}}}]}}}}
+  schemas:
+    Error: {type: object, required: [code, message], properties: {code: {type: string, examples: [stale_version, already_decided, window_closed, opted_out, agent_mode, forbidden]}, message: {type: string}}}
+    User: {type: object, required: [id, name, role], properties: {id: {type: integer}, name: {type: string}, role: {type: string, enum: [manager, seller]}}}
+    Contact: {type: object, required: [id, name, phone, opted_out], properties: {id: {type: integer}, name: {type: string}, phone: {type: [string, 'null']}, opted_out: {type: boolean}}}
+    Deal:
+      type: object
+      required: [id, title, value_cents, currency, stage_id, version, stage_entered_at, contact, owner_id, conversation_id, pending_proposals, next_task_due_at]
+      properties: {id: {type: integer}, title: {type: string}, value_cents: {type: integer}, currency: {type: string}, stage_id: {type: integer}, version: {type: integer}, stage_entered_at: {type: string, format: date-time}, contact: {$ref: '#/components/schemas/Contact'}, owner_id: {type: [integer, 'null']}, conversation_id: {type: [integer, 'null']}, pending_proposals: {type: integer}, next_task_due_at: {type: [string, 'null'], format: date-time}}
+    StageColumn: {type: object, required: [id, key, name, kind, total_cents, deals], properties: {id: {type: integer}, key: {type: string}, name: {type: string}, kind: {type: string, enum: [open, won, lost]}, total_cents: {type: integer}, deals: {type: array, items: {$ref: '#/components/schemas/Deal'}}}}
+    Event: {type: object, required: [id, actor, action, before, after, proposal_id, undoes_event_id, can_undo, created_at], properties: {id: {type: integer}, actor: {type: string, enum: [user, agent, system]}, user_name: {type: [string, 'null']}, action: {type: string}, before: {type: [object, 'null']}, after: {type: object}, proposal_id: {type: [integer, 'null']}, undoes_event_id: {type: [integer, 'null']}, can_undo: {type: boolean}, created_at: {type: string, format: date-time}}}
+    Proposal: {type: object, required: [id, deal, action, before, after, evidence, status, created_at], properties: {id: {type: integer}, deal: {$ref: '#/components/schemas/Deal'}, action: {type: string, enum: [move_stage, set_value, set_owner]}, before: {type: object}, after: {type: object}, evidence: {type: object, required: [message_id, quote, body], properties: {message_id: {type: integer}, quote: {type: string}, body: {type: string}}}, status: {type: string}, created_at: {type: string, format: date-time}}}
+    Conversation: {type: object, required: [id, contact, mode, assignee_id, window_open_until, last_message], properties: {id: {type: integer}, contact: {$ref: '#/components/schemas/Contact'}, mode: {type: string, enum: [agent, human]}, assignee_id: {type: [integer, 'null']}, window_open_until: {type: [string, 'null'], format: date-time}, last_message: {oneOf: [{$ref: '#/components/schemas/Message'}, {type: 'null'}]}}}
+    Message: {type: object, required: [id, direction, author, body, status, sources, created_at], properties: {id: {type: integer}, direction: {type: string, enum: [in, out]}, author: {type: string, enum: [customer, agent, user]}, body: {type: string}, status: {type: string}, sources: {type: array, items: {type: object, required: [chunk_id, document_title, quote], properties: {chunk_id: {type: integer}, document_title: {type: string}, quote: {type: string}}}}, created_at: {type: string, format: date-time}}}
+    Task: {type: object, required: [id, deal_id, title, due_at, done_at, created_by], properties: {id: {type: integer}, deal_id: {type: integer}, title: {type: string}, due_at: {type: string, format: date-time}, done_at: {type: [string, 'null'], format: date-time}, created_by: {type: string, enum: [user, agent]}}}
+security: [{cookie: []}]

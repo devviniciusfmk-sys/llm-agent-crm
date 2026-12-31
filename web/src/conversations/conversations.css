@@ -1,0 +1,45 @@
+/* D2 additions on top of D0 base.css. */
+.cx-side{display:flex;flex-direction:column;gap:var(--s2);min-height:0}
+.cx-side .cx-list{flex:1}
+.cx-side input,.cx-simulator input,.cx-simulator textarea{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:10px;background:var(--card)}
+.cx-thread .cx-notice,.cx-thread .cx-banner{margin:0}
+.cx-simulator{background:var(--paper-2);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:var(--s3);overflow:auto}
+.cx-simulator form,.cx-simulator label{display:grid;gap:var(--s2);margin-top:var(--s2);font-size:13px}
+.cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr) 260px}
+@media (max-width:1100px){
+  .cx-chat[data-sim]{grid-template-columns:260px minmax(0,1fr)}
+  .cx-simulator{grid-column:1/-1}
+}
+@media (max-width:760px){
+  .cx-chat[data-sim]{grid-template-columns:minmax(0,1fr)}
+}
+.cx-tags{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1)}
+.cx-side .cx-list .cx-skeleton{margin:var(--s2);min-height:56px}
+.cx-msgs>*{flex-shrink:0}
+.cx-msgs>.cx-skeleton{width:60%}
+/* Long threads scroll inside the box instead of stretching it. */
+.cx-chat{grid-template-rows:minmax(0,1fr)}
+.cx-thread,.cx-chat .cx-msgs,.cx-chat .cx-list{min-height:0}
+@media (max-width:1100px){.cx-chat[data-sim]{height:auto;grid-template-rows:minmax(420px,calc(100vh - 130px)) auto}}
+@media (max-width:760px){
+  .cx-chat[data-sim]{grid-template-rows:none}
+  .cx-chat .cx-msgs{min-height:320px;max-height:60vh}
+}
+/* Narrow screens show one pane at a time, with a way back to the list.
+   view.js sets data-narrow, so it can move the focus in the same step that hides a control. */
+.cx-chat .cx-narrow,.cx-simulator>.cx-narrow{display:none}
+.cx-chat[data-narrow] .cx-narrow{display:inline-flex}
+.cx-chat[data-narrow] div.cx-narrow{display:block}
+.cx-chat[data-narrow] .cx-simulator>.cx-btn.cx-narrow{margin-bottom:var(--s2)}
+.cx-chat[data-narrow] .cx-list{max-height:none}
+.cx-chat[data-narrow][data-pane="list"]>:is(.cx-thread,.cx-simulator),
+.cx-chat[data-narrow][data-pane="thread"]>:is(.cx-side,.cx-simulator),
+.cx-chat[data-narrow][data-pane="sim"]>:is(.cx-side,.cx-thread){display:none}
+/* An open conversation on a narrow screen fills the space above the shell's bottom menu, so the
+   reply box is in view and only the messages scroll. No menu height is written here. */
+.cx-shell:has(.cx-chat[data-narrow][data-pane="thread"]){height:100vh;height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+.cx-main:has(.cx-chat[data-narrow][data-pane="thread"]){display:flex;flex-direction:column;min-height:0;overflow:auto}
+.cx-main>:has(>.cx-chat[data-narrow][data-pane="thread"]){flex:1;min-height:0;display:flex;flex-direction:column}
+/* The floor keeps the conversation usable on a very short screen: there the main area scrolls. */
+.cx-chat[data-narrow][data-pane="thread"]{flex:1 0 320px;height:320px;grid-template-rows:minmax(0,1fr)}
+.cx-chat[data-narrow][data-pane="thread"] .cx-msgs{min-height:0;max-height:none}

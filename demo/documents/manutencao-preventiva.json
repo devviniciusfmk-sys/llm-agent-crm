@@ -1,0 +1,21 @@
+{
+  "slug": "manutencao-preventiva",
+  "title": "Manutenção preventiva (DEMO Sol do Pampa)",
+  "lang": "pt",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Limpeza semestral",
+          "body": "A limpeza preventiva dos painéis é semestral. Não se usa produto abrasivo. O checklist inclui a medição das strings."
+        },
+        {
+          "heading": "Agenda da visita",
+          "body": "O agendamento da manutenção preventiva sai em até 5 dias úteis. A visita de manutenção não inclui troca de telha."
+        }
+      ]
+    }
+  ]
+}

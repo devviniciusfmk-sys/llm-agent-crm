@@ -1,0 +1,105 @@
+# DEMO of the CRM with a fake model and a simulated WhatsApp:  docker compose up --build
+# Then open http://localhost:8000. The sign-in password is in:  docker compose logs seed
+name: crm-demo
+
+x-app: &app
+  image: crm-demo:local
+  pull_policy: never
+  depends_on:
+    seed:
+      condition: service_completed_successfully
+  environment: &env
+    DATABASE_URL: postgresql://postgres@db:5432/crm
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: crm
+      # No password: the database port is not published, only these containers reach it.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "crm"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+
+  seed:
+    image: crm-demo:local
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:22-slim AS web
+        WORKDIR /web
+        COPY web/ ./
+        # Without a web package the API still runs, with no screens.
+        RUN if [ -f package.json ]; then npm install && npm run build; else mkdir -p dist; fi
+
+        FROM python:3.11-slim
+        WORKDIR /srv
+        COPY requirements.txt ./
+        RUN pip install --no-cache-dir -r requirements.txt
+        COPY app ./app
+        COPY contracts ./contracts
+        COPY demo ./demo
+        COPY --from=web /web/dist ./web/dist
+        ENV PYTHONUNBUFFERED=1
+        RUN useradd --system crm
+        USER crm
+    command: ["python", "-m", "demo.seed.seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *env
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+
+  fake-llm:
+    image: crm-demo:local
+    pull_policy: never
+    command: ["python", "-m", "demo.seed.fake_llm"]
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    # The signing secret is drawn at each start unless given: only the simulator can sign.
+    command:
+      - sh
+      - -c
+      - >-
+        export WHATSAPP_APP_SECRET="$${WHATSAPP_APP_SECRET:-$$(python -c 'import secrets; print(secrets.token_hex(32))')}";
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      <<: *env
+      SIMULATOR: "1"
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      # Only the model name, so the screens can say when replies are recorded. Never the key.
+      LLM_MODEL: ${LLM_MODEL:-fake}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *env
+      # Defaults point at the fake. For a real model set all three together.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://fake-llm:9000/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-fake}
+      LLM_MODEL: ${LLM_MODEL:-fake}
+
+  reset:
+    <<: *app
+    command: ["python", "-m", "demo.seed.seed", "--daily"]
+    environment:
+      <<: *env
+      RESET_HOUR_UTC: ${RESET_HOUR_UTC:-6}
+
+volumes:
+  db:
