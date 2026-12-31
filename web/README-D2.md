@@ -8,7 +8,7 @@
 - Narrow screens (760 px and less) show list, thread or simulator, one at a time.
 - A contact without name shows the phone, else "Sem nome".
 - The simulator starts on Cliente DEMO, `+5553999990000` from `demo/seed/seed.py`, shown as `+55 53 99999-0000`. The request still sends the compact number.
-- One tap sends the sentence written on that button. The free-text field is the private simulator. A send already in progress ignores a second tap.
+- One tap repeats a customer line already loaded for the open conversation, exactly as the API returned it. The screen stores no sample sentences. The free-text field is the private simulator. A send already in progress ignores a second tap.
 - A source shows the document name. Enter or a tap sets `aria-expanded` and reveals the literal quote, not the answer.
 - Labels follow `web/src/lib/i18n.js` (`text`, `getLanguage`) and `crm:languagechange` without dropping the draft, the focus, or the open conversation. "Resposta gravada, sem IA" stays in those words.
 - Browser checks: serve `web/` and open `tests/conversations/screens.html` and `tests/conversations/focus.html`; `shell.html` checks the phone layout with the app menu.

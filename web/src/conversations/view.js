@@ -8,12 +8,6 @@ import {
 // Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
 const DEMO_PHONE = '+5553999990000';
 const DEMO_NAME = 'Cliente DEMO';
-// One tap sends the sentence on the button. Free typing stays in the private simulator field.
-const ONE_TOUCH = [
-  'Qual é a garantia dos painéis?',
-  'Pode mandar a proposta, minha conta é 600 reais.',
-  'quero falar com um atendente',
-];
 
 function el(doc, tag, attrs = {}, ...kids) {
   const n = doc.createElement(tag);
@@ -340,9 +334,23 @@ export async function mountConversations(root, api, { simulator = false, recorde
         button));
   }
 
+  function oneTouchLines() {
+    const seen = new Set();
+    const lines = [];
+    for (const message of state.messages) {
+      if (message.direction !== 'in' || message.author !== 'customer') continue;
+      const body = String(message.body ?? '').trim();
+      if (!body || seen.has(body)) continue;
+      seen.add(body);
+      lines.push(body);
+    }
+    return lines;
+  }
+
   function simulatorView() {
     const shownPhone = formatPhone(state.sim.phone);
     const knownDemo = phoneForApi(state.sim.phone) === DEMO_PHONE;
+    const taps = oneTouchLines();
     const button = el(doc, 'button', {
       type: 'submit', class: 'cx-btn', 'data-key': 'sim-send', disabled: state.busy || !state.sim.body.trim(),
     }, text('Enviar como cliente', 'Send as customer'));
@@ -355,12 +363,12 @@ export async function mountConversations(root, api, { simulator = false, recorde
           el(doc, 'strong', {}, knownDemo ? DEMO_NAME : text('Telefone do cliente', 'Customer phone')),
           el(doc, 'span', {}, shownPhone),
           el(doc, 'span', { class: 'cx-demo' }, 'DEMO')),
-        el(doc, 'div', { class: 'cx-taps' },
+        taps.length ? el(doc, 'div', { class: 'cx-taps' },
           el(doc, 'p', {}, text('Enviar com um toque', 'Send with one tap')),
-          ...ONE_TOUCH.map((line, index) => el(doc, 'button', {
+          ...taps.map((line, index) => el(doc, 'button', {
             type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
             onclick: () => simulate(line),
-          }, line))),
+          }, line))) : null,
         el(doc, 'form', { onsubmit: (ev) => { ev.preventDefault(); simulate(); } },
           el(doc, 'label', {}, text('Telefone do cliente', 'Customer phone'),
             el(doc, 'input', {
