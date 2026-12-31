@@ -31,6 +31,7 @@ USERS = (
 FIRST = ("Alice", "Breno", "Carla", "Davi", "Elisa", "Fábio", "Gisele", "Heitor", "Iara", "Joel")
 LAST = ("Azevedo", "Brum", "Couto", "Duarte")
 PRODUCTS = ("Sistema residencial", "Sistema comercial", "Ampliação", "Manutenção anual")
+TASK_TITLE = "Retornar contato"
 STAGES = ("new",) * 12 + ("qualifying",) * 10 + ("proposal",) * 8 + ("negotiation",) * 5 + (
     "won",
 ) * 2 + ("lost",) * 2
@@ -62,6 +63,11 @@ def seeded_person_names() -> frozenset[str]:
         {name for name, _phone, _stage in demo_people()}
         | {name for _email, name, _role in USERS}
     )
+
+
+def seeded_card_titles() -> frozenset[str]:
+    """Titles the seed writes on cards. The header badge already says this is a demo."""
+    return frozenset(PRODUCTS)
 
 
 def card_value(rng: random.Random) -> int:
@@ -102,7 +108,7 @@ def seed_business(conn: psycopg.Connection) -> None:
         contact_id = _one(
             conn, "INSERT INTO contacts (name, phone) VALUES (%s, %s) RETURNING id", (name, phone)
         )
-        title = f"{PRODUCTS[index % len(PRODUCTS)]} (DEMO)"
+        title = PRODUCTS[index % len(PRODUCTS)]
         deal_id = _one(
             conn,
             """INSERT INTO deals (contact_id, title, value_cents, stage_id, position, owner_id,
@@ -118,8 +124,8 @@ def seed_business(conn: psycopg.Connection) -> None:
         if index and index % 4 == 0:
             conn.execute(
                 """INSERT INTO tasks (deal_id, title, due_at, created_by, user_id)
-                   VALUES (%s, 'Retornar contato (DEMO)', %s, 'user', %s)""",
-                (deal_id, now + timedelta(days=rng.randrange(-2, 5)), owner),
+                   VALUES (%s, %s, %s, 'user', %s)""",
+                (deal_id, TASK_TITLE, now + timedelta(days=rng.randrange(-2, 5)), owner),
             )
         if 1 <= index <= 12:
             _conversation(conn, now, rng, index, contact_id, deal_id, stages)

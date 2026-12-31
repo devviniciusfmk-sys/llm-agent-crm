@@ -19,6 +19,7 @@ class StandIn:
     def __init__(self) -> None:
         self.reset()
         self.contact_name = rec.SCRIPT_NAME
+        self.card_title = "Sistema residencial"
         self.fake_parts: list[str] = []
         self.writes: list[str] = []
 
@@ -35,7 +36,7 @@ class StandIn:
 
     def deal(self) -> dict:
         return {
-            "id": 1, "title": "Sistema residencial (DEMO)", "value_cents": 100, "currency": "BRL",
+            "id": 1, "title": self.card_title, "value_cents": 100, "currency": "BRL",
             "stage_id": self.stage, "version": len(self.events), "stage_entered_at": AT,
             "owner_id": 2, "conversation_id": 7 if self.messages else None,
             "pending_proposals": sum(p["status"] == "pending" for p in self.proposals),
@@ -151,6 +152,14 @@ def test_nothing_is_written_to_an_api_that_is_not_the_fresh_demo(problem: str) -
     else:
         stand_in.say("customer", "earlier")
     with pytest.raises(rec.Refused):
+        run(stand_in)
+    assert [path for path in stand_in.writes if path != "/api/login"] == []
+
+
+def test_a_title_outside_the_seed_is_refused() -> None:
+    stand_in = StandIn()
+    stand_in.card_title = "Contrato real"
+    with pytest.raises(rec.Refused, match="a card is not from the DEMO seed"):
         run(stand_in)
     assert [path for path in stand_in.writes if path != "/api/login"] == []
 

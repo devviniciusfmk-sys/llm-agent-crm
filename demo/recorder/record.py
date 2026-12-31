@@ -25,7 +25,13 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from demo.seed.seed import SCRIPT_NAME, SCRIPT_PHONE, USERS, seeded_person_names
+from demo.seed.seed import (
+    SCRIPT_NAME,
+    SCRIPT_PHONE,
+    USERS,
+    seeded_card_titles,
+    seeded_person_names,
+)
 
 FORMAT = "crm-demo-recording"
 VERSION = 1
@@ -85,7 +91,7 @@ def user(row: dict) -> dict:
 
 
 def deal(row: dict) -> dict:
-    if not row["title"].endswith("(DEMO)"):
+    if row["title"] not in seeded_card_titles():
         raise Refused("refused: a card is not from the DEMO seed")
     return pick(
         row,
