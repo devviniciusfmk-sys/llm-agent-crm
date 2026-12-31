@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { Badge, Button, DealCard, Notice, PageHead, Skeleton } from "../components";
 import { money, STAGE_PT } from "../lib/format";
 import { getLanguage, stageName, text } from "../lib/i18n.js";
@@ -24,6 +24,99 @@ function namesByKey(): Record<string, string> {
 function moreLabel(hidden: number): string {
   if (hidden === 1) return text("Ver mais 1 negócio", "Show 1 more deal");
   return text(`Ver mais ${hidden} negócios`, `Show ${hidden} more deals`);
+}
+
+const STAGE_ICON: Record<string, string> = {
+  new: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z",
+  qualifying: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 8v4.2l2.6 1.6",
+  proposal: "M7 3.5h6.2L18 8.2V20.5H7zM13.2 3.5V8.2H18",
+  negotiation: "M4.5 13.5l3.2-3.2a2.2 2.2 0 0 1 3.1 0L12.5 12l1.6-1.6a2.2 2.2 0 0 1 3.1 0l2.3 2.3",
+  won: "M6 12.5l3.8 3.8L18 8",
+  lost: "M8 8l8 8M16 8l-8 8",
+};
+
+function StageMark({ stageKey }: { stageKey: string }) {
+  return (
+    <svg className="cx-stage-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d={STAGE_ICON[stageKey] ?? STAGE_ICON.new} />
+    </svg>
+  );
+}
+
+const FILTERS: { id: BoardFilter; pt: string; en: string }[] = [
+  { id: "open", pt: "Em aberto", en: "Open" },
+  { id: "won", pt: "Ganho", en: "Won" },
+  { id: "lost", pt: "Perdido", en: "Lost" },
+];
+
+function BoardFilters({ narrow, filter, stages, onChoose }: {
+  narrow: boolean;
+  filter: BoardFilter;
+  stages: StageColumn[];
+  onChoose: (next: BoardFilter) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const count = (id: BoardFilter) => dealsIn(stagesForFilter(stages, id));
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      box.current?.querySelector<HTMLButtonElement>(".cx-filter")?.focus();
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  if (!narrow) {
+    return (
+      <div className="cx-filters" role="group" aria-label={text("Filtro do quadro", "Board filter")}>
+        {FILTERS.map((item) => (
+          <button key={item.id} type="button" className="cx-filter" aria-pressed={filter === item.id} onClick={() => onChoose(item.id)}>
+            {text(item.pt, item.en)} <span className="cx-filter-n">{count(item.id)}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const current = FILTERS.find((item) => item.id === filter) ?? FILTERS[0];
+  return (
+    <div className="cx-filter-one" ref={box}>
+      <button
+        type="button"
+        className="cx-filter"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>{text(current.pt, current.en)}</span>
+        <span className="cx-filter-n">{count(current.id)}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="cx-menu cx-filter-menu" role="menu" aria-label={text("Filtro do quadro", "Board filter")}>
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={filter === item.id}
+              onClick={() => { onChoose(item.id); setOpen(false); }}
+            >
+              {text(item.pt, item.en)} <span className="cx-filter-n">{count(item.id)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Board({ api, onOpenDeal }: { api: BoardApi; onOpenDeal?: (d: Deal) => void }) {
@@ -118,18 +211,19 @@ export function Board({ api, onOpenDeal }: { api: BoardApi; onOpenDeal?: (d: Dea
     void store.move(deal.id, stageId, 0);
   }
 
-  const head = (
+  const pageHead = (actions?: ReactNode) => (
     <PageHead
       title={text("Quadro", "Board")}
-      sub={text(
+      sub={narrow ? undefined : text(
         "Use o menu Mover para. No computador, também dá para arrastar ou usar espaço e setas.",
         "Use the Move to menu. On a computer, you can also drag or use space and the arrow keys.",
       )}
+      actions={actions}
     />
   );
 
   if (state.status === "loading") {
-    return <>{head}<div className="cx-board" aria-busy="true" data-lang={language}>{[0, 1, 2].map((i) => (
+    return <>{pageHead()}<div className="cx-board" aria-busy="true" data-lang={language}>{[0, 1, 2].map((i) => (
       <div className="cx-col" key={i}>
         <div className="cx-skel-head" aria-hidden="true"><Skeleton /></div>
         <Skeleton label={text("Carregando o quadro", "Loading the board")} /><Skeleton />
@@ -137,22 +231,16 @@ export function Board({ api, onOpenDeal }: { api: BoardApi; onOpenDeal?: (d: Dea
     ))}</div></>;
   }
   if (state.status === "signed-out") {
-    return <>{head}<Notice tone="warn" action={<a className="cx-btn" href="/entrar">Entrar</a>}>{text("Entre para ver o quadro.", "Sign in to see the board.")}</Notice></>;
+    return <>{pageHead()}<Notice tone="warn" action={<a className="cx-btn" href="/entrar">Entrar</a>}>{text("Entre para ver o quadro.", "Sign in to see the board.")}</Notice></>;
   }
   if (state.status === "error") {
-    return <>{head}<Notice tone="risk" action={<Button onClick={() => void store.retry()}>{text("Tentar de novo", "Try again")}</Button>}>
+    return <>{pageHead()}<Notice tone="risk" action={<Button onClick={() => void store.retry()}>{text("Tentar de novo", "Try again")}</Button>}>
       {text("Não foi possível carregar o quadro.", "The board could not be loaded.")}</Notice></>;
   }
 
-  const filters: { id: BoardFilter; pt: string; en: string }[] = [
-    { id: "open", pt: "Em aberto", en: "Open" },
-    { id: "won", pt: "Ganho", en: "Won" },
-    { id: "lost", pt: "Perdido", en: "Lost" },
-  ];
-
   return (
     <>
-      {head}
+      {pageHead(<BoardFilters narrow={narrow} filter={filter} stages={state.stages} onChoose={chooseFilter} />)}
       <div className="cx-board-notes">
         {state.alert && <Notice tone="risk">{state.alert}</Notice>}
         {!state.stages.some((s) => s.deals.length) && (
@@ -176,19 +264,6 @@ export function Board({ api, onOpenDeal }: { api: BoardApi; onOpenDeal?: (d: Dea
             )}
           </div>
         )}
-      </div>
-      <div className="cx-filters" role="group" aria-label={text("Filtro do quadro", "Board filter")}>
-        {filters.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="cx-filter"
-            aria-pressed={filter === item.id}
-            onClick={() => chooseFilter(item.id)}
-          >
-            {text(item.pt, item.en)} <span className="cx-filter-n">{dealsIn(stagesForFilter(state.stages, item.id))}</span>
-          </button>
-        ))}
       </div>
       <div className="cx-board" ref={root} data-lang={language}>
         {columns.map((stage) => (
@@ -248,13 +323,16 @@ function StageColumnView({ stage, narrow, position, total, onPrev, onNext, deals
           <button type="button" className="cx-stage-nav" aria-label={text("Etapa anterior", "Previous stage")} disabled={position <= 1} onClick={onPrev}>‹</button>
         )}
         <div className="cx-stage-title">
+          <StageMark stageKey={stage.key} />
           <h2 id={`st-${stage.id}`}>
             {title} <Badge>{stage.deals.length}</Badge>
+          </h2>
+          <span className="cx-col-total cx-num">
+            {money(stage.total_cents)}
             {narrow && total > 0 && (
               <span className="cx-stage-pos">{text(`${position} de ${total}`, `${position} of ${total}`)}</span>
             )}
-          </h2>
-          <span className="cx-col-total cx-num">{money(stage.total_cents)}</span>
+          </span>
         </div>
         {narrow && (
           <button type="button" className="cx-stage-nav" aria-label={text("Próxima etapa", "Next stage")} disabled={position >= total} onClick={onNext}>›</button>

@@ -17,9 +17,10 @@ button,input,textarea{font:inherit;color:inherit}
 .cx-nav a:hover{background:color-mix(in srgb,#fff 8%,transparent)}
 .cx-tools{grid-area:tools;display:flex;align-items:center;gap:var(--s2);padding-right:var(--s3)}
 .cx-tools :focus-visible,.cx-brand :focus-visible,.cx-nav :focus-visible{outline-color:#fff}
-.cx-lang{display:flex;gap:2px}
+.cx-lang{display:flex;flex:none;gap:2px}
 .cx-lang button,.cx-account button,.cx-account-link{min-width:44px;min-height:44px;border:0;border-radius:var(--radius-sm);background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;padding:0 10px}
-.cx-lang button[aria-pressed="true"]{background:#fff;color:var(--bar)}
+.cx-lang button{flex:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 55%,transparent)}
+.cx-lang button[aria-pressed="true"]{background:#fff;color:var(--bar);box-shadow:none}
 .cx-account{position:relative}
 .cx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);color:var(--ink);min-width:200px;border-radius:var(--radius);box-shadow:var(--shadow-2);display:grid;padding:var(--s2)}
 .cx-menu a,.cx-menu button{min-height:44px;color:var(--ink);background:transparent;border:0;text-align:left;text-decoration:none;font:inherit;font-weight:600;padding:0 var(--s3);border-radius:var(--radius-sm);cursor:pointer}
@@ -128,6 +129,14 @@ button,input,textarea{font:inherit;color:inherit}
 /* 360 px: brand and account stay on top. Exactly three links, one row, 72 px plus the safe area. */
 @media (max-width:760px){
   .cx-shell{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"brand tools" "main main" "nav nav"}
+  /* The name shrinks. PT and EN stay full size beside it, and never cover DEMO. */
+  .cx-brand{min-width:0;overflow:hidden;gap:6px;padding:0 8px}
+  .cx-brand>span:not(.cx-demo){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cx-demo{flex:none;margin-left:4px}
+  .cx-tools{flex:none;min-width:max-content;gap:2px;padding-right:6px}
+  .cx-lang button{width:44px;padding:0}
+  .cx-account>button{position:relative;width:44px;padding:0}
+  .cx-account>button>span:not(.cx-avatar){position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   html{scroll-padding:16px 0 calc(72px + env(safe-area-inset-bottom))}
   .cx-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);color:var(--ink);min-height:calc(72px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);border-top:1px solid var(--line)}
   .cx-nav :focus-visible{outline-color:var(--focus)}

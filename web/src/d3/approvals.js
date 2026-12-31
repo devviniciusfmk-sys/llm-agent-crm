@@ -22,7 +22,9 @@ function proof({ quote, body }) {
 export function mountApprovals(root, api) {
   let tab = "pending";
   let selectedId = null;
-  return screen(root, {
+  let pane = "list";
+  const query = typeof matchMedia === "function" ? matchMedia("(max-width: 760px)") : { matches: false };
+  const view = screen(root, {
     title: () => text("Aprovações", "Approvals"),
     api,
     async load() {
@@ -42,11 +44,25 @@ export function mountApprovals(root, api) {
     draw(state, { act, render, refresh }) {
       const { status, proposals, names, history } = state.data;
       const busy = state.busy !== null;
-      const current = proposals.find((p) => p.id === selectedId) ?? proposals[0] ?? null;
+      const narrow = query.matches;
+      const found = proposals.find((p) => p.id === selectedId) ?? null;
+      const current = narrow && pane !== "detail" ? found : (found ?? proposals[0] ?? null);
+      const openDetail = (id) => {
+        selectedId = id;
+        if (query.matches) pane = "detail";
+        render();
+        if (query.matches) root.querySelector('[data-key="approval-back"]')?.focus();
+      };
+      const backToList = () => {
+        const id = selectedId;
+        pane = "list";
+        render();
+        (root.querySelector(`[data-key="pick-${id}"]`) ?? root.querySelector('[data-key="title"]'))?.focus();
+      };
       const tabs = h("div", { class: "cx-actions d3-tabs", role: "group", "aria-label": text("Situação", "Status") },
         TABS.map(([id, pt, en]) => button(text(pt, en), {
           "data-key": `tab-${id}`, "aria-pressed": String(tab === id), disabled: busy,
-          onclick: () => { tab = id; selectedId = null; render(); refresh(); },
+          onclick: () => { tab = id; selectedId = null; pane = "list"; render(); refresh(); },
         })));
 
       const row = (p) => {
@@ -55,12 +71,15 @@ export function mountApprovals(root, api) {
           type: "button", class: "d3-pick", "data-key": `pick-${p.id}`,
           "aria-current": current && p.id === current.id ? "true" : "false",
           disabled: busy,
-          onclick: () => { selectedId = p.id; render(); },
+          onclick: () => openDetail(p.id),
         }, h("strong", {}, name), h("span", {}, p.deal.title), h("span", {}, describeSide(p.after, names, p.deal.currency)));
       };
 
       const detail = (p) => {
-        if (!p) return h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]));
+        const back = narrow && pane === "detail"
+          ? button(text("Voltar", "Back"), { "data-key": "approval-back", onclick: backToList })
+          : null;
+        if (!p) return h("div", { class: "d3-decision" }, back, h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1])));
         const name = contactName(p.deal.contact);
         const { event, undone } = status === "approved" ? approvalEvent(history[p.deal.id] ?? [], p.id) : {};
         const stateLabel = undone ? badge(text("Desfeita", "Undone"))
@@ -74,6 +93,7 @@ export function mountApprovals(root, api) {
           act(`${verb}-${p.id}`, () => api[verb](p.id), done);
         };
         return h("article", { class: "d3-decision", "data-status": p.status, "aria-label": text(`Proposta para ${name}`, `Proposal for ${name}`) },
+          back,
           h("h2", {}, name, " ", stateLabel),
           h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, text(`Abrir ficha: ${p.deal.title}`, `Open deal: ${p.deal.title}`)),
           p.deal.conversation_id != null && h("a", { class: "d3-link", href: "/conversas" }, text("Abrir conversa", "Open conversation")),
@@ -95,10 +115,15 @@ export function mountApprovals(root, api) {
         tabs,
         status !== tab
           ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })
-          : h("div", { class: "d3-split" },
-              h("div", { class: "d3-queue-list" }, proposals.length ? proposals.map(row) : h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]))),
-              detail(current)),
+          : h("div", { class: "d3-split", "data-pane": narrow ? pane : "both" },
+              (!narrow || pane === "list") && h("div", { class: "d3-queue-list" }, proposals.length ? proposals.map(row) : h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]))),
+              (!narrow || pane === "detail") && detail(current)),
       ];
     },
   });
+  const onWidth = () => { pane = "list"; view.render(); };
+  query.addEventListener?.("change", onWidth);
+  const stop = view.destroy;
+  view.destroy = () => { query.removeEventListener?.("change", onWidth); stop(); };
+  return view;
 }
