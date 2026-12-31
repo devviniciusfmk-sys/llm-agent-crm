@@ -142,14 +142,17 @@ export function mountApprovals(root, api) {
             actions));
       };
 
+      const emptyCopy = text(EMPTY[status][0], EMPTY[status][1]);
       return [
         head(text("Aprovações", "Approvals")),
         tabs,
         status !== tab
           ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })
-          : h("div", { class: "d3-split", "data-pane": narrow ? pane : "both" },
-              (!narrow || pane === "list") && h("div", { class: "d3-queue-list" }, proposals.length ? proposals.map(row) : h("p", { class: "cx-empty" }, text(EMPTY[status][0], EMPTY[status][1]))),
-              (!narrow || pane === "detail") && detail(current)),
+          : proposals.length
+            ? h("div", { class: "d3-split", "data-pane": narrow ? pane : "both" },
+                (!narrow || pane === "list") && h("div", { class: "d3-queue-list" }, proposals.map(row)),
+                (!narrow || pane === "detail") && detail(current))
+            : h("p", { class: "cx-empty" }, emptyCopy),
       ];
     },
   });
