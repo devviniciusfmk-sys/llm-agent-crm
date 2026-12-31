@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createApi } from "../../src/d3/api.js";
 import { createFakeApi } from "../../src/d3/fake.js";
-import { approvalEvent, dealIdFrom, describeEvent, duration, errorText, lookup, percent, toIso } from "../../src/d3/logic.js";
-import { setLanguage } from "../../src/lib/i18n.js";
+import { approvalEvent, dealIdFrom, describeEvent, describeSide, duration, errorText, lookup, percent, queueChange, splitQuote, toIso } from "../../src/d3/logic.js";
+import { getLanguage, setLanguage } from "../../src/lib/i18n.js";
 
 const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
 
@@ -62,6 +62,35 @@ test("history and errors are written in Portuguese", async () => {
   });
   assert.equal(errorText({ code: "bad_credentials", status: 401 }), "E-mail ou senha incorretos.");
   assert.equal(errorText({ status: 500 }), "Não deu certo. Tente de novo.");
+});
+
+test("the queue names origin and destination in the language being read", () => {
+  const previous = getLanguage();
+  const names = lookup({
+    stages: [
+      { id: 1, key: "new", name: "New" },
+      { id: 3, key: "proposal", name: "Proposal" },
+    ],
+    users: [],
+  });
+  try {
+    setLanguage("pt");
+    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "BRL"), "Novo → Proposta");
+    assert.equal(describeSide({ stage_id: 1 }, names, "BRL"), "Etapa: Novo");
+    assert.equal(describeSide({ stage_id: 3 }, names, "BRL"), "Etapa: Proposta");
+    setLanguage("en");
+    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "BRL"), "New → Proposal");
+    assert.equal(describeSide({ stage_id: 3 }, names, "BRL"), "Stage: Proposal");
+    assert.deepEqual(
+      splitQuote("Quero um orçamento para a minha casa e a visita na sexta.", "orçamento para a minha casa"),
+      { before: "Quero um ", quote: "orçamento para a minha casa", after: " e a visita na sexta." },
+    );
+    assert.deepEqual(splitQuote("frase inteira", "frase inteira"), { before: "", quote: "frase inteira", after: "" });
+    assert.deepEqual(splitQuote("frase inteira", ""), { before: "frase inteira", quote: "", after: "" });
+    assert.deepEqual(splitQuote("frase inteira", "ausente"), { before: "frase inteira", quote: "", after: "" });
+  } finally {
+    setLanguage(previous);
+  }
 });
 
 test("numbers and inputs", () => {

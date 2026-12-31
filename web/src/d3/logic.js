@@ -37,6 +37,37 @@ export function describeSide(side, names, currency) {
   return parts.join(" · ");
 }
 
+/** Short origin and destination for the queue, translated when the line is read. */
+export function queueChange(before, after, names, currency) {
+  const left = shortSide(before, names, currency);
+  const right = shortSide(after, names, currency);
+  if (left && right) return `${left} → ${right}`;
+  return right || left;
+}
+
+function shortSide(side, names, currency) {
+  if (!side) return "";
+  const parts = [];
+  if ("stage_id" in side) parts.push(names.stage(side.stage_id));
+  if ("value_cents" in side) parts.push(money(side.value_cents, currency));
+  if ("owner_id" in side) parts.push(names.user(side.owner_id));
+  if ("title" in side) parts.push(side.title);
+  return parts.join(" · ");
+}
+
+/**
+ * Split a message around the exact evidence quote.
+ * A missing quote leaves the body whole, with nothing marked.
+ */
+export function splitQuote(body, quote) {
+  const whole = typeof body === "string" ? body : "";
+  const needle = typeof quote === "string" ? quote : "";
+  if (!needle) return { before: whole, quote: "", after: "" };
+  const at = whole.indexOf(needle);
+  if (at < 0) return { before: whole, quote: "", after: "" };
+  return { before: whole.slice(0, at), quote: needle, after: whole.slice(at + needle.length) };
+}
+
 const ACTION_PT = {
   created: "Negócio criado", move_stage: "Etapa alterada", reordered: "Posição na coluna alterada",
   set_value: "Valor alterado", set_owner: "Responsável alterado", edited: "Dados editados",
