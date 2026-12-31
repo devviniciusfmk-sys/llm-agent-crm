@@ -29,13 +29,21 @@
 .d3-change{color:var(--ink-2)}
 .d3-proof-block{display:grid;gap:8px}
 .d3-decide{align-items:center}
-.d3-decide .d3-link{margin-right:auto}
+.d3-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-width:0;width:100%}
+.d3-links .d3-link{margin-right:0}
 @media (max-width:760px){
   .d3-split{grid-template-columns:minmax(0,1fr)}
   .d3-split[data-pane="list"]>.d3-decision,.d3-split[data-pane="detail"]>.d3-queue-list{display:none}
   .d3-tabs.cx-actions{flex-wrap:nowrap;gap:0;overflow:hidden}
   .d3-tabs .cx-btn{flex:1 1 0;min-width:0;max-width:100%;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .d3-decision .d3-link{font-size:14px}
+  /* The deal link and the conversation stay on one line. Reject and Approve share the next. */
+  .d3-links{flex-wrap:nowrap}
+  .d3-links .d3-link{white-space:nowrap}
+  .d3-links .d3-link:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .d3-links .d3-link:not(:first-child){flex:none}
+  .d3-decision .d3-decide{flex-wrap:nowrap}
+  .d3-decision .d3-decide .cx-btn{flex:1 1 0;min-width:0}
 }
 .d3-link{color:var(--pine);display:inline-flex;align-items:center;min-height:44px}
 .cx-proposal h2{font-size:18px}

@@ -117,21 +117,22 @@ export function mountApprovals(root, api) {
         const talk = p.deal.conversation_id != null
           ? h("a", { class: "d3-link", href: "/conversas" }, text("Abrir conversa", "Open conversation"))
           : null;
+        const links = h("div", { class: "d3-links" },
+          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, text(`Abrir ficha: ${p.deal.title}`, `Open deal: ${p.deal.title}`)),
+          talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },
-            talk,
             button(text("Recusar", "Reject"), { "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", text(`Proposta de ${name} recusada.`, `Proposal for ${name} rejected.`)) }),
             button(text("Aprovar", "Approve"), { "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", text(`Proposta de ${name} aprovada.`, `Proposal for ${name} approved.`)) }))
           : event?.can_undo
             ? h("div", { class: "cx-actions d3-decide" },
-              talk,
               button(text("Desfazer", "Undo"), { "data-key": `undo-${p.id}`, disabled: busy, onclick: undo() }))
-            : talk && h("div", { class: "cx-actions d3-decide" }, talk);
+            : null;
         return h("article", { class: "d3-decision", "data-status": p.status, "aria-label": text(`Proposta para ${name}`, `Proposal for ${name}`) },
           back,
           h("div", { class: "d3-who" },
             h("h2", {}, name, " ", stateLabel),
-            h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}` }, text(`Abrir ficha: ${p.deal.title}`, `Open deal: ${p.deal.title}`))),
+            links),
           h("p", { class: "d3-move" }, stageMove ? text("Mover para", "Move to") : text("Mudança", "Change")),
           h("div", { class: "cx-diff" },
             h("div", {}, describeSide(p.before, names, p.deal.currency)),
