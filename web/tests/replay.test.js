@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkRecording, STEP_IDS } from "../src/replay/check.js";
 import { checkRecording as checkPage } from "../crm/check.js";
-import { formatMoney, keyStep, present } from "../src/replay/view.js";
+import { dealSubtitle, formatMoney, keyStep, present } from "../src/replay/view.js";
 
 const stageName = (key, fallback) => `stage:${key}:${fallback ?? ""}`;
 
@@ -65,6 +65,13 @@ test("the second step can already show the recorded reply and its source", () =>
   assert.equal(view.fiction, "Dados fictícios");
 });
 
+test("a placeholder stage is not printed beside the deal title", () => {
+  assert.equal(dealSubtitle("Sistema residencial (DEMO)", "n"), "Sistema residencial (DEMO)");
+  assert.equal(dealSubtitle("Sistema residencial (DEMO)", "stage:k:n"), "Sistema residencial (DEMO)");
+  assert.equal(dealSubtitle("Sistema residencial (DEMO)", "Qualificando"), "Sistema residencial (DEMO) · Qualificando");
+  assert.equal(dealSubtitle("Recorded by the API", "Qualifying"), "Recorded by the API · Qualifying");
+});
+
 test("english chrome follows the language and arrows stay inside the eight steps", () => {
   const view = present(recording(), 0, "en", stageName);
   assert.equal(view.position, "1 of 8");
@@ -124,6 +131,10 @@ test("the demo bar does not style column or conversation headers", () => {
   assert.match(style, /\.crm-top\{/);
   assert.match(style, /\.crm-lang button\{/);
   assert.match(style, /flex-wrap:nowrap/);
+  assert.match(style, /height:64px/);
+  assert.match(style, /overflow:hidden/);
+  const replayCss = readFileSync(new URL("../src/replay/replay.css", import.meta.url), "utf8");
+  assert.equal(replayCss.includes("100dvh - "), false);
   assert.equal(/\bheader\s*\{/.test(style), false);
   assert.equal(/nav button/.test(style), false);
   assert.match(html, /class="crm-top"/);

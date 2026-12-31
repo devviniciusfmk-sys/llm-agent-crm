@@ -74,6 +74,15 @@ export function keyStep(key, index, total) {
   return index;
 }
 
+// A one-letter placeholder such as the fixture stage "n" is not a stage name.
+export function dealSubtitle(title, stage) {
+  const name = String(title ?? "").trim();
+  const label = String(stage ?? "").trim();
+  const show = label.length > 1 && !label.startsWith("stage:");
+  if (name && show) return `${name} · ${label}`;
+  return name || (show ? label : "");
+}
+
 function authorLabel(author, lang) {
   if (author === "customer" || author === "agent" || author === "user") return line(author, lang);
   return String(author ?? "");

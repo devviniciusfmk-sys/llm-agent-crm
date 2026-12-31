@@ -3,7 +3,7 @@
 
 import { getLanguage, stageName, text } from "../lib/i18n.js";
 import { checkRecording } from "./check.js";
-import { keyStep, present } from "./view.js";
+import { dealSubtitle, keyStep, present } from "./view.js";
 import "./replay.css";
 
 const HIT = "cx-replay-hit";
@@ -148,7 +148,7 @@ function conversation(view, index, open, draw) {
     const person = document.createElement("h2");
     person.textContent = view.card.name;
     const sub = el("p");
-    sub.textContent = `${view.card.title} · ${view.card.stage}`;
+    sub.textContent = dealSubtitle(view.card.title, view.card.stage);
     head.append(person, sub);
   }
   const msgs = el("div", "cx-replay-msgs");
