@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canSend, contactName, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction, olderCursor,
-  phoneForApi, preview, samePhone, sendBlock, sortConversations, upsertConversation, windowState,
+  pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, upsertConversation, windowState,
 } from '../../src/conversations/logic.js';
 import { createFakeApi, ApiError } from '../../src/conversations/fakeApi.js';
 import { createHttpApi } from '../../src/conversations/httpApi.js';
@@ -163,4 +163,28 @@ test('same phone ignores visual spacing', () => {
   assert.equal(samePhone('+5553999990000', '+55 53 99999-0000'), true);
   assert.equal(samePhone('5551990000001', '5551990000002'), false);
   assert.equal(samePhone('', '+5553999990000'), false);
+});
+
+const STAGES = [
+  { id: 2, key: 'qualifying', name: 'Qualifying' },
+  { id: 3, key: 'proposal', name: 'Proposal' },
+];
+
+test('pending notice follows the open conversation and its stage move', () => {
+  const proposals = [
+    { id: 1, status: 'pending', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 7 } },
+    { id: 2, status: 'pending', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 8 } },
+    { id: 3, status: 'approved', action: 'move_stage', before: { stage_id: 2 }, after: { stage_id: 3 }, deal: { conversation_id: 7 } },
+  ];
+  assert.equal(pendingNotice(9, proposals, STAGES), null);
+  const notice = pendingNotice(7, proposals, STAGES);
+  assert.equal(notice.count, 1);
+  assert.equal(notice.fromKey, 'qualifying');
+  assert.equal(notice.toKey, 'proposal');
+  assert.equal(notice.href, '/aprovacoes');
+  assert.equal(pendingNotice(7, [], STAGES), null);
+  const countOnly = pendingNotice(7, [{ status: 'pending', action: 'set_value', before: {}, after: {}, deal: { conversation_id: 7 } }], STAGES);
+  assert.equal(countOnly.count, 1);
+  assert.equal(countOnly.fromKey, '');
+  assert.equal(countOnly.toKey, '');
 });

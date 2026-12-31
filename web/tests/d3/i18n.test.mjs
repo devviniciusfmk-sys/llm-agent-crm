@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLanguage, setLanguage, stageName, text } from "../../src/lib/i18n.js";
+import { getLanguage, initLanguage, setLanguage, stageName, text } from "../../src/lib/i18n.js";
 import { quoteForEvent } from "../../src/d3/logic.js";
 import { checkRecording, STEP_IDS } from "../../crm/check.js";
 
@@ -15,6 +15,52 @@ test("language defaults to Portuguese and can switch without a reload", () => {
   assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
   assert.equal(stageName("other", "Etapa"), "Etapa");
   setLanguage("pt");
+});
+
+function useNavigator(languages) {
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { language: languages[0] || "", languages },
+  });
+}
+
+test("an English browser opens in English until the person chooses", () => {
+  const memory = new Map();
+  const previousStorage = globalThis.localStorage;
+  const previousNav = globalThis.navigator;
+  globalThis.localStorage = {
+    getItem: (key) => (memory.has(key) ? memory.get(key) : null),
+    setItem: (key, value) => memory.set(key, String(value)),
+  };
+  try {
+    useNavigator(["en-US"]);
+    initLanguage();
+    assert.equal(getLanguage(), "en");
+    assert.equal(text("Quadro", "Board"), "Board");
+    assert.equal(memory.has("crm-language-chosen"), false);
+    useNavigator(["pt-BR"]);
+    initLanguage();
+    assert.equal(getLanguage(), "pt");
+    useNavigator(["pt-PT"]);
+    initLanguage();
+    assert.equal(getLanguage(), "pt");
+    useNavigator(["pt"]);
+    initLanguage();
+    assert.equal(getLanguage(), "pt");
+    useNavigator(["es-ES"]);
+    initLanguage();
+    assert.equal(getLanguage(), "en");
+    useNavigator(["en-US"]);
+    setLanguage("pt");
+    assert.equal(memory.get("crm-language"), "pt");
+    assert.equal(memory.get("crm-language-chosen"), "1");
+    initLanguage();
+    assert.equal(getLanguage(), "pt");
+  } finally {
+    globalThis.localStorage = previousStorage;
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: previousNav });
+    setLanguage("pt");
+  }
 });
 
 test("history quote is the literal evidence of the visible deal", () => {

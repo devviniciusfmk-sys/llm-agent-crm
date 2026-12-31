@@ -168,3 +168,27 @@ export function upsertConversation(list, conversation) {
   copy[i] = conversation;
   return copy;
 }
+
+/** Pending approval tied to this conversation. Stage names stay on the board rows. */
+export function pendingNotice(conversationId, proposals, stages) {
+  if (conversationId == null || !Array.isArray(proposals)) return null;
+  const mine = proposals.filter((item) =>
+    item && item.deal && item.deal.conversation_id === conversationId
+    && (item.status == null || item.status === 'pending'));
+  if (!mine.length) return null;
+  const byId = new Map((Array.isArray(stages) ? stages : []).map((stage) => [stage.id, stage]));
+  const move = mine.find((item) =>
+    item.action === 'move_stage'
+    && item.before && Object.prototype.hasOwnProperty.call(item.before, 'stage_id')
+    && item.after && Object.prototype.hasOwnProperty.call(item.after, 'stage_id'));
+  const from = move ? byId.get(move.before.stage_id) : null;
+  const to = move ? byId.get(move.after.stage_id) : null;
+  return {
+    count: mine.length,
+    fromKey: from?.key || '',
+    fromName: from?.name || '',
+    toKey: to?.key || '',
+    toName: to?.name || '',
+    href: '/aprovacoes',
+  };
+}

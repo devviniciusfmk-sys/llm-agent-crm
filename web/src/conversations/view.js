@@ -2,7 +2,7 @@
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
 import {
   authorLabel, canSend, contactName, errorText, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction,
-  olderCursor, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
+  olderCursor, pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
 } from './logic.js';
 
 // Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
@@ -46,10 +46,12 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return (doc.documentElement?.lang || '').toLowerCase().startsWith('en') ? 'en' : 'pt';
   };
   let text = (pt, en) => (pageLanguage() === 'en' ? en : pt);
+  let stageName = (_key, fallback) => (fallback == null ? '' : String(fallback));
   try {
     const mod = await import('../lib/i18n.js');
     if (typeof mod.text === 'function') text = mod.text;
     if (typeof mod.getLanguage === 'function') getLanguage = mod.getLanguage;
+    if (typeof mod.stageName === 'function') stageName = mod.stageName;
   } catch { /* D0 ships lib/i18n.js. Until then the html lang and crm:languagechange still switch labels. */ }
   const state = {
     list: [], messages: [], selected: null, older: null, error: '', errorCode: '', query: '', busy: false,
@@ -58,6 +60,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
     narrow: narrow.matches, // updated only by onBreakpoint
     drafts: new Map(), // one draft per conversation, so text never reaches the wrong contact
     openSources: new Set(), // which citations are open; a language change must not close them
+    proposals: [], stages: [],
     sim: { phone: DEMO_PHONE, body: '' },
   };
 
@@ -92,10 +95,27 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return text(block.text, en || block.text);
   }
 
+  async function loadNotice() {
+    if (typeof api.listProposals !== 'function' || typeof api.board !== 'function') {
+      state.proposals = [];
+      state.stages = [];
+      return;
+    }
+    try {
+      const [proposals, board] = await Promise.all([api.listProposals('pending'), api.board()]);
+      state.proposals = Array.isArray(proposals) ? proposals : [];
+      state.stages = Array.isArray(board?.stages) ? board.stages : [];
+    } catch {
+      state.proposals = [];
+      state.stages = [];
+    }
+  }
+
   async function reload() {
     state.list = sortConversations(await api.listConversations());
     state.loadingList = false;
     state.listLoaded = true;
+    await loadNotice();
     const id = state.selected;
     if (id == null) return;
     const page = await api.listMessages(id);
@@ -135,6 +155,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
         if (state.selected !== id) return;
         state.messages = mergeMessages(state.messages, page);
         state.older = olderCursor(page);
+        await loadNotice();
       } finally {
         if (state.selected === id) state.loadingThread = false;
       }
@@ -271,6 +292,27 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return svg;
   }
 
+  function glyph(paths, className) {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none');
+    if (className) svg.setAttribute('class', className);
+    for (const d of paths) {
+      const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.8');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.append(path);
+    }
+    return svg;
+  }
+
   function sourceSeal(m, s, index) {
     const key = `${m.id}:${index}`;
     const open = state.openSources.has(key);
@@ -287,13 +329,20 @@ export async function mountConversations(root, api, { simulator = false, recorde
           else state.openSources.add(key);
           render();
         },
-      }, el(doc, 'span', {}, text('Fontes', 'Sources')), el(doc, 'span', { class: 'cx-source-name' }, s.document_title)),
+      },
+        glyph(['M7 3.5h7.5L19 8v12.5H7z', 'M14.5 3.8V8H19'], 'cx-source-ico'),
+        el(doc, 'span', { class: 'cx-source-label' }, text('Fontes', 'Sources')),
+        el(doc, 'span', { class: 'cx-source-rule', 'aria-hidden': 'true' }),
+        el(doc, 'span', { class: 'cx-source-name' }, s.document_title),
+        glyph(['M6 9.5l6 6 6-6'], 'cx-source-chev')),
       open ? el(doc, 'q', { id: quoteId }, s.quote) : null);
   }
 
   function bubble(m) {
     return el(doc, 'div', { class: 'cx-bubble', 'data-author': m.author, 'data-status': m.status },
-      m.author === 'agent' ? el(doc, 'span', { class: 'cx-badge', 'data-tone': 'agent' }, text(authorLabel(m), 'Agent')) : null,
+      m.author === 'agent' ? el(doc, 'span', { class: 'cx-badge cx-agent-mark', 'data-tone': 'agent' },
+        glyph(['M12 3l1.1 4.4L17.5 8.5 13.1 9.6 12 14 10.9 9.6 6.5 8.5 10.9 7.4z']),
+        text(authorLabel(m), 'Agent')) : null,
       el(doc, 'div', {}, m.body),
       m.sources.length ? el(doc, 'div', { class: 'cx-sources' }, m.sources.map((s, index) => sourceSeal(m, s, index))) : null,
       m.status === 'failed' ? el(doc, 'span', { class: 'cx-bubble-error' }, text('Não enviada', 'Not sent')) : null,
@@ -347,12 +396,33 @@ export async function mountConversations(root, api, { simulator = false, recorde
           ? [el(doc, 'p', { class: 'cx-sr', role: 'status' }, text('Carregando mensagens', 'Loading messages')), ...skeletons('div')]
           : state.messages.map(bubble)),
       errorView(),
+      approvalNotice(c),
       block ? el(doc, 'p', { class: 'cx-banner', 'data-block': block.code, 'data-tone': block.code === 'agent_mode' ? null : 'risk' }, blockLabel(block)) : null,
       el(doc, 'form', { class: 'cx-composer', onsubmit: (ev) => { ev.preventDefault(); send(c); } },
         el(doc, 'textarea', { 'aria-label': text('Mensagem', 'Message'), 'data-key': `draft-${c.id}`, disabled: block !== null || state.busy, maxlength: 4096, rows: 1,
           value: state.drafts.get(c.id) ?? '',
           oninput: (ev) => { state.drafts.set(c.id, ev.target.value); syncButton(); } }),
         button));
+  }
+
+  function approvalNotice(c) {
+    const notice = pendingNotice(c.id, state.proposals, state.stages);
+    if (!notice) return null;
+    const from = notice.fromKey ? stageName(notice.fromKey, notice.fromName) : '';
+    const to = notice.toKey ? stageName(notice.toKey, notice.toName) : '';
+    const countLabel = notice.count === 1
+      ? text('1 para aprovar', '1 to approve')
+      : text(`${notice.count} para aprovar`, `${notice.count} to approve`);
+    return el(doc, 'a', { class: 'cx-pending', href: notice.href, 'data-key': 'pending' },
+      glyph(['M5 12.5l4.2 4.2L19 7.5'], 'cx-pending-check'),
+      el(doc, 'span', { class: 'cx-pending-count' }, countLabel),
+      from && to ? el(doc, 'span', { class: 'cx-pending-move' },
+        el(doc, 'span', {}, from),
+        el(doc, 'span', { 'aria-hidden': 'true' }, '→'),
+        el(doc, 'strong', {}, to)) : null,
+      el(doc, 'span', { class: 'cx-pending-go' },
+        el(doc, 'span', { class: 'cx-pending-go-label' }, text('Aprovações', 'Approvals')),
+        glyph(['M9 6l6 6-6 6'], 'cx-pending-chev')));
   }
 
   function oneTouchLines() {
@@ -384,7 +454,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
           }
           return simulate(line, true);
         },
-      }, line)));
+      }, el(doc, 'span', { class: 'cx-tap-text' }, line), glyph(['M4.5 11.5L20 5l-6.2 14-2.2-6.2z'], 'cx-tap-icon'))));
   }
 
   function refreshTaps() {

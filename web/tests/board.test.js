@@ -1,4 +1,5 @@
 import { applyMove, columnFromX, dealsIn, explain, idle, isNoop, keyboard, neighbours, shownDeals, slotFromY, stageAge, stagesForFilter } from "../src/board/logic.js";
+import { setLanguage } from "../src/lib/i18n.js";
 import { createApi } from "../src/board/api.js";
 import { createFakeApi, makeBoard } from "../src/board/fake.js";
 import { createBoardStore } from "../src/board/store.js";
@@ -64,11 +65,18 @@ test("stage names come from the key, in moves and announcements", async () => {
 });
 test("time in stage", () => {
   const now = Date.parse("2026-12-29T12:00:00Z");
+  setLanguage("pt");
   eq(stageAge("2026-12-29T11:30:00Z", now), "na etapa há menos de 1 h");
   eq(stageAge("2026-12-29T13:00:00Z", now), "na etapa há menos de 1 h");
   eq(stageAge("2026-12-29T07:00:00Z", now), "na etapa há 5 h");
   eq(stageAge("2026-12-26T11:00:00Z", now), "na etapa há 3 d");
   eq(stageAge("", now), "");
+  setLanguage("en");
+  eq(stageAge("2026-12-29T11:30:00Z", now), "in stage for less than 1 h");
+  eq(stageAge("2026-12-29T07:00:00Z", now), "in stage for 5 h");
+  eq(stageAge("2026-12-26T11:00:00Z", now), "in stage for 3 d");
+  eq(stageAge("", now), "");
+  setLanguage("pt");
 });
 test("pointer helpers", () => {
   eq(slotFromY([10, 50, 90], 5), 0); eq(slotFromY([10, 50, 90], 60), 2); eq(slotFromY([], 60), 0);

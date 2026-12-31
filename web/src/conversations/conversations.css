@@ -55,3 +55,46 @@
 /* The floor keeps the conversation usable on a very short screen: there the main area scrolls. */
 .cx-chat[data-narrow][data-pane="thread"]{flex:1 0 320px;height:320px;grid-template-rows:minmax(0,1fr)}
 .cx-chat[data-narrow][data-pane="thread"] .cx-msgs{min-height:0;max-height:none}
+
+/* Sources control, agent bubble, approval bar and one-tap lines. The shell grid above stays as it is. */
+.cx-source{min-width:0}
+.cx-source-btn{
+  appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;
+  margin:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);
+  font:inherit;font-weight:600;cursor:pointer;text-align:left;box-shadow:none
+}
+.cx-source-btn:hover{background:var(--paper)}
+.cx-source-ico,.cx-source-chev{flex:none;color:var(--pine)}
+.cx-source-label{flex:none}
+.cx-source-rule{width:1px;align-self:stretch;margin:8px 0;background:var(--line);flex:none}
+.cx-source-name{color:var(--pine);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.cx-source-chev{margin-left:auto;color:var(--ink-2)}
+.cx-source-btn[aria-expanded="true"] .cx-source-chev{transform:rotate(180deg)}
+.cx-thread .cx-bubble[data-author="agent"]{
+  align-self:flex-end;background:var(--pine-wash);color:var(--ink);
+  border:1px solid color-mix(in srgb,var(--pine) 18%,transparent);border-radius:16px 16px 6px 16px
+}
+.cx-thread .cx-bubble[data-author="agent"] .cx-agent-mark{background:transparent;color:var(--pine);padding:0;font-weight:700}
+.cx-thread .cx-bubble[data-author="agent"] .cx-sources{margin-top:8px;padding-top:0;border-top:0}
+.cx-pending{
+  display:flex;align-items:center;gap:10px;margin:0 var(--s3) var(--s2);padding:8px 12px;min-height:44px;
+  border-radius:12px;background:var(--saffron-wash);color:var(--saffron-ink);text-decoration:none;font-weight:600
+}
+.cx-pending-check{flex:none}
+.cx-pending-count{flex:none}
+.cx-pending-move{display:inline-flex;align-items:center;gap:6px;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.cx-pending-move strong{font-weight:700}
+.cx-pending-go{
+  margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;
+  border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);flex:none
+}
+.cx-btn.cx-tap{
+  display:flex;width:100%;max-width:100%;min-height:44px;height:auto;align-items:center;justify-content:space-between;
+  gap:8px;white-space:normal;text-align:left;overflow:visible;box-sizing:border-box
+}
+.cx-tap-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.cx-tap-icon{flex:none}
+@media (max-width:760px){
+  .cx-pending-go{width:44px;padding:0;background:transparent;border:0}
+  .cx-pending-go-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}

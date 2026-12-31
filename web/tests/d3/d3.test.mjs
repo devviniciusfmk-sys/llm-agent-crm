@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createApi } from "../../src/d3/api.js";
 import { createFakeApi } from "../../src/d3/fake.js";
 import { approvalEvent, dealIdFrom, describeEvent, duration, errorText, lookup, percent, toIso } from "../../src/d3/logic.js";
+import { setLanguage } from "../../src/lib/i18n.js";
 
 const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
 
@@ -52,6 +53,7 @@ test("a proposal expires when the deal changed", async () => {
 });
 
 test("history and errors are written in Portuguese", async () => {
+  setLanguage("pt");
   const api = createFakeApi();
   const names = lookup(await api.board());
   const { events } = await api.dealDetail(1);

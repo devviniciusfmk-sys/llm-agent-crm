@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeApi } from '../../src/conversations/fakeApi.js';
 import { mountConversations } from '../../src/conversations/view.js';
+import { setLanguage } from '../../src/lib/i18n.js';
 
 function makeDoc() {
   let active = null;
@@ -130,4 +131,43 @@ test('shortcuts stay on the open contact and manual send keeps its own number', 
   assert.equal(calls.length, sent, 'a shortcut from the previous conversation does not send');
 
   screen.destroy();
+});
+
+test('a long shortcut keeps the full line and the approval bar uses that conversation', async () => {
+  const { root, textOf } = makeDoc();
+  const api = createFakeApi();
+  const long = 'Pode mandar a proposta, minha conta é 600 reais e preciso do prazo completo da instalação no telhado.';
+  api.listProposals = async () => [{
+    id: 9, status: 'pending', action: 'move_stage',
+    before: { stage_id: 2 }, after: { stage_id: 3 },
+    deal: { id: 4, conversation_id: 1 },
+  }];
+  api.board = async () => ({ stages: [
+    { id: 2, key: 'qualifying', name: 'Qualifying' },
+    { id: 3, key: 'proposal', name: 'Proposal' },
+  ] });
+  setLanguage('pt');
+  const screen = await mountConversations(root, api, { simulator: true });
+  await screen.select(1);
+  const phone = root.querySelector('[data-key="sim-phone"]');
+  phone.value = '+55 51 99000-0001';
+  phone.listeners.input[0]({ target: phone });
+  await api.simulateMessage({ phone: '+5551990000001', body: long });
+  await screen.refresh();
+  const taps = root.querySelector('[data-key="taps"]');
+  assert.equal(textOf(taps).includes(long), true);
+  const label = taps.querySelector('.cx-tap-text');
+  assert.equal(label.className.includes('cx-tap-text'), true);
+  const pending = root.querySelector('[data-key="pending"]');
+  assert.equal(pending.getAttribute('href'), '/aprovacoes');
+  assert.equal(textOf(pending).includes('1 para aprovar'), true);
+  assert.equal(textOf(pending).includes('Qualificando'), true);
+  assert.equal(textOf(pending).includes('Proposta'), true);
+  const source = root.querySelector('.cx-source-btn');
+  assert.equal(source.className, 'cx-source-btn');
+  assert.equal(source.getAttribute('aria-expanded'), 'false');
+  assert.equal(textOf(source).includes('Fontes'), true);
+  assert.equal(textOf(source).includes('Garantia Sol do Pampa'), true);
+  screen.destroy();
+  setLanguage('pt');
 });
