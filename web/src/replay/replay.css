@@ -1,0 +1,12 @@
+.cx-replay{display:grid;gap:12px;color:#112D30}
+.cx-replay-notes{display:flex;flex-wrap:wrap;gap:8px}
+.cx-replay-note{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#FFF0C8;color:#744500;font-weight:700;font-size:13px}
+.cx-replay-live{margin:0;color:#506569}
+.cx-replay-bar{display:flex;flex-wrap:wrap;gap:8px}
+.cx-replay-hit{min-width:44px;min-height:44px;padding:0 12px;border:1px solid #506569;border-radius:8px;background:#fff;color:#112D30;font:inherit;font-weight:700;cursor:pointer}
+.cx-replay-hit:disabled{opacity:.45;cursor:not-allowed}
+.cx-replay-hit:focus-visible,.cx-replay:focus-visible{outline:2px solid #1464BD;outline-offset:2px}
+.cx-replay-card,.cx-replay-msg{background:#fff;border:1px solid #d5dfdc;border-radius:12px;padding:12px;display:grid;gap:6px}
+.cx-replay-msg[data-author="agent"]{background:#eef3ea}
+.cx-replay-quote{margin:0;padding:8px 12px;border-left:3px solid #006858}
+.cx-replay-refuse{margin:0;color:#744500;font-weight:700}
