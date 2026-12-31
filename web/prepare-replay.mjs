@@ -1,8 +1,8 @@
 // Run after integrating the CRM entry and replay. The output is a NEW directory.
 // Usage: node web/prepare-replay.mjs /path/to/new/crm
 // Then copy an 8-step recording.json beside index.html, outside Git.
-// The owner's recorder file opens as-is. The identified fixture
-// provas/[M-055 CRM] EXEMPLO-TESTE-08970b0.json also needs ?allowFixture=1.
+// A real recording opens as-is. A file marked as a test fixture also needs
+// ?allowFixture=1.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';

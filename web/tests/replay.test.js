@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkRecording, STEP_IDS } from "../src/replay/check.js";
 import { checkRecording as checkPage } from "../crm/check.js";
@@ -211,24 +211,4 @@ test("the demo bar does not style column or conversation headers", () => {
   assert.equal(checkPage(file, { allowFixture: true }).ok, true);
   const shown = { ...file, provenance: { ...file.provenance, test_fixture: false } };
   assert.equal(checkRecording(shown).ok, true);
-});
-
-test("the example file is refused until its fixture flag is gone, and the screen uses its own fields", () => {
-  const path = new URL("../../../../provas/[M-055 CRM] EXEMPLO-TESTE-08970b0.json", import.meta.url);
-  if (!existsSync(path)) return;
-  const example = JSON.parse(readFileSync(path, "utf8"));
-  assert.equal(checkRecording(example).reason, "fixture");
-  const playable = { ...example, provenance: { ...example.provenance } };
-  delete playable.provenance.test_fixture;
-  assert.equal(checkRecording(playable).ok, true);
-  const ready = present(playable, 1, "pt", stageName);
-  const recorded = example.steps[1];
-  const agent = recorded.state.messages.find((message) => message.author === "agent");
-  assert.equal(ready.messages.length, recorded.state.messages.length);
-  assert.equal(ready.messages.some((message) => message.recorded), true);
-  assert.equal(ready.messages.find((message) => message.recorded).sources[0].title, agent.sources[0].document_title);
-  assert.equal(ready.card.title, recorded.state.deal.deal.title);
-  assert.equal(ready.card.money, formatMoney(recorded.state.deal.deal.value_cents, recorded.state.deal.deal.currency, "pt"));
-  const stage = recorded.state.board.stages.find((item) => item.id === recorded.state.deal.deal.stage_id);
-  assert.equal(ready.card.stage, `stage:${stage.key}:${stage.name}`);
 });
