@@ -16,14 +16,20 @@ are made up.
 
 ```mermaid
 flowchart TD
-    A[Customer message] --> B{What does the customer need?}
+    A[Customer message] --> B{Check fixed rules}
     B -->|Opt out| C[Stop automatic messages]
-    B -->|Ask for a person| D[Hand off to a seller]
-    B -->|Product question| E[Search company documents]
-    E -->|Verified passage| F[Reply with a source]
-    E -->|No usable passage| D
-    B -->|Request a proposal| G[Check the exact customer quote]
-    G -->|Valid suggestion| H{Seller reviews the change}
+    B -->|Needs a person| D[Hand off to a seller]
+    B -->|No match| R[Search company documents]
+    R --> M[Ask the model with the retrieved passages]
+    M --> V{Does the response match the schema?}
+    V -->|No| D
+    V -->|Yes| T{What did the model suggest?}
+    T -->|Product answer| E{Can the app verify the passage?}
+    E -->|Yes| F[Reply with a source]
+    E -->|No| D
+    T -->|Proposed move| G{Does the quote match the customer message?}
+    G -->|No| K[Discard the proposal]
+    G -->|Yes| H{Seller reviews the change}
     H -->|Approve| I[Move the card and record the change]
     H -->|Reject| J[Keep the current stage]
 ```
@@ -73,7 +79,8 @@ curl -X POST http://localhost:8000/simulator/messages \
 3. Open **Aprovações**, check the quote and approve the change. Find the
    card in **Quadro**.
 4. Send `quero falar com um atendente` to hand the chat to a person.
-5. Open the card history to see who moved the deal and undo the change.
+5. Open the card history to see who moved the deal. You can undo only the
+   last change to that card.
 
 To test the first two steps without a browser, run this on fresh demo data
 instead of the walkthrough. Use the password from the seed log if you let the
@@ -113,19 +120,19 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
 ## Limits
 
 - **Opt-out.** Use an exact command like `parar` or `sair`. The rules also match
-  some longer phrases, but free wording is unreliable. They can miss
-  `não me procure mais`, `no more messages` or `darme de baja`, so a customer
-  may still get an offer. They can also stop messages by mistake, as in
-  `não sei se quero parar`.
+  some longer phrases. The fixed rules do not stop automatic messages for
+  `não me procure mais`, `no more messages` or `darme de baja`. They also
+  stop messages by mistake for `não sei se quero parar`.
 - **Document search.** The app combines PostgreSQL text search with vectors
-  based on words. It can miss the right passage when a customer uses different
+  built by hashing words. It can miss a passage when a customer uses different
   words from the document. In two tests on PostgreSQL, search found the right
   passage for **7 of 16** questions in the first set and **8 of 16** in a new
   set. A question about renting panels brought back warranty information.
 - **Live model test.** I tried a free model (`particle-ai/particle-1:free`) on
   12 questions worded much like the documents. The CRM answered **11 of 12**
-  correctly with a source and passed one to a person. This small test measured
-  answers. The search test above measured which passages came back.
+  correctly with a source and passed one to a person. This test measured
+  answers with the worker and document search running in memory. The separate
+  PostgreSQL tests above measured which passages the search returned.
 - **Sources.** The worker checks a direct quote against one stored passage and
   sends the full passage in its original language to keep the conditions intact.
   A title alone, a translation or a correct paraphrase can still go to a person.
@@ -146,7 +153,7 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
   API process tracks sign-in attempts in memory. Behind a proxy, configure
   `--forwarded-allow-ips` in Uvicorn.
 
-## How I organised the work
+## How I organized the work
 
 I fixed the API contract before implementation so each part could be built and
 reviewed separately. The contract and database schema are in [contracts/](contracts/).
