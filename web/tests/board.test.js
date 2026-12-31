@@ -1,4 +1,4 @@
-import { applyMove, columnFromX, explain, idle, isNoop, keyboard, neighbours, slotFromY, stageAge } from "../src/board/logic.js";
+import { applyMove, columnFromX, dealsIn, explain, idle, isNoop, keyboard, neighbours, shownDeals, slotFromY, stageAge, stagesForFilter } from "../src/board/logic.js";
 import { createApi } from "../src/board/api.js";
 import { createFakeApi, makeBoard } from "../src/board/fake.js";
 import { createBoardStore } from "../src/board/store.js";
@@ -166,6 +166,39 @@ test("contact without name shows the phone or Sem nome, also after a move", asyn
   eq(names(), ["+5553900000001", "Sem nome"]);
   await store.move(a.id, 2, 0);
   eq(names().sort(), ["+5553900000001", "Sem nome"]);
+});
+test("open filter keeps won and lost behind their own counts", () => {
+  const stages = fresh();
+  eq(stagesForFilter(stages, "open").map((s) => s.kind), ["open", "open", "open", "open"]);
+  eq(dealsIn(stagesForFilter(stages, "won")), 1);
+  eq(dealsIn(stagesForFilter(stages, "lost")), 1);
+  eq(dealsIn(stagesForFilter(stages, "open")), 10);
+});
+test("extra cards stay hidden until the list is expanded", () => {
+  const deals = fresh()[0].deals;
+  eq(shownDeals(deals, 2, false), { deals: deals.slice(0, 2), hidden: 1 });
+  eq(shownDeals(deals, 2, true).hidden, 0);
+  eq(shownDeals(deals, 5, false).hidden, 0);
+  eq(shownDeals(deals, 2, false).deals.length, 2);
+});
+test("applyNames relabels a stage by its key and keeps the deals", async () => {
+  const { store } = await ready();
+  const idsBefore = store.getState().stages[0].deals.map((d) => d.id);
+  store.applyNames({ new: "Novo" });
+  eq(store.getState().stages[0].name, "Novo");
+  eq(store.getState().stages[0].key, "new");
+  eq(store.getState().stages[0].deals.map((d) => d.id), idsBefore);
+  eq(store.getState().stages[1].name, "Qualifying");
+});
+test("the board passes one move menu and keeps the sign-in link", async () => {
+  const src = await (await fetch("../src/board/Board.tsx")).text();
+  const menu = await (await fetch("../src/board/MoveMenu.tsx")).text();
+  eq(src.includes("moveControl="), true);
+  eq(src.includes("<select"), false);
+  eq(src.includes("onMove={(d"), false);
+  eq((src.match(/Mover para/g) || []).length > 0, true);
+  eq(menu.includes("<select"), false);
+  eq((menu.match(/<button/g) || []).length, 2);
 });
 const results = [];
 for (const [name, fn] of tests) {

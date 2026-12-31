@@ -121,3 +121,20 @@ export function explain(err) {
   if (err && err.status === 403) return { refresh: false, text: "Você não pode mover este cartão." };
   return { refresh: false, text: "Não deu para mover agora. O cartão voltou ao lugar." };
 }
+
+/** Local view only. "open" is every stage still in play; won and lost are the other two filters. */
+export function stagesForFilter(stages, filter) {
+  if (filter === "won") return stages.filter((s) => s.kind === "won");
+  if (filter === "lost") return stages.filter((s) => s.kind === "lost");
+  return stages.filter((s) => s.kind === "open");
+}
+
+export function dealsIn(stages) {
+  return stages.reduce((n, s) => n + s.deals.length, 0);
+}
+
+/** Five cards on a wide board, four on a narrow one, until the reader asks for the rest. */
+export function shownDeals(deals, limit, expanded) {
+  if (expanded || deals.length <= limit) return { deals, hidden: 0 };
+  return { deals: deals.slice(0, limit), hidden: deals.length - limit };
+}
