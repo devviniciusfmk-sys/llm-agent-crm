@@ -24,9 +24,9 @@ SCRIPT_PHONE = "+5553999990000"
 SCRIPT_NAME = "Cliente DEMO"
 
 USERS = (
-    ("marta@demo.test", "Marta (DEMO)", "manager"),
-    ("ana@demo.test", "Ana (DEMO)", "seller"),
-    ("bruno@demo.test", "Bruno (DEMO)", "seller"),
+    ("marta@demo.test", "Marta", "manager"),
+    ("ana@demo.test", "Ana", "seller"),
+    ("bruno@demo.test", "Bruno", "seller"),
 )
 FIRST = ("Alice", "Breno", "Carla", "Davi", "Elisa", "Fábio", "Gisele", "Heitor", "Iara", "Joel")
 LAST = ("Azevedo", "Brum", "Couto", "Duarte")
@@ -43,6 +43,30 @@ TALKS = (
 BUSINESS_TABLES = (
     "jobs, tasks, deal_events, proposals, deals, messages, conversations, contacts"
 )
+
+
+def demo_people() -> list[tuple[str, str, str]]:
+    """The walkthrough contact, then one invented person for each other seeded card."""
+    generated = [f"{first} {last}" for last in LAST for first in FIRST]
+    people = [(SCRIPT_NAME, SCRIPT_PHONE, "qualifying")]
+    people += [
+        (name, f"+55539000{i:05d}", stage)
+        for i, (name, stage) in enumerate(zip(generated, STAGES, strict=False), start=1)
+    ]
+    return people[:40]
+
+
+def seeded_person_names() -> frozenset[str]:
+    """Names written by the seed. The header badge already says this is a demo."""
+    return frozenset(
+        {name for name, _phone, _stage in demo_people()}
+        | {name for _email, name, _role in USERS}
+    )
+
+
+def card_value(rng: random.Random) -> int:
+    """Invented price in cents, including a card that starts in Novo."""
+    return rng.randrange(8, 61) * 100_000
 
 
 def seed_users(conn: psycopg.Connection) -> None:
@@ -69,17 +93,12 @@ def seed_business(conn: psycopg.Connection) -> None:
     users = dict(conn.execute("SELECT lower(email), id FROM users").fetchall())
     sellers = (users["ana@demo.test"], users["bruno@demo.test"])
     stages = dict(conn.execute("SELECT key, id FROM stages").fetchall())
-    names = [f"{first} {last}" for last in LAST for first in FIRST]
-    people = [(SCRIPT_NAME, SCRIPT_PHONE, "qualifying")]
-    people += [
-        (f"{name} (DEMO)", f"+55539000{i:05d}", stage)
-        for i, (name, stage) in enumerate(zip(names, STAGES, strict=False), start=1)
-    ][:39]
+    people = demo_people()
 
     for index, (name, phone, stage) in enumerate(people):
         owner = sellers[index % 2]
         entered = now - timedelta(days=rng.randrange(0, 15), hours=rng.randrange(0, 24))
-        value = 0 if stage == "new" else rng.randrange(8, 61) * 100_000
+        value = card_value(rng)
         contact_id = _one(
             conn, "INSERT INTO contacts (name, phone) VALUES (%s, %s) RETURNING id", (name, phone)
         )

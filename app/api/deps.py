@@ -8,10 +8,10 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from pydantic import TypeAdapter
 
 from app.db import Conn, connect
 
@@ -36,6 +36,11 @@ def not_found() -> ApiError:
     return ApiError(404, "not_found", "Not found.")
 
 
+def response_json(value: Any) -> Any:
+    """UTC times end in Z, the same spelling a successful response uses."""
+    return TypeAdapter(Any).dump_python(value, mode="json")
+
+
 class ApiRoute(APIRoute):
     """Turns errors into {code, message}, also the ones raised by dependencies."""
 
@@ -46,7 +51,7 @@ class ApiRoute(APIRoute):
             try:
                 return await handler(request)
             except ApiError as error:
-                return JSONResponse(jsonable_encoder(error.body), status_code=error.status)
+                return JSONResponse(response_json(error.body), status_code=error.status)
             except RequestValidationError:
                 # The default body echoes the input, which may hold a password.
                 body = {"code": "invalid_request", "message": "Invalid request."}

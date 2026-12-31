@@ -28,7 +28,7 @@ class StandIn:
 
     def event(self, id, action, before, after, proposal_id=None, undoes=None) -> dict:
         return {
-            "id": id, "actor": "user", "user_name": "Marta (DEMO)", "action": action,
+            "id": id, "actor": "user", "user_name": "Marta", "action": action,
             "before": before, "after": after, "proposal_id": proposal_id,
             "undoes_event_id": undoes, "can_undo": True, "created_at": AT,
         }
@@ -99,7 +99,7 @@ class StandIn:
             "/api/board": {
                 "stages": [{"id": self.stage, "key": "k", "name": "n", "kind": "open",
                             "total_cents": 100, "deals": [self.deal()]}],
-                "users": [{"id": 2, "name": "Ana (DEMO)", "role": "seller",
+                "users": [{"id": 2, "name": "Ana", "role": "seller",
                            "email": "never@kept.test"}],
             },
             "/api/conversations": [chat] if self.messages else [],

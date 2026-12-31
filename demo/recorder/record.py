@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from demo.seed.seed import SCRIPT_NAME, SCRIPT_PHONE, USERS
+from demo.seed.seed import SCRIPT_NAME, SCRIPT_PHONE, USERS, seeded_person_names
 
 FORMAT = "crm-demo-recording"
 VERSION = 1
@@ -68,7 +68,7 @@ def many(shape: Callable[[Any], Any]) -> Callable[[list], list]:
 
 
 def demo_name(name: str) -> None:
-    if name != SCRIPT_NAME and not name.endswith("(DEMO)"):
+    if name not in seeded_person_names():
         raise Refused("refused: a name is not from the DEMO seed")
 
 
