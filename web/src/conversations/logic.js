@@ -30,6 +30,13 @@ export function phoneForApi(phone) {
   return String(phone ?? '').trim();
 }
 
+/** True when both values are the same phone after the visual spacing is removed. */
+export function samePhone(a, b) {
+  const left = phoneForApi(a).replace(/^\+/, '');
+  const right = phoneForApi(b).replace(/^\+/, '');
+  return left.length > 0 && left === right;
+}
+
 /** Window state of a conversation: 'open' | 'closed', plus time left. */
 export function windowState(conversation, now = Date.now()) {
   const until = conversation.window_open_until

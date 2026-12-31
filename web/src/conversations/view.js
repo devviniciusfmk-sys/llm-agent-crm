@@ -2,7 +2,7 @@
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
 import {
   authorLabel, canSend, contactName, errorText, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction,
-  olderCursor, phoneForApi, preview, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
+  olderCursor, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
 } from './logic.js';
 
 // Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
@@ -186,11 +186,32 @@ export async function mountConversations(root, api, { simulator = false, recorde
     });
   }
 
-  function simulate(body = state.sim.body) {
+  function selectedConversation() {
+    return state.list.find((item) => item.id === state.selected) ?? null;
+  }
+
+  // A shortcut may leave only for the contact whose phone is the current destination.
+  function shortcutAllowed(line) {
+    const conversation = selectedConversation();
+    if (!conversation || !samePhone(conversation.contact?.phone, state.sim.phone)) return false;
+    const seen = new Set();
+    for (const message of state.messages) {
+      if (message.direction !== 'in' || message.author !== 'customer') continue;
+      const body = String(message.body ?? '').trim();
+      if (!body || seen.has(body)) continue;
+      seen.add(body);
+      if (body === line) return true;
+    }
+    return false;
+  }
+
+  function simulate(body = state.sim.body, fromShortcut = false) {
     if (state.busy) return undefined;
     const message = String(body ?? '').trim();
     const phone = phoneForApi(state.sim.phone);
     if (!message) return undefined;
+    // Checked again at send time: the button may belong to an older render.
+    if (fromShortcut && !shortcutAllowed(message)) return undefined;
     return act(async () => {
       await api.simulateMessage(phone === DEMO_PHONE ? { phone, body: message, name: DEMO_NAME } : { phone, body: message });
       if (state.sim.body.trim() === message) state.sim.body = '';
@@ -335,6 +356,8 @@ export async function mountConversations(root, api, { simulator = false, recorde
   }
 
   function oneTouchLines() {
+    const conversation = selectedConversation();
+    if (!conversation || !samePhone(conversation.contact?.phone, state.sim.phone)) return [];
     const seen = new Set();
     const lines = [];
     for (const message of state.messages) {
@@ -347,10 +370,33 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return lines;
   }
 
+  function tapsView() {
+    const taps = oneTouchLines();
+    if (!taps.length) return el(doc, 'div', { 'data-key': 'taps' });
+    return el(doc, 'div', { class: 'cx-taps', 'data-key': 'taps' },
+      el(doc, 'p', {}, text('Enviar com um toque', 'Send with one tap')),
+      ...taps.map((line, index) => el(doc, 'button', {
+        type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
+        onclick: () => {
+          if (!shortcutAllowed(line)) {
+            refreshTaps();
+            return undefined;
+          }
+          return simulate(line, true);
+        },
+      }, line)));
+  }
+
+  function refreshTaps() {
+    const current = root.querySelector('[data-key="taps"]');
+    if (!current) return;
+    const next = tapsView();
+    current.replaceWith(next);
+  }
+
   function simulatorView() {
     const shownPhone = formatPhone(state.sim.phone);
     const knownDemo = phoneForApi(state.sim.phone) === DEMO_PHONE;
-    const taps = oneTouchLines();
     const button = el(doc, 'button', {
       type: 'submit', class: 'cx-btn', 'data-key': 'sim-send', disabled: state.busy || !state.sim.body.trim(),
     }, text('Enviar como cliente', 'Send as customer'));
@@ -363,17 +409,12 @@ export async function mountConversations(root, api, { simulator = false, recorde
           el(doc, 'strong', {}, knownDemo ? DEMO_NAME : text('Telefone do cliente', 'Customer phone')),
           el(doc, 'span', {}, shownPhone),
           el(doc, 'span', { class: 'cx-demo' }, 'DEMO')),
-        taps.length ? el(doc, 'div', { class: 'cx-taps' },
-          el(doc, 'p', {}, text('Enviar com um toque', 'Send with one tap')),
-          ...taps.map((line, index) => el(doc, 'button', {
-            type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
-            onclick: () => simulate(line),
-          }, line))) : null,
-        el(doc, 'form', { onsubmit: (ev) => { ev.preventDefault(); simulate(); } },
+        tapsView(),
+        el(doc, 'form', { onsubmit: (ev) => { ev.preventDefault(); return simulate(); } },
           el(doc, 'label', {}, text('Telefone do cliente', 'Customer phone'),
             el(doc, 'input', {
               'data-key': 'sim-phone', inputmode: 'tel', value: shownPhone,
-              oninput: (ev) => { state.sim.phone = ev.target.value; },
+              oninput: (ev) => { state.sim.phone = ev.target.value; refreshTaps(); },
             })),
           el(doc, 'label', {}, text('Mensagem do cliente', 'Customer message'),
             el(doc, 'textarea', {

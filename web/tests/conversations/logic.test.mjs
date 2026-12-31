@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canSend, contactName, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction, olderCursor,
-  phoneForApi, preview, sendBlock, sortConversations, upsertConversation, windowState,
+  phoneForApi, preview, samePhone, sendBlock, sortConversations, upsertConversation, windowState,
 } from '../../src/conversations/logic.js';
 import { createFakeApi, ApiError } from '../../src/conversations/fakeApi.js';
 import { createHttpApi } from '../../src/conversations/httpApi.js';
@@ -156,4 +156,11 @@ test('the demo phone is formatted only for display', () => {
   assert.equal(formatPhone('5551999'), '5551999');
   assert.equal(phoneForApi('+55 53 99999-0000'), '+5553999990000');
   assert.equal(phoneForApi('5551990000001'), '+5551990000001');
+});
+
+test('same phone ignores visual spacing', () => {
+  assert.equal(samePhone('5551990000001', '+55 51 99000-0001'), true);
+  assert.equal(samePhone('+5553999990000', '+55 53 99999-0000'), true);
+  assert.equal(samePhone('5551990000001', '5551990000002'), false);
+  assert.equal(samePhone('', '+5553999990000'), false);
 });
