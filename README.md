@@ -12,6 +12,29 @@ documents. The seller can read the source in the conversation.
 Sol do Pampa is a fictional solar company. All the people and deals in this demo
 are made up.
 
+![A customer asks a question, the agent answers with a source, and a seller approves the move and then undoes it](docs/images/walkthrough.gif)
+
+## Screens
+
+The screens are in English and Portuguese. The sample customers write in Portuguese.
+
+**Board.** A tag shows which deals have a change waiting for approval.
+
+![Board with four sales stages and the value of each stage](docs/images/board.png)
+
+**Conversation.** The answer shows its source. The suggested move stays below the
+chat until someone reviews it.
+
+![Conversation with a cited answer and a suggested stage change](docs/images/conversation.png)
+
+**Approval.** The seller reads the customer's words before deciding.
+
+![Approval with the customer's message highlighted](docs/images/approval.png)
+
+**On a phone.** The same three screens at 360 pixels wide.
+
+![Board, conversation and approval on a phone](docs/images/phone.png)
+
 ## How a message reaches the board
 
 ```mermaid
@@ -72,12 +95,12 @@ curl -X POST http://localhost:8000/simulator/messages \
   -d '{"phone": "+5553999990000", "name": "Cliente DEMO", "body": "Qual é a garantia dos painéis?"}'
 ```
 
-1. Open **Conversas** and select **Cliente DEMO**. Check the answer about the
+1. Open **Conversations** and select **Cliente DEMO**. Check the answer about the
    panel warranty against its source.
 2. Send `Pode mandar a proposta, minha conta é 600 reais.` from the same number.
    The agent suggests moving the deal and quotes the customer's message.
-3. Open **Aprovações**, check the quote and approve the change. Find the
-   card in **Quadro**.
+3. Open **Approvals**, check the quote and approve the change. Find the
+   card in **Board**.
 4. Send `quero falar com um atendente` to hand the chat to a person.
 5. Open the card history to see who moved the deal. You can undo only the
    last change to that card.
