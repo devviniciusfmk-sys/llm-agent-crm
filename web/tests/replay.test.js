@@ -91,6 +91,31 @@ test("the player does not fetch, ask for a password, or accept typed text", () =
   assert.match(css, /#1464BD/);
 });
 
+test("each step uses the app screen and the new message is the change", () => {
+  const file = recording();
+  assert.equal(present(file, 0, "pt", stageName).screen, "board");
+  assert.equal(present(file, 4, "pt", stageName).screen, "approval");
+  assert.equal(present(file, 5, "en", stageName).screen, "board");
+  file.steps[1] = step("ready_message", {
+    ...file.steps[1].state,
+    messages: [
+      { id: 1, direction: "in", author: "customer", body: "Pergunta gravada", status: "read", created_at: "", sources: [] },
+      { id: 2, direction: "out", author: "agent", body: "Resposta gravada", status: "sent", created_at: "", sources: [{ chunk_id: 9, document_title: "Documento da API", quote: "Trecho da API" }] },
+    ],
+  });
+  const ready = present(file, 1, "pt", stageName);
+  assert.equal(ready.screen, "conversation");
+  assert.equal(ready.messages[1].changed, true);
+  assert.equal(ready.messages[0].changed, true);
+  assert.equal(ready.simulator.phone, "+5553900000001");
+  assert.equal(ready.nav.find((item) => item.current).label, "Conversas");
+  const css = readFileSync(new URL("../src/replay/replay.css", import.meta.url), "utf8");
+  assert.match(css, /cx-replay-board/);
+  assert.match(css, /cx-replay-chat/);
+  assert.match(css, /cx-replay-approve/);
+  assert.match(css, /max-width:760px/);
+});
+
 test("the example file is refused until its fixture flag is gone, and the screen uses its own fields", () => {
   const path = new URL("../../../../provas/[M-055 CRM] EXEMPLO-TESTE-08970b0.json", import.meta.url);
   if (!existsSync(path)) return;

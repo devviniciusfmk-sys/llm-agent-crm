@@ -1,8 +1,8 @@
 /* D0 tokens. Inter is the local OFL face in web/public/fonts. Use variables, not raw colours. */
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/Inter-Regular.otf") format("opentype")}
-@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/Inter-Medium.otf") format("opentype")}
-@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/Inter-SemiBold.otf") format("opentype")}
-@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/Inter-Bold.otf") format("opentype")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/Inter-Regular.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/Inter-Medium.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/Inter-SemiBold.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/Inter-Bold.woff2") format("woff2")}
 :root {
   --paper: #f2f5f4;
   --paper-2: #e6eeec;

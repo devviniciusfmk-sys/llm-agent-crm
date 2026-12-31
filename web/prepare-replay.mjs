@@ -22,7 +22,7 @@ include('check.js', 'crm/check.js');
 include('src/lib/i18n.js');
 include('src/replay/index.js', 'src/replay/index.js', [['import "./replay.css";', '', 1]]);
 for (const name of ['check.js', 'view.js', 'replay.css']) include('src/replay/' + name);
-for (const name of ['Inter-Regular.otf', 'Inter-SemiBold.otf', 'Inter-Bold.otf', 'LICENSE']) {
+for (const name of ['Inter-Regular.woff2', 'Inter-SemiBold.woff2', 'Inter-Bold.woff2', 'LICENSE']) {
   include('fonts/' + name, 'public/fonts/' + name);
 }
 

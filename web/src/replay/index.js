@@ -20,6 +20,12 @@ function listen(root, draw, onKey) {
   });
 }
 
+function el(tag, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  return node;
+}
+
 function button(label, name, disabled, onClick) {
   const node = document.createElement("button");
   node.type = "button";
@@ -32,11 +38,221 @@ function button(label, name, disabled, onClick) {
 }
 
 function paintRefusal(root) {
-  const note = document.createElement("p");
-  note.className = "cx-replay-refuse";
+  const note = el("p", "cx-replay-refuse");
   note.setAttribute("role", "alert");
   note.textContent = text("Esta gravação não pode ser exibida.", "This recording cannot be shown.");
   root.append(note);
+}
+
+function addText(parent, value) {
+  parent.append(document.createTextNode(value));
+}
+
+function proof(body, quote) {
+  const block = el("blockquote", "cx-replay-proof");
+  const text = body || quote || "";
+  const at = quote ? text.indexOf(quote) : -1;
+  if (at < 0) {
+    block.textContent = text;
+    return block;
+  }
+  addText(block, text.slice(0, at));
+  const mark = document.createElement("mark");
+  mark.textContent = quote;
+  block.append(mark);
+  addText(block, text.slice(at + quote.length));
+  return block;
+}
+
+function nav(view) {
+  const bar = el("div", "cx-replay-nav");
+  bar.setAttribute("role", "navigation");
+  for (const item of view.nav) {
+    const tab = el("span", "cx-replay-tab");
+    tab.textContent = item.label;
+    if (item.current) tab.setAttribute("aria-current", "page");
+    bar.append(tab);
+  }
+  return bar;
+}
+
+function board(view) {
+  const wrap = el("div", "cx-replay-board");
+  if (!view.stages.length) {
+    const empty = el("p", "cx-replay-empty");
+    empty.textContent = view.empty;
+    wrap.append(empty);
+    return wrap;
+  }
+  for (const stage of view.stages) {
+    const col = el("section", "cx-replay-col");
+    col.dataset.kind = stage.kind || "open";
+    if (stage.focus) col.dataset.focus = "true";
+    const head = el("header", "cx-replay-col-head");
+    const title = document.createElement("h2");
+    title.textContent = stage.name;
+    const count = el("span", "cx-replay-count");
+    count.textContent = String(stage.count);
+    const total = el("p", "cx-replay-total");
+    total.textContent = stage.total;
+    head.append(title, count);
+    const list = document.createElement("ol");
+    for (const card of stage.deals) {
+      const item = document.createElement("li");
+      const deal = el("article", "cx-replay-deal");
+      if (card.changed) deal.dataset.changed = "true";
+      if (card.pending) deal.dataset.pending = "true";
+      const top = el("div", "cx-replay-deal-top");
+      const who = el("h3");
+      who.textContent = card.name;
+      top.append(who);
+      const titleLine = el("p", "cx-replay-deal-title");
+      titleLine.textContent = card.title;
+      const money = el("p", "cx-replay-money");
+      money.textContent = card.money;
+      deal.append(top, titleLine, money);
+      if (card.pending) {
+        const badge = el("p", "cx-replay-badge");
+        badge.textContent = view.pendingLabel;
+        deal.append(badge);
+      }
+      item.append(deal);
+      list.append(item);
+    }
+    col.append(head, total, list);
+    wrap.append(col);
+  }
+  return wrap;
+}
+
+function conversation(view, index, open, draw) {
+  const wrap = el("div", "cx-replay-chat");
+  const list = el("ol", "cx-replay-list");
+  if (view.card) {
+    const item = document.createElement("li");
+    item.dataset.current = "true";
+    const person = el("strong");
+    person.textContent = view.card.name;
+    const preview = el("p");
+    const last = view.messages[view.messages.length - 1];
+    preview.textContent = last ? last.body : view.empty;
+    item.append(person, preview);
+    list.append(item);
+  }
+  const thread = el("section", "cx-replay-thread");
+  const head = el("header", "cx-replay-thread-head");
+  if (view.card) {
+    const person = document.createElement("h2");
+    person.textContent = view.card.name;
+    const sub = el("p");
+    sub.textContent = `${view.card.title} · ${view.card.stage}`;
+    head.append(person, sub);
+  }
+  const msgs = el("div", "cx-replay-msgs");
+  if (!view.messages.length) {
+    const empty = el("p", "cx-replay-empty");
+    empty.textContent = view.empty;
+    msgs.append(empty);
+  }
+  for (const message of view.messages) {
+    const block = el("article", "cx-replay-bubble");
+    block.dataset.author = message.kind || "customer";
+    if (message.changed) block.dataset.changed = "true";
+    const who = el("p", "cx-replay-who");
+    who.textContent = message.recorded ? `${message.author} · ${view.recorded}` : message.author;
+    const body = el("p");
+    body.textContent = message.body;
+    block.append(who, body);
+    message.sources.forEach((source, sourceIndex) => {
+      const key = `${index}:${message.id}:${source.id}:${sourceIndex}`;
+      const toggle = button(`${view.sourcesLabel}: ${source.title}`, `source-${key}`, false, () => {
+        if (open.has(key)) open.delete(key);
+        else open.add(key);
+        draw();
+      });
+      toggle.setAttribute("aria-expanded", open.has(key) ? "true" : "false");
+      block.append(toggle);
+      if (open.has(key)) {
+        const quote = el("blockquote", "cx-replay-quote");
+        quote.textContent = source.quote;
+        block.append(quote);
+      }
+    });
+    msgs.append(block);
+  }
+  if (view.proposals.length) {
+    const banner = el("p", "cx-replay-banner");
+    const proposal = view.proposals[0];
+    banner.textContent = proposal.before && proposal.after
+      ? `${view.pendingLabel} · ${proposal.before} → ${proposal.after}`
+      : view.pendingLabel;
+    thread.append(head, msgs, banner);
+  } else {
+    thread.append(head, msgs);
+  }
+  wrap.append(list, thread);
+  if (view.simulator) wrap.append(phone(view));
+  return wrap;
+}
+
+function phone(view) {
+  const aside = el("aside", "cx-replay-sim");
+  aside.setAttribute("aria-label", view.simulatorLabel);
+  const title = document.createElement("h2");
+  title.textContent = view.simulatorLabel;
+  const who = el("p", "cx-replay-sim-who");
+  who.textContent = view.simulator.name;
+  const number = el("p", "cx-replay-sim-phone");
+  number.textContent = view.simulator.phone;
+  aside.append(title, who, number);
+  for (const tap of view.simulator.taps) {
+    const row = el("p", "cx-replay-tap");
+    row.textContent = tap;
+    aside.append(row);
+  }
+  return aside;
+}
+
+function approval(view) {
+  const wrap = el("div", "cx-replay-approve");
+  const queue = el("ol", "cx-replay-queue");
+  const proposal = view.proposals[0];
+  if (proposal) {
+    const item = document.createElement("li");
+    item.dataset.current = "true";
+    const person = el("strong");
+    person.textContent = proposal.name || view.card?.name || "";
+    const title = el("p");
+    title.textContent = proposal.title;
+    item.append(person, title);
+    queue.append(item);
+  }
+  const decision = el("article", "cx-replay-decision");
+  const head = document.createElement("h2");
+  head.textContent = proposal?.name || view.card?.name || view.title;
+  decision.append(head);
+  if (proposal?.title || view.card?.title) {
+    const sub = el("p", "cx-replay-deal-title");
+    sub.textContent = proposal?.title || view.card.title;
+    decision.append(sub);
+  }
+  if (proposal?.before || proposal?.after) {
+    const diff = el("div", "cx-replay-diff");
+    const before = el("div");
+    before.textContent = proposal.before;
+    const arrow = el("span", "cx-replay-arrow");
+    arrow.textContent = "→";
+    const after = el("div");
+    after.textContent = proposal.after;
+    diff.append(before, arrow, after);
+    decision.append(diff);
+  }
+  if (proposal) decision.append(proof(proposal.body, proposal.quote));
+  const result = el("p", "cx-replay-result");
+  result.textContent = proposal?.status === "approved" ? view.approvedLabel : view.waitingLabel;
+  decision.append(result);
+  wrap.append(queue, decision);
+  return wrap;
 }
 
 export function mountReplay(root, recording) {
@@ -65,105 +281,37 @@ export function mountReplay(root, recording) {
       : null;
     root.replaceChildren();
 
-    // The shell already shows these two marks. Repeat them only when this root is mounted alone.
     if (!document.getElementById("fiction") || !document.getElementById("recorded")) {
-      const notes = document.createElement("div");
-      notes.className = "cx-replay-notes";
+      const notes = el("div", "cx-replay-notes");
       for (const copy of [view.fiction, view.recorded]) {
-        const pill = document.createElement("span");
-        pill.className = "cx-replay-note";
+        const pill = el("span", "cx-replay-note");
         pill.textContent = copy;
         notes.append(pill);
       }
       root.append(notes);
     }
 
-    const live = document.createElement("p");
-    live.className = "cx-replay-live";
+    const live = el("p", "cx-replay-live");
     live.setAttribute("role", "status");
     live.setAttribute("aria-live", "polite");
-    live.textContent = `${view.position} · ${view.title}`;
+    live.textContent = `${view.position} · ${view.title} · ${view.change}`;
     root.append(live);
+    root.append(nav(view));
 
-    const bar = document.createElement("div");
-    bar.className = "cx-replay-bar";
+    const stage = el("div", "cx-replay-stage");
+    stage.dataset.screen = view.screen;
+    if (view.screen === "conversation") stage.append(conversation(view, index, open, draw));
+    else if (view.screen === "approval") stage.append(approval(view));
+    else stage.append(board(view));
+    root.append(stage);
+
+    const bar = el("div", "cx-replay-bar");
     bar.append(
       button(view.controls.prev.label, "prev", view.controls.prev.disabled, () => go(index - 1)),
       button(view.controls.next.label, "next", view.controls.next.disabled, () => go(index + 1)),
       button(view.controls.restart.label, "restart", false, () => go(0)),
     );
     root.append(bar);
-
-    if (view.card) {
-      const card = document.createElement("article");
-      card.className = "cx-replay-card";
-      const heading = document.createElement("h2");
-      heading.textContent = view.card.name;
-      const title = document.createElement("p");
-      title.textContent = view.card.title;
-      const money = document.createElement("p");
-      money.textContent = view.card.money;
-      const stage = document.createElement("p");
-      stage.textContent = view.card.stage;
-      card.append(heading, title, money, stage);
-      if (view.card.phone) {
-        const phone = document.createElement("p");
-        phone.textContent = view.card.phone;
-        card.append(phone);
-      }
-      root.append(card);
-    }
-
-    if (!view.messages.length) {
-      const empty = document.createElement("p");
-      empty.textContent = view.empty;
-      root.append(empty);
-    }
-
-    for (const message of view.messages) {
-      const block = document.createElement("article");
-      block.className = "cx-replay-msg";
-      block.dataset.author = message.recorded ? "agent" : "customer";
-      const who = document.createElement("p");
-      who.textContent = message.recorded ? `${message.author} · ${view.recorded}` : message.author;
-      const body = document.createElement("p");
-      body.textContent = message.body;
-      block.append(who, body);
-      message.sources.forEach((source, sourceIndex) => {
-        const key = `${index}:${message.id}:${source.id}:${sourceIndex}`;
-        const toggle = button(`${view.source}: ${source.title}`, `source-${key}`, false, () => {
-          if (open.has(key)) open.delete(key);
-          else open.add(key);
-          draw();
-        });
-        toggle.setAttribute("aria-expanded", open.has(key) ? "true" : "false");
-        block.append(toggle);
-        if (open.has(key)) {
-          const quote = document.createElement("blockquote");
-          quote.className = "cx-replay-quote";
-          quote.textContent = source.quote;
-          block.append(quote);
-        }
-      });
-      root.append(block);
-    }
-
-    for (const proposal of view.proposals) {
-      const block = document.createElement("article");
-      block.className = "cx-replay-msg";
-      const action = document.createElement("p");
-      action.textContent = proposal.action;
-      block.append(action);
-      if (proposal.quote) {
-        const caption = document.createElement("p");
-        caption.textContent = view.excerpt;
-        const quote = document.createElement("blockquote");
-        quote.className = "cx-replay-quote";
-        quote.textContent = proposal.quote;
-        block.append(caption, quote);
-      }
-      root.append(block);
-    }
 
     if (focused) root.querySelector(`[data-replay="${CSS.escape(focused)}"]`)?.focus();
   }
