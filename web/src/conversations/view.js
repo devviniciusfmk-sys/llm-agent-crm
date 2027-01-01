@@ -1,5 +1,7 @@
 // DOM view for the conversations screen (D2), using the D0 classes plus conversations.css.
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
+import { stageName, text } from "../lib/i18n.js";
+import { timeShort } from "../lib/display-format.js";
 import {
   authorLabel, canSend, contactName, errorText, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction,
   olderCursor, pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
@@ -29,10 +31,9 @@ function el(doc, tag, attrs = {}, ...kids) {
   return n;
 }
 
-// Same output as initials() and timeShort() in lib/format.ts, which plain JS cannot import.
+// Same initials as the shared React avatar.
 export const initials = (name) =>
   name.normalize('NFC').replace(/\([^()]*\)/g, ' ').split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join('');
-const timeShort = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 
 /**
  * Mount the screen. `api` is createFakeApi() or createHttpApi().
@@ -42,31 +43,13 @@ export async function mountConversations(root, api, { simulator = false, recorde
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const narrow = win.matchMedia('(max-width: 760px)'); // the only place with this width
-  let getLanguage = null;
-  const pageLanguage = () => {
-    if (typeof getLanguage === 'function') {
-      try {
-        const value = getLanguage();
-        if (value === 'en' || value === 'pt') return value;
-      } catch { /* the page language below still decides */ }
-    }
-    return (doc.documentElement?.lang || '').toLowerCase().startsWith('en') ? 'en' : 'pt';
-  };
-  let text = (pt, en) => (pageLanguage() === 'en' ? en : pt);
-  let stageName = (_key, fallback) => (fallback == null ? '' : String(fallback));
-  try {
-    const mod = await import('../lib/i18n.js');
-    if (typeof mod.text === 'function') text = mod.text;
-    if (typeof mod.getLanguage === 'function') getLanguage = mod.getLanguage;
-    if (typeof mod.stageName === 'function') stageName = mod.stageName;
-  } catch { /* D0 ships lib/i18n.js. Until then the html lang and crm:languagechange still switch labels. */ }
   const state = {
     list: [], messages: [], selected: null, older: null, error: '', errorCode: '', query: '', busy: false,
     loadingList: true, listLoaded: false, loadingThread: false, restoreOlder: false, shown: null,
     pane: 'list', // narrow screens show one of 'list', 'thread' or 'sim'
     narrow: narrow.matches, // updated only by onBreakpoint
     drafts: new Map(), // one draft per conversation, so text never reaches the wrong contact
-    openSources: new Set(), // which citations are open; a language change must not close them
+    openSources: new Set(), // expanded citations
     proposals: [], stages: [],
     sim: { phone: DEMO_PHONE, body: '' },
   };
@@ -556,16 +539,13 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const target = byKey(next);
     (target?.getClientRects().length > 0 ? target : byKey('search'))?.focus();
   }
-  function onLanguage() { render(); }
   narrow.addEventListener('change', onBreakpoint);
-  win.addEventListener('crm:languagechange', onLanguage);
 
   const unsubscribe = api.subscribe?.(refresh);
   render();
   await refresh();
   const destroy = () => {
     narrow.removeEventListener('change', onBreakpoint);
-    win.removeEventListener('crm:languagechange', onLanguage);
     unsubscribe?.();
   };
   return { state, refresh, select, render, destroy };

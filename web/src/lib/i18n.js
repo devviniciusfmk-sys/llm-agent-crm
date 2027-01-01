@@ -1,7 +1,7 @@
-const STAGES = {
+export const STAGES = Object.freeze({
   new: "New", qualifying: "Qualifying", proposal: "Proposal",
   negotiation: "Negotiation", won: "Won", lost: "Lost",
-};
+});
 
 export function initLanguage() {
   if (typeof document !== "undefined") document.documentElement.lang = "en";

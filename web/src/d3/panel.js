@@ -1,13 +1,13 @@
 // Dashboard: the five numbers of GET /api/metrics.
-import { stageName, text } from "../lib/i18n.js";
-import { days, duration, percent, STAGE_PT } from "./logic.js";
+import { STAGES, stageName } from "../lib/i18n.js";
+import { days, duration, percent } from "./logic.js";
 import { h, head, screen } from "./ui.js";
 
-const ORDER = Object.keys(STAGE_PT);
+const ORDER = Object.keys(STAGES);
 
 export function mountPanel(root, api) {
   return screen(root, {
-    title: () => text("Painel", "Panel"),
+    title: () => "Home",
     api,
     load: () => api.metrics(),
     draw(state) {
@@ -25,13 +25,13 @@ export function mountPanel(root, api) {
             h("strong", { class: "cx-num" }, format(v))))));
       };
       return [
-        head(text("Painel", "Panel"), h("a", { class: "cx-btn", href: "/entrar" }, text("Minha conta", "My account"))),
+        head("Home", h("a", { class: "cx-btn", href: "/entrar" }, "My account")),
         h("div", { class: "cx-queue" },
-          byStage(text("Conversão por etapa", "Conversion by stage"), text("Dos negócios que passaram pela etapa, quantos estão em Ganho.", "Of the deals that reached the stage, how many are Won."), m.conversion_by_stage, percent, 1),
-          byStage(text("Tempo parado", "Idle time"), text("Média de dias sem mudança, por etapa.", "Average days without a change, by stage."), m.idle_days_by_stage, days),
-          tile(text("Primeira resposta", "First reply"), duration(m.median_first_reply_seconds), text("Tempo do meio entre os contatos.", "Median time across contacts.")),
-          tile(text("Propostas aceitas", "Accepted proposals"), percent(m.proposals_accepted_rate), text("Entre as aprovadas e recusadas.", "Among approved and rejected.")),
-          tile(text("Respostas no mês", "Replies this month"), new Intl.NumberFormat("pt-BR").format(m.outbound_service_messages_month), text("A Meta cobra a partir da 1.001ª por número.", "Meta charges from the 1,001st per number."))),
+          byStage("Conversion by stage", "Of the deals that reached the stage, how many are Won.", m.conversion_by_stage, percent, 1),
+          byStage("Idle time", "Average days without a change, by stage.", m.idle_days_by_stage, days),
+          tile("First reply", duration(m.median_first_reply_seconds), "Median time across contacts."),
+          tile("Accepted proposals", percent(m.proposals_accepted_rate), "Among approved and rejected."),
+          tile("Replies this month", new Intl.NumberFormat("en-US").format(m.outbound_service_messages_month), "Meta charges from the 1,001st per number.")),
       ];
     },
   });
