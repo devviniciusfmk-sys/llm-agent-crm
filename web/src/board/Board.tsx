@@ -278,13 +278,15 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     : [...openStages, ...(showWon ? wonStages : []), ...(showLost ? lostStages : [])]);
   const names = new Map(state.users.map((user) => [user.id, user.name]));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!preview) return;
     const openIndex = openStages.findIndex((stage) => stage.id === preview.stageId);
     if (openIndex >= 0) setCursor(openIndex);
-    if (wonStages.some((stage) => stage.id === preview.stageId)) setShowWon(true);
-    if (lostStages.some((stage) => stage.id === preview.stageId)) setShowLost(true);
-  }, [preview, openStages, wonStages, lostStages]);
+    const won = wonStages.some(stage => stage.id === preview.stageId);
+    const lost = lostStages.some(stage => stage.id === preview.stageId);
+    if (narrow || won) setShowWon(won);
+    if (narrow || lost) setShowLost(lost);
+  }, [preview, openStages, wonStages, lostStages, narrow]);
 
   function messageFor(deal: Deal): string | undefined {
     if (!chats || deal.conversation_id == null) return undefined;
@@ -312,6 +314,12 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   function moveFromMenu(deal: Deal, stageId: number) {
     setLift(idle);
     refocus.current = deal.id;
+    if (narrow) {
+      const index = openStages.findIndex(stage => stage.id === stageId);
+      if (index >= 0) setCursor(index);
+      setShowWon(wonStages.some(stage => stage.id === stageId));
+      setShowLost(lostStages.some(stage => stage.id === stageId));
+    }
     void store.move(deal.id, stageId, 0);
   }
 

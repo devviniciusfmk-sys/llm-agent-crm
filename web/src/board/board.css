@@ -84,7 +84,7 @@
 .cx-pipe-value strong{font-size:18px;letter-spacing:-.03em}
 .cx-pipeline .cx-card-preview{grid-area:preview;margin:0}
 .cx-pipeline .cx-deal-foot{grid-area:foot;display:flex;align-items:center;gap:8px;width:100%;margin:0}
-.cx-pipeline .cx-move{margin-left:auto}
+.cx-pipeline .cx-move-menu{margin-left:auto}
 
 .cx-move-menu{position:relative;display:inline-flex}
 .cx-move-btn,.cx-move-item,.cx-stage-nav,.cx-filter,.cx-rail{
@@ -103,8 +103,8 @@
 .cx-move-btn:focus-visible .cx-move-label,.cx-move-btn[aria-expanded="true"] .cx-move-label{display:inline}
 .cx-move-btn:focus-visible .cx-move-dots,.cx-move-btn[aria-expanded="true"] .cx-move-dots{display:none}
 .cx-move-pop{
-  position:absolute;z-index:4;top:calc(100% + 4px);right:0;margin:0;padding:4px;list-style:none;
-  min-width:220px;background:var(--card);border:1px solid var(--line-strong);border-radius:var(--radius);
+  position:fixed;inset:auto;max-height:calc(100dvh - 16px);overflow:auto;margin:0;padding:4px;list-style:none;
+  width:min(220px,calc(100vw - 16px));background:var(--card);border:1px solid var(--line-strong);border-radius:var(--radius);
   box-shadow:var(--shadow-2);display:grid;
 }
 .cx-move-item{

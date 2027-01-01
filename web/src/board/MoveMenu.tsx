@@ -13,13 +13,36 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
-  const fromKey = useRef(false);
   const label = text("Mover para", "Move to");
   const who = deal.contact.name;
 
   useLayoutEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    const list = menu.current!;
+    const anchor = button.current!;
+    list.showPopover();
+    function position() {
+      const rect = anchor.getBoundingClientRect();
+      const width = list.offsetWidth;
+      const height = list.offsetHeight;
+      list.style.left = `${Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))}px`;
+      const top = rect.bottom + height + 4 < innerHeight ? rect.bottom + 4 : rect.top - height - 4;
+      list.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
+    }
+    position();
+    list.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      list.hidePopover();
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
   }, [open]);
 
   function closeToButton() {
@@ -43,7 +66,6 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
     if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       e.stopPropagation();
-      fromKey.current = true;
       setOpen(true);
     }
   }
@@ -95,7 +117,6 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
         aria-controls={open ? `move-${deal.id}` : undefined}
         aria-label={text(`Mover para, ${who}`, `Move to, ${who}`)}
         onClick={() => {
-          if (fromKey.current) { fromKey.current = false; return; }
           setOpen((value) => !value);
         }}
         onKeyDown={onButtonKey}
@@ -104,7 +125,7 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
         <span className="cx-move-dots" aria-hidden="true">···</span>
       </button>
       {open && (
-        <ul className="cx-move-pop" id={`move-${deal.id}`} role="menu" ref={menu} aria-label={label}>
+        <ul popover="manual" className="cx-move-pop" id={`move-${deal.id}`} role="menu" ref={menu} aria-label={label}>
           {stages.map((stage) => (
             <li key={stage.id} role="none">
               <button
