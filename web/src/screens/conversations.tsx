@@ -84,12 +84,12 @@ export default function ConversationsScreen() {
       <div className="inbox-layout" data-pane={chat ? pane : "list"} data-contact={contactOpen && !!chat}>
         <InboxList chats={chats.data} active={chat?.id} now={now} onSelect={select} />
         {chat ? <>
-          <Thread key={chat.id} {...{ chat, revision, now, busy, run }} draft={drafts[chat.id] ?? ""}
+          <Thread key={`thread-${chat.id}`} {...{ chat, revision, now, busy, run }} draft={drafts[chat.id] ?? ""}
             setDraft={value => setDrafts(current => ({ ...current, [chat.id]: value }))}
             onBack={() => setPane("list")} onContact={() => { setContactOpen(true); setPane("contact"); }}
             retry={refresh} />
           {contactOpen && (board?.data ?
-            <ContactPanel key={chat.id} {...{ chat, revision, now, busy, run }} stages={board.data.stages}
+            <ContactPanel key={`contact-${chat.id}`} {...{ chat, revision, now, busy, run }} stages={board.data.stages}
               users={board.data.users} proposals={proposals?.data} proposalsError={proposals?.error} retry={refresh}
               close={() => { setContactOpen(false); setPane("thread"); }} /> :
             <aside className="inbox-contact inbox-pending"><Button onClick={() => { setContactOpen(false); setPane("thread"); }}>Back to conversation</Button>
