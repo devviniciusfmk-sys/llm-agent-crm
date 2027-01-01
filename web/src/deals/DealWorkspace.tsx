@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { appUrl } from "../nav.js";
+import type { Deal } from "../lib/types";
+import { DealDetails } from "./DealDetails";
+
+// Keep the board mounted so that closing a deal restores its filters and scroll position.
+export function DealWorkspace({ children }: { children: (open: (deal: Deal) => void) => ReactNode }) {
+  const [id, setId] = useState<number>();
+  const [full, setFull] = useState(false);
+  const pane = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+
+  function open(deal: Deal) {
+    trigger.current = document.querySelector<HTMLElement>(`[data-deal-id="${deal.id}"]`) ?? document.activeElement as HTMLElement;
+    setId(deal.id);
+  }
+  function expand() {
+    history.pushState({ ...history.state, expandedDeal: id }, "", appUrl(`/ficha?id=${id}`));
+    setFull(true);
+  }
+  useEffect(() => {
+    const sync = () => {
+      const expanded = history.state?.expandedDeal;
+      setFull(typeof expanded === "number");
+      if (typeof expanded === "number") setId(expanded);
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  function close() {
+    if (full && history.state?.expandedDeal === id) history.back();
+    setId(undefined);
+    setFull(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
+  useEffect(() => {
+    if (id !== undefined) pane.current?.focus();
+  }, [id]);
+  return <div className="deal-workspace" data-open={id !== undefined} data-full={full}>
+    <div className="deal-board">{children(open)}</div>
+    {id !== undefined && <aside className="deal-drawer" aria-label="Deal details" tabIndex={-1} ref={pane}
+      onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
+      <DealDetails key={id} id={id} close={close} expand={full ? undefined : expand} />
+    </aside>}
+  </div>;
+}
