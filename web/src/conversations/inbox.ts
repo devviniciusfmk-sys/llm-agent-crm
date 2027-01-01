@@ -1,9 +1,9 @@
+import { demo } from "../lib/runtime";
 import { useEffect, useState } from "react";
 import { DEMO_NOW, getDemoApi } from "../demo/api.js";
 import type { Contact } from "../lib/types";
 import { createHttpApi, type InboxApi } from "./httpApi.js";
 
-const demo = import.meta.env.VITE_FAKE_API === "1";
 export const inbox: InboxApi = demo ? getDemoApi() : createHttpApi();
 export const clock = () => demo ? DEMO_NOW : Date.now();
 

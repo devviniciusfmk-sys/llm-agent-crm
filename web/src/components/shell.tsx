@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shellApi, type ShellApi } from "../lib/shell-data";
 import type { User } from "../lib/types";
@@ -5,7 +6,7 @@ import { Avatar, Brand, Icon } from "./identity";
 
 const sections = {
   home: { path: "/painel", icon: "m3 10 9-7 9 7v10h-6v-6H9v6H3Z" },
-  board: { path: "/", icon: "M3 4h18v16H3zM9 4v16m6-16v16" },
+  board: { path: "/pipeline", icon: "M3 4h18v16H3zM9 4v16m6-16v16" },
   chats: { path: "/conversas", icon: "M4.5 16.5 3 21l5.1-1.6a9 9 0 1 0-3.6-2.9ZM8 9h8m-8 4h5" },
   approvals: { path: "/aprovacoes", icon: "m10 4 2.2 6.1L18 12l-5.8 2L10 20l-2.1-6L2 12l5.9-1.9ZM19 2l.9 2.6L22 5.5l-2.1.8L19 9l-.9-2.7-2.1-.8 2.1-.9Z" },
 } as const;
@@ -102,7 +103,7 @@ export function Shell({ current, extra, children, api = shellApi, links = defaul
     <div className="cx-shell">
       <a className="cx-skip" href="#crm-content">Skip to content</a>
       <header className="cx-rail-head">
-        <a href={links.home}><Brand /></a>
+        <a href={crmHref(links.home)}><Brand /></a>
         <button className="cx-mobile-settings" ref={toggle} type="button" aria-expanded={open}
           aria-controls="crm-settings" aria-label="Workspace menu" onClick={() => setOpen(!open)}>
           {user ? <Avatar name={user.name} /> : <Icon d="M4 6h16M4 12h16M4 18h16" />}
@@ -113,7 +114,7 @@ export function Shell({ current, extra, children, api = shellApi, links = defaul
         <Workspace />
         <footer className="cx-sidefoot">
           {extra}
-          <a className="cx-account-link" href={links.login}>
+          <a className="cx-account-link" href={crmHref(links.login)}>
             {user && <Avatar name={user.name} />}
             <span>{accountLabel}
               {user && <small>{user.role === "manager" ? "Manager" : "Seller"}</small>}
@@ -131,7 +132,7 @@ export function Shell({ current, extra, children, api = shellApi, links = defaul
           const count = id === "chats" || id === "approvals" ? counts[id] : undefined;
           const detail = id === "chats" ? "awaiting a reply" : "pending";
           return (
-            <a key={id} href={links[id]} data-section={id} aria-current={current === id ? "page" : undefined}
+            <a key={id} href={crmHref(links[id])} data-section={id} aria-current={current === id ? "page" : undefined}
               aria-label={count == null ? undefined : `${labels[id]}, ${count} ${detail}`}>
               <Icon d={sections[id].icon} />
               <span>{labels[id]}</span>

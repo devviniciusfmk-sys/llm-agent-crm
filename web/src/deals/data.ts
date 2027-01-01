@@ -1,3 +1,4 @@
+import { demo } from "../lib/runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createApi as boardClient } from "../board/api.js";
 import { createHttpApi } from "../conversations/httpApi.js";
@@ -19,7 +20,6 @@ function serverApi(): DetailApi {
   };
 }
 
-const demo = import.meta.env.VITE_FAKE_API === "1";
 export const api: DetailApi = demo ? getDemoApi() : serverApi();
 export const clock = () => demo ? DEMO_NOW : Date.now();
 

@@ -1,19 +1,21 @@
+import { crmHref } from "../nav.js";
 import { useState } from "react";
 import { Avatar, Button, Notice, Proof } from "../components";
 import { dateTime, money } from "../lib/display-format.js";
 import { describeEvent, lookup, queueChange } from "../d3/logic.js";
 import { api, clock, useDeal } from "./data";
 import { Conversation, Tasks } from "./DealTabs";
+import { SuggestionGuide } from "./SuggestionGuide";
 import "./deals.css";
 
-export function DealDetails({ id, expand, close }: { id: number; expand?: () => void; close?: () => void }) {
+export function DealDetails({ id, expand, close, guided }: { id: number; guided?: boolean; expand?: () => void; close?: () => void }) {
   const { data, error, act, busy, refresh } = useDeal(id);
   const [tab, setTab] = useState(() => new URLSearchParams(location.search).get("tab") === "tasks" ? "Tasks" : "Activity");
   const [confirmArchive, setConfirmArchive] = useState<number>();
   const bar = <header className="deal-toolbar"><strong>Deal details</strong>
     {expand && <Button onClick={expand} aria-label="Open full page" title="Open full page">↗</Button>}
-    {close ? <Button onClick={close} aria-label="Close deal details" title="Close deal details">×</Button> :
-      <a href="/">Back to pipeline</a>}
+    {close ? <Button onClick={close} className="deal-close" aria-label="Back to pipeline"><span aria-hidden="true">←</span> Back to pipeline</Button> :
+      <a href={crmHref("/pipeline")}>Back to pipeline</a>}
   </header>;
   if (!data) return <section className="deal-sheet">{bar}{error ? <Notice tone="risk" action={<Button onClick={refresh}>Retry</Button>}>{error}</Notice> :
     <p className="deal-body" role="status">Loading deal…</p>}</section>;
@@ -26,6 +28,13 @@ export function DealDetails({ id, expand, close }: { id: number; expand?: () => 
     <div className="deal-overview">
       <header className="deal-identity"><Avatar name={name} /><div><h1>{name}</h1><p>{deal.title}</p></div>
         {deal.conversation_id != null && <Button onClick={() => setTab("Conversation")}>Chat</Button>}</header>
+      {pending.map(p => <article className="deal-suggestion" key={p.id}><strong>Agent suggestion</strong>
+        <h2>{queueChange(p.before, p.after, names, deal.currency)}</h2>
+        <Proof body={p.evidence.body} quote={p.evidence.quote} />
+        <Button variant="primary" disabled={busy} onClick={() => act(() => api.approve(p.id))}>Approve</Button>
+        <Button disabled={busy} onClick={() => act(() => api.reject(p.id))}>Reject</Button>
+        {guided && deal.conversation_id != null && <SuggestionGuide conversationId={deal.conversation_id} />}
+      </article>)}
       {deal.contact.opted_out && <p>Contact opted out of messages.</p>}
       <dl><div><dt>Deal value</dt><dd className="deal-amount">{money(deal.value_cents, deal.currency)}</dd></div>
         <div><dt>Owner</dt><dd>{deal.owner_id == null ? "Unassigned" : names.user(deal.owner_id)}</dd></div></dl>
@@ -40,12 +49,6 @@ export function DealDetails({ id, expand, close }: { id: number; expand?: () => 
       <button type="button" key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{key}
         {key === "Tasks" && <small>{tasks.filter(t => !t.done_at).length}</small>}</button>)}</nav>
     <div className="deal-body">
-      {pending.map(p => <article className="deal-suggestion" key={p.id}><strong>Agent suggestion</strong>
-        <h2>{queueChange(p.before, p.after, names, deal.currency)}</h2>
-        <Proof body={p.evidence.body} quote={p.evidence.quote} />
-        <Button variant="primary" disabled={busy} onClick={() => act(() => api.approve(p.id))}>Approve</Button>
-        <Button disabled={busy} onClick={() => act(() => api.reject(p.id))}>Reject</Button>
-      </article>)}
       {tab === "Activity" && <section aria-label="Deal activity">{!events.length ? <p>No activity yet.</p> :
         <ol className="deal-timeline">{[...events].sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).map(e => {
           const event = describeEvent(e, names, deal.currency);

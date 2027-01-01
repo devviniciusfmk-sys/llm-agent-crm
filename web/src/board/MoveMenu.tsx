@@ -38,7 +38,7 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     return () => {
-      list.hidePopover();
+      if (list.matches(":popover-open")) list.hidePopover();
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);

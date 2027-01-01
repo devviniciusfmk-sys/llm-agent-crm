@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 import { useCallback, useState } from "react";
 import { Button } from "../components";
 import { Avatar, Icon } from "../components/identity";
@@ -63,7 +64,7 @@ export function ContactPanel({ chat, stages, users, proposals, now, revision, ru
         <span>{owner && <Avatar name={owner.name} />}{owner?.name ?? "Unassigned"}</span></div>
     </section>
     <section className="inbox-contact-section">
-      <header><h3>Deal</h3>{deal && <a href={`/ficha?id=${deal.id}`}>Open deal <Icon d={paths.arrow} size={15} /></a>}</header>
+      <header><h3>Deal</h3>{deal && <a href={crmHref(`/ficha?id=${deal.id}`)}>Open deal <Icon d={paths.arrow} size={15} /></a>}</header>
       {deals.length > 1 && <select aria-label="Select deal" value={deal?.id} onChange={e => setPicked(Number(e.target.value))}>
         {deals.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}</select>}
       {deal ? <>

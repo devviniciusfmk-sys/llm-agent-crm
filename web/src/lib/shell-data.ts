@@ -1,3 +1,4 @@
+import { demo } from "./runtime";
 import { api } from "../d3/client";
 import { createHttpApi } from "../conversations/httpApi.js";
 import { createFakeApi } from "../conversations/fakeApi.js";
@@ -15,14 +16,11 @@ export interface ShellApi {
   subscribe(refresh: () => void): () => void;
 }
 
-// Both account clients implement the same session, queue and change subscription methods.
-const account = api as typeof api & Pick<ShellApi, "session" | "listProposals" | "subscribe">;
-const fake = import.meta.env.VITE_FAKE_API === "1";
-const conversations = (fake ? createFakeApi() : createHttpApi()) as ConversationReads;
+const conversations = (demo ? createFakeApi({ shared: true }) : createHttpApi()) as ConversationReads;
 
 export const shellApi: ShellApi = {
-  session: () => account.session(),
-  listProposals: (status) => account.listProposals(status),
+  session: () => api.session(),
+  listProposals: (status) => api.listProposals(status),
   listConversations: () => conversations.listConversations(),
-  subscribe: (refresh) => conversations.subscribe?.(refresh) ?? account.subscribe(refresh),
+  subscribe: (refresh) => conversations.subscribe?.(refresh) ?? api.subscribe(refresh),
 };

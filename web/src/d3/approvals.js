@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 // Approval queue: the list stays separate from the decision, and an approval can be undone.
 import { text } from "../lib/i18n.js";
 import { dateTime, money } from "../lib/display-format.js";
@@ -131,12 +132,12 @@ export function mountApprovals(root, api) {
           returnFocus(key);
         };
         const talk = p.deal.conversation_id != null
-          ? h("a", { class: "d3-link", href: `/conversas?id=${p.deal.conversation_id}` }, text("Abrir conversa", "Open conversation"))
+          ? h("a", { class: "d3-link", href: crmHref(`/conversas?id=${p.deal.conversation_id}`) }, text("Abrir conversa", "Open conversation"))
           : null;
         const dealName = p.deal.title || text("Ficha", "Deal");
         const dealLabel = text(`Abrir ficha: ${dealName}`, `Open deal: ${dealName}`);
         const links = h("div", { class: "d3-links" },
-          h("a", { class: "d3-link", href: `/ficha?id=${p.deal.id}`, title: dealLabel, "aria-label": dealLabel }, dealName),
+          h("a", { class: "d3-link", href: crmHref(`/ficha?id=${p.deal.id}`), title: dealLabel, "aria-label": dealLabel }, dealName),
           talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },

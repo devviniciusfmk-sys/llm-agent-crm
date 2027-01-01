@@ -1,22 +1,26 @@
-// Prepares the static /crm/ page. That page opens the app.
-// Usage: node web/prepare-replay.mjs /path/to/new/crm
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+// Package the built demo for a static host at /crm/. Usage: node web/prepare-replay.mjs DEST
+import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 
-const web = fileURLToPath(new URL('.', import.meta.url));
-const args = process.argv.slice(2);
-if (args.length !== 1 || !args[0]) throw new Error('Expected a new destination directory');
-const out = resolve(args[0]);
-
-const index = await readFile(resolve(web, 'crm/index.html'));
-const text = index.toString();
-if (!text.includes('lang="en"') || !text.includes('/src/main.tsx')) {
-  throw new Error('The static page must open the English app');
+if (process.argv.length !== 3) throw new Error("Expected a new destination directory");
+const out = resolve(process.argv[2]);
+const dist = fileURLToPath(new URL("./dist/", import.meta.url));
+const built = await readFile(join(dist, "crm/index.html"), "utf8");
+if (!built.includes("data-crm-demo") || !built.includes("<ambern-nav>") || built.includes("/src/main.tsx")) {
+  throw new Error("Expected the built Ambern CRM demo in web/dist/crm");
 }
-if (text.includes('data-lang') || text.includes('crm-lang')) {
-  throw new Error('The static page must not offer a language switch');
-}
+// Vite's relative base puts the shared output one directory above the nested entry.
+const index = built.replace(/(src|href)="\.\.\//g, '$1="./');
+const assets = ["assets", "fonts", "ambern.svg", "crm/ambern-bar"];
+for (const path of assets) await stat(join(dist, path));
 await mkdir(out);
-await writeFile(resolve(out, 'index.html'), index, { flag: 'wx' });
-console.log('Static page prepared. It opens the Ambern CRM app.');
+for (const path of assets) {
+  await cp(join(dist, path), join(out, path.split("/").at(-1)), { recursive: true });
+}
+for (const route of ["", "pipeline", "painel", "conversas", "aprovacoes", "ficha", "entrar"]) {
+  const dir = join(out, route);
+  if (route) await mkdir(dir);
+  await writeFile(join(dir, "index.html"), index, { flag: "wx" });
+}
+console.log("Ambern CRM demo prepared for /crm/.");

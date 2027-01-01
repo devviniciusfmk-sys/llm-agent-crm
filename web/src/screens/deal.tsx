@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 import { useEffect, useState } from "react";
 import { Button, Notice } from "../components";
 import { DealDetails } from "../deals/DealDetails";
@@ -21,7 +22,7 @@ function DealDirectory() {
   return <section className="deal-directory"><h1>Deals</h1>
     {error ? <Notice tone="risk" action={<Button onClick={() => setRevision(n => n + 1)}>Retry</Button>}>{error}</Notice> :
       !deals ? <p>Loading deals…</p> : !deals.length ? <p>No deals yet.</p> : <ul>{deals.map(d =>
-        <li key={d.id}><a href={`/ficha?id=${d.id}`}><strong>{d.contact.name || d.contact.phone || "Unnamed contact"}</strong>
+        <li key={d.id}><a href={crmHref(`/ficha?id=${d.id}`)}><strong>{d.contact.name || d.contact.phone || "Unnamed contact"}</strong>
           <span>{d.title}</span><b>{money(d.value_cents, d.currency)}</b></a></li>)}</ul>}
   </section>;
 }

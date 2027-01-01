@@ -4,8 +4,8 @@ import type { Deal } from "../lib/types";
 import { DealDetails } from "./DealDetails";
 
 // Keep the board mounted so that closing a deal restores its filters and scroll position.
-export function DealWorkspace({ children }: { children: (open: (deal: Deal) => void) => ReactNode }) {
-  const [id, setId] = useState<number>();
+export function DealWorkspace({ children, initialDeal }: { initialDeal?: number; children: (open: (deal: Deal) => void) => ReactNode }) {
+  const [id, setId] = useState<number | undefined>(initialDeal);
   const [full, setFull] = useState(false);
   const pane = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -40,7 +40,7 @@ export function DealWorkspace({ children }: { children: (open: (deal: Deal) => v
     <div className="deal-board">{children(open)}</div>
     {id !== undefined && <aside className="deal-drawer" aria-label="Deal details" tabIndex={-1} ref={pane}
       onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
-      <DealDetails key={id} id={id} close={close} expand={full ? undefined : expand} />
+      <DealDetails key={id} id={id} guided={id === initialDeal} close={close} expand={full ? undefined : expand} />
     </aside>}
   </div>;
 }

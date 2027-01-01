@@ -1,3 +1,4 @@
+import { demo } from "../lib/runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "../components";
 import { Icon } from "../components/identity";
@@ -34,7 +35,7 @@ export default function ConversationsScreen() {
 
   useEffect(() => inbox.subscribe(refresh), [refresh]);
   useEffect(() => {
-    if (import.meta.env.VITE_FAKE_API === "1") return;
+    if (demo) return;
     const timer = window.setInterval(() => setNow(clock()), 1000);
     return () => window.clearInterval(timer);
   }, []);

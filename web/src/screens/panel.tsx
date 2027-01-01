@@ -1,3 +1,5 @@
+import { crmHref } from "../nav.js";
+import { demo } from "../lib/runtime";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Button } from "../components";
 import { Avatar, Icon } from "../components/identity";
@@ -6,7 +8,6 @@ import { stageName } from "../lib/i18n.js";
 import "../d3/home.css";
 
 export const route = { path: "/painel", current: "home" as const };
-const demo = import.meta.env.VITE_FAKE_API === "1";
 const api = homeApi(demo);
 // Same zone as the sample clock. The shared formatter is unchanged.
 const zone = "America/Chicago";
@@ -37,7 +38,7 @@ function Glyph({ name, size = 16 }: { name: keyof typeof icons; size?: number })
   return <Icon d={icons[name]} size={size} />;
 }
 function ActionLink({ href, children }: { href: string; children: ReactNode }) {
-  return <a className="home-link" href={href}>{children}<Glyph name="arrow" /></a>;
+  return <a className="home-link" href={crmHref(href)}>{children}<Glyph name="arrow" /></a>;
 }
 function Summary({ data }: { data: HomeData }) {
   function stat(icon: keyof typeof icons, title: string, value: ReactNode, note: ReactNode) {
@@ -53,7 +54,7 @@ function Summary({ data }: { data: HomeData }) {
 function Pipeline({ data }: { data: HomeData }) {
   const columns = Math.min(12, data.open.reduce((max, stage) => Math.max(max, stage.deals.length), 1));
   return <section className="home-card home-pipeline" style={{ "--home-columns": columns } as CSSProperties}>
-    <header><h2>Pipeline by stage</h2><ActionLink href="/">View pipeline</ActionLink></header>
+    <header><h2>Pipeline by stage</h2><ActionLink href="/pipeline">View pipeline</ActionLink></header>
     <table><caption className="cx-sr">Open deals and value by stage</caption>
       <thead><tr><th scope="col">Stage</th><th scope="col">Open deals <small>1 deal</small></th><th scope="col">Deal value</th></tr></thead>
       <tbody>{data.open.map((s) => <tr key={s.id} data-stage={s.key}>
@@ -66,7 +67,7 @@ function Pipeline({ data }: { data: HomeData }) {
 function Activity({ data }: { data: HomeData }) {
   return <section className="home-card home-activity"><header><h2>Recent agent activity</h2>
     <ActionLink href="/aprovacoes?view=history">View history</ActionLink></header>
-    <ul>{data.activity.map((entry) => <li key={entry.key}><a href={entry.href}>
+    <ul>{data.activity.map((entry) => <li key={entry.key}><a href={crmHref(entry.href)}>
       <span aria-hidden="true"><Avatar name={entry.name} /></span><strong>{entry.name}</strong>
       <span className="home-preview"><Glyph name={entry.kind} /><span title={entry.text}>{entry.text}</span></span>
       <time dateTime={entry.at} title={dateTime(entry.at)}>{timeShort(entry.at)}</time>
@@ -74,7 +75,7 @@ function Activity({ data }: { data: HomeData }) {
   </section>;
 }
 function AttentionRow({ name, detail, href, action }: { name: string; detail: string; href: string; action: ReactNode }) {
-  return <li><a href={href} className="home-person"><span aria-hidden="true"><Avatar name={name} /></span>
+  return <li><a href={crmHref(href)} className="home-person"><span aria-hidden="true"><Avatar name={name} /></span>
     <span><strong>{name}</strong><small>{detail}</small></span><span className="home-action">{action}<Glyph name="next" size={13} /></span></a></li>;
 }
 function Attention({ data, now }: { data: HomeData; now: number }) {
@@ -91,7 +92,7 @@ function Attention({ data, now }: { data: HomeData; now: number }) {
       <h3><Glyph name="reply" />WhatsApp window closing <span>{Math.ceil((Date.parse(w.until) - now) / 60000)} min left</span></h3>
       <div className="home-person"><span aria-hidden="true"><Avatar name={w.name} /></span><span><strong>{w.name}</strong>
         <small>Reply before {timeShort(w.until)}</small></span><a className="cx-btn" data-variant="primary"
-          aria-label={`Reply to ${w.name}`} href={`/conversas?id=${w.id}`}>Reply <Glyph name="arrow" /></a></div>
+          aria-label={`Reply to ${w.name}`} href={crmHref(`/conversas?id=${w.id}`)}>Reply <Glyph name="arrow" /></a></div>
     </article>)}
     {filter === "windows" && !windows.length && <p className="home-empty">No reply windows closing soon.</p>}
     {show("tasks") && <section className="home-tasks"><h3><Glyph name="overdue" />Overdue tasks <span>{tasks.length}</span></h3>
@@ -184,10 +185,10 @@ export default function PanelScreen() {
     <header className="home-top"><Glyph name="home" /><h1>Home</h1><span><Glyph name="date" />{calendar.format(now)}</span>
       {data && <NewDeal contacts={data.contacts} onCreated={(id) => { setCreated(id); setRequest((v) => v + 1); }} />}</header>
     <div className="home-content">{error ? <p role="alert" className="cx-notice">{error === "session"
-      ? <>Your session ended. <a href="/entrar">Sign in</a></>
+      ? <>Your session ended. <a href={crmHref("/entrar")}>Sign in</a></>
       : <>Could not load Home. <Button onClick={() => setRequest((v) => v + 1)}>Try again</Button></>}</p>
       : data ? <>
-        {created && <p role="status" className="cx-notice">Deal created. <a href={`/ficha?id=${created}`}>Open deal</a></p>}
+        {created && <p role="status" className="cx-notice">Deal created. <a href={crmHref(`/ficha?id=${created}`)}>Open deal</a></p>}
         <Summary data={data} /><div className="home-grid"><Pipeline data={data} /><Attention data={data} now={now} /><Activity data={data} /></div>
       </> : <div role="status" aria-label="Loading Home" className="cx-skeleton" />}</div>
   </div>;

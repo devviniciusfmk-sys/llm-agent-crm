@@ -1,5 +1,5 @@
 // In-app moves stay on this page, so the demo API instance keeps its edits.
-const ROUTES = new Set(["/", "/painel", "/conversas", "/aprovacoes", "/ficha", "/entrar"]);
+const ROUTES = new Set(["/", "/pipeline", "/painel", "/conversas", "/aprovacoes", "/ficha", "/entrar"]);
 
 export function appBase(pathname = location.pathname) {
   const path = pathname.replace(/\/index\.html$/, "");
@@ -20,6 +20,11 @@ export function appUrl(href) {
   if (!ROUTES.has(path)) return null;
   const base = appBase();
   return `${base}${path}${url.search}${url.hash}`;
+}
+
+// Keep native link behavior (copy link, open in a new tab) inside the CRM mount.
+export function crmHref(path) {
+  return globalThis.location?.origin ? appUrl(path) ?? path : path;
 }
 
 export function navigate(href) {

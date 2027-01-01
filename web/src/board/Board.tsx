@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { Badge, Button, Notice, Skeleton } from "../components";
@@ -400,7 +401,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     return (
       <div className="cx-pipeline">
         <div className="cx-head"><h1>Pipeline</h1></div>
-        <Notice tone="warn" action={<a className="cx-btn" href="/entrar">Sign in</a>}>Sign in to see the pipeline.</Notice>
+        <Notice tone="warn" action={<a className="cx-btn" href={crmHref("/entrar")}>Sign in</a>}>Sign in to see the pipeline.</Notice>
       </div>
     );
   }

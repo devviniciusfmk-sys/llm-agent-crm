@@ -1,3 +1,4 @@
+import { siteDemo } from "./lib/runtime";
 import { StrictMode, useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
@@ -37,12 +38,13 @@ function App() {
       document.removeEventListener("click", onClick);
     };
   }, []);
-  const path = routePath();
+  const requested = routePath();
+  const path = requested === "/" ? (siteDemo ? "/pipeline" : "/painel") : requested;
   const screen = screens.find((s) => s.route.path === path);
   if (screen?.route.path === "/entrar") return <screen.default key={place} />;
   const current = screen?.route.current ?? sectionByPath[path];
   return (
-    <Shell current={current}>
+    <Shell current={current} extra={siteDemo && <a className="crm-next" href="/revision-impact/">Next project →</a>}>
       {screen ? <screen.default key={place} /> : <Notice tone="warn">Page not found.</Notice>}
     </Shell>
   );

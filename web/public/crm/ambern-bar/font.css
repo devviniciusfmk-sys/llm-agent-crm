@@ -1,0 +1,4 @@
+@font-face{font-family:"Ambern Geist";src:url(geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+ambern-nav,ambern-next{display:block}
+ambern-nav{position:relative;z-index:1000}
+ambern-nav[sticky]{position:sticky;top:0}

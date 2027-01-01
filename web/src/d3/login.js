@@ -1,4 +1,4 @@
-import { navigate } from "../nav.js";
+import { crmHref, navigate } from "../nav.js";
 import { button, h, notice } from "./ui.js";
 
 function errorMessage(err) {
@@ -55,7 +55,7 @@ export function mountLogin(root, api, { go = (path) => navigate(path), homePath 
     let busy = false;
     const title = h("h1", {}, "Your account");
     const role = h("span", {}, user.role === "manager" ? "Manager" : "Seller");
-    const link = h("a", { href: homePath, class: "cx-btn", "data-variant": "primary" }, "Go to home");
+    const link = h("a", { href: crmHref(homePath), class: "cx-btn", "data-variant": "primary" }, "Go to home");
     const problem = h("div", { class: "cx-login-error" });
     const leave = button("Sign out", { "data-key": "leave", onclick: async () => {
       if (busy) return;

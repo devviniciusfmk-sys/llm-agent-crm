@@ -72,3 +72,20 @@
   .deal-overview, .deal-body { padding: 16px; }
   .deal-tabs, .deal-toolbar { padding-inline: 16px; }
 }
+
+.deal-workspace, .deal-board { height: 100%; min-height: 0; }
+.deal-board { display: flex; flex-direction: column; }
+.deal-workspace[data-open="true"] { grid-template-rows: minmax(0, 1fr); }
+.deal-workspace .deal-drawer { height: 100%; max-height: 100%; }
+.deal-identity + .deal-suggestion { margin-top: 14px; }
+.deal-toolbar .deal-close { font-size: 14px; }
+.deal-guide { border-top: 1px solid #dfccab; padding-top: 10px; margin-top: 12px; }
+.deal-guide header { display: flex; align-items: center; justify-content: space-between; }
+.deal-guide p { margin: 6px 0; }
+.deal-guide q, .deal-guide details { display: block; margin: 6px 0; }
+.deal-guide button { background: var(--card); }
+html[data-crm-demo] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+html[data-crm-demo] #root { flex: 1; min-height: 0; overflow: auto; }
+html[data-crm-demo] .cx-shell { height: 100%; min-height: 0; }
+html[data-crm-demo] .cx-login-page { min-height: 100%; }
+.crm-next { color: var(--rail-text); padding: 8px 10px; }
