@@ -12,6 +12,9 @@ documents. The seller can read the source in the conversation.
 Sol do Pampa is a fictional solar company. All the people and deals in this demo
 are made up.
 
+**[Open the live demo](https://ambern.dev/crm/)**: eight recorded steps in the browser, in
+English and Portuguese. It runs no model and needs no sign-in.
+
 ![A customer asks a question, the agent answers with a source, and a seller approves the move and then undoes it](docs/images/walkthrough.gif)
 
 ## Screens
