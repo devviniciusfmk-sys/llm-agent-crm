@@ -277,7 +277,7 @@ export function createLocalApi(state, { now, simulator = true, signedIn = true, 
       c.messages.push(makeMessage(nextMessage++, "customer", body, now()));
       c.window_open_until = iso(now() + DAY);
       if (c.mode === "agent" && !c.contact.opted_out) {
-        const aboutFinancing = /financ|down payment|installments/i.test(body);
+        const aboutFinancing = /financ|down payment|monthly payments?|installments/i.test(body);
         const answer = aboutFinancing ? financing.quote : "Thanks. I’ll pass your message to the team.";
         c.messages.push(makeMessage(nextMessage++, "agent", answer, now(), aboutFinancing ? [financing] : []));
       }

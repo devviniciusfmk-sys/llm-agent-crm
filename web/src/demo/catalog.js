@@ -89,7 +89,7 @@ export const chats = [
 export const financing = {
   chunk_id: 1,
   document_title: "Residential financing",
-  quote: "The minimum down payment is 10%. The remaining balance can be paid in up to 72 installments. Applications are reviewed within two business days.",
+  quote: "The minimum down payment is 10%. The remaining balance can be paid in up to 72 monthly payments. Applications are reviewed within two business days.",
 };
 
 export const quoteConversation = [
@@ -100,7 +100,7 @@ export const quoteConversation = [
   ["customer", "2027-01-12T10:28:00-06:00",
     "Can I finance it? How much would I need up front?"],
   ["agent", "2027-01-12T10:30:00-06:00",
-    "You can put down as little as 10% and pay the rest in up to 72 installments. That’s $2,480 up front for this system.", financing],
+    "You can put down as little as 10% and pay the rest in up to 72 monthly payments. That’s $2,480 up front for this system.", financing],
   ["customer", "2027-01-12T10:37:00-06:00",
     "How long does approval take?"],
   ["agent", "2027-01-12T10:38:00-06:00",
