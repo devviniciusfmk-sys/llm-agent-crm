@@ -2,9 +2,30 @@ import { crmHref } from "../nav.js";
 // Approval queue: the list stays separate from the decision, and an approval can be undone.
 import { dateTime, money } from "../lib/display-format.js";
 
-const contactName = (contact) => contact.name.trim() || contact.phone || "Unnamed contact";
 import { approvalEvent, describeSide, lookup, queueChange, splitQuote } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
+import { initials } from "../conversations/view.js";
+
+const contactName = (contact) => contact.name.trim() || contact.phone || "Unnamed contact";
+
+function avatar(name) {
+  const letters = initials(name) || "?";
+  const palette = (letters.codePointAt(0) + (letters.codePointAt(1) ?? 0)) % 4;
+  return h("span", { class: "cx-avatar", "data-palette": palette, "aria-hidden": "true" }, letters);
+}
+
+function stageBox(side, names, currency) {
+  return side && "stage_id" in side && Object.keys(side).length === 1
+    ? names.stage(side.stage_id) : describeSide(side, names, currency);
+}
+
+function dealFacts(deal, names) {
+  const fact = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
+  return h("dl", { class: "agent-facts" },
+    fact("Deal value", money(deal.value_cents, deal.currency)),
+    fact("Owner", deal.owner_id == null ? "Unassigned" : names.user(deal.owner_id)),
+    fact("Next task", deal.next_task_due_at ? dateTime(deal.next_task_due_at) : "No task"));
+}
 
 const TABS = [["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["expired", "Expired"]];
 const EMPTY = {
@@ -20,7 +41,7 @@ function proof(evidence) {
     ? [parts.before, h("mark", {}, parts.quote), parts.after]
     : parts.before;
   return h("blockquote", { class: "cx-proof" },
-    h("footer", {}, "Excerpt from the customer's message"),
+    h("footer", {}, "Customer message"),
     marked);
 }
 
@@ -91,8 +112,10 @@ export function mountApprovals(root, api) {
           "aria-current": current && p.id === current.id ? "true" : "false",
           disabled: busy,
           onclick: () => openDetail(p.id),
-        }, h("strong", {}, name), h("span", {}, `${p.deal.title} · ${money(p.deal.value_cents, p.deal.currency)}`),
-          h("span", { class: "d3-change" }, queueChange(p.before, p.after, names, p.deal.currency)));
+        }, avatar(name), h("span", { class: "d3-pick-copy" },
+          h("strong", {}, name), h("span", {}, `${p.deal.title} · ${money(p.deal.value_cents, p.deal.currency)}`),
+          h("span", { class: "d3-change" }, queueChange(p.before, p.after, names, p.deal.currency)),
+          h("span", { class: "agent-preview" }, p.evidence?.body)));
       };
 
       const detail = (p) => {
@@ -140,8 +163,8 @@ export function mountApprovals(root, api) {
           talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },
-            button("Reject", { "aria-keyshortcuts": "Alt+R", title: "Reject (Alt+R)", "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", `Proposal for ${name} rejected.`) }),
-            button("Approve", { "aria-keyshortcuts": "Alt+A", title: "Approve (Alt+A)", "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", `Proposal for ${name} approved.`) }))
+            button("Approve", { "aria-keyshortcuts": "Alt+A", title: "Approve (Alt+A)", "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", `Proposal for ${name} approved.`) }),
+            button("Reject", { "aria-keyshortcuts": "Alt+R", title: "Reject (Alt+R)", "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", `Proposal for ${name} rejected.`) }))
           : event?.can_undo
             ? h("div", { class: "cx-actions d3-decide" },
               button("Undo", { "data-key": `undo-${p.id}`, disabled: busy, onclick: undo() }))
@@ -149,22 +172,25 @@ export function mountApprovals(root, api) {
         return h("article", { class: "d3-decision", "data-status": p.status, "aria-label": `Proposal for ${name}` },
           back,
           h("div", { class: "d3-who" },
-            h("h2", {}, name, " ", stateLabel),
-            links),
+            avatar(name),
+            h("div", { class: "agent-identity" }, h("h2", {}, name, " ", stateLabel), links)),
+          dealFacts(p.deal, names),
           h("time", { class: "agent-time", datetime: p.created_at }, `Suggested ${dateTime(p.created_at)}`),
-          h("p", { class: "d3-move" }, stageMove ? "Move to" : "Change"),
+          h("p", { class: "d3-move" }, stageMove ? "Suggested stage change" : "Suggested change"),
           h("div", { class: "cx-diff" },
-            h("div", {}, describeSide(p.before, names, p.deal.currency)),
+            h("div", {}, stageBox(p.before, names, p.deal.currency)),
             h("span", { "aria-label": "changes to" }, "→"),
-            h("div", {}, describeSide(p.after, names, p.deal.currency))),
+            h("div", {}, stageBox(p.after, names, p.deal.currency))),
           h("div", { class: "d3-proof-block" },
             proof(p.evidence),
-            actions));
+            actions),
+          p.status === "pending" && h("div", { class: "agent-shortcuts" },
+            h("kbd", {}, "Alt + A"), " Approve", h("kbd", {}, "Alt + R"), " Reject"));
       };
 
       const emptyCopy = EMPTY[status];
       return [
-        head("Agent"),
+        head("Agent", status === tab && badge(`${proposals.length} ${status}`, status === "pending" ? "agent" : undefined)),
         tabs,
         status !== tab
           ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": "Loading" })
