@@ -13,12 +13,12 @@ interface Screen {
 const screens = Object.values(import.meta.glob<Screen>("./screens/*.tsx", { eager: true }));
 const screen = screens.find((s) => s.route.path === location.pathname);
 
+const sectionByPath: Partial<Record<string, ShellSection>> = { "/painel": "home", "/ficha": "board" };
+
 function App() {
   useLanguage();
   if (screen?.route.path === "/entrar") return <screen.default />;
-  const current = screen?.route.current ?? ({ "/painel": "home", "/ficha": "board" } as const)[
-    screen?.route.path as "/painel" | "/ficha"
-  ];
+  const current = screen?.route.current ?? sectionByPath[location.pathname];
   return (
     <Shell current={current}>
       {screen ? <screen.default /> : <Notice tone="warn">{text("Página não encontrada.", "Page not found.")}</Notice>}
