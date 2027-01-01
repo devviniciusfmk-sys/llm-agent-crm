@@ -55,12 +55,12 @@ function Workspace() {
         <Icon d="M3 16h18M6 20h12M7 13a5 5 0 0 1 10 0M12 3v2M4 7l2 1.5M20 7l-2 1.5" />
       </span>
       <span className="cx-workspace-copy">
-        <span aria-hidden="true">Sol do Pampa</span>
+        <span aria-hidden="true">Example Solar</span>
         <small>Example workspace</small>
       </span>
       <Icon d="m9 9 3-3 3 3m-6 6 3 3 3-3" size={14} />
-      <select aria-label="Select workspace" defaultValue="pampa">
-        <option value="pampa">Sol do Pampa</option>
+      <select aria-label="Select workspace" defaultValue="example-solar">
+        <option value="example-solar">Example Solar</option>
       </select>
     </label>
   );
