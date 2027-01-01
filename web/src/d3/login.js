@@ -1,3 +1,4 @@
+import { navigate } from "../nav.js";
 import { button, h, notice } from "./ui.js";
 
 function errorMessage(err) {
@@ -10,7 +11,7 @@ function errorMessage(err) {
   return labels[err?.code] ?? "Unable to continue. Try again.";
 }
 
-export function mountLogin(root, api, { go = (path) => location.assign(path), homePath = "/painel" } = {}) {
+export function mountLogin(root, api, { go = (path) => navigate(path), homePath = "/painel" } = {}) {
   let alive = true;
 
   function form(initialError) {
