@@ -1,41 +1,56 @@
-/* D0 tokens. Inter is the local OFL face in web/public/fonts. Use variables, not raw colours. */
+/* Inter is bundled with the application for offline use. */
 @font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/Inter-Regular.woff2") format("woff2")}
 @font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/Inter-Medium.woff2") format("woff2")}
 @font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/Inter-SemiBold.woff2") format("woff2")}
 @font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/Inter-Bold.woff2") format("woff2")}
 :root {
-  --paper: #f2f5f4;
-  --paper-2: #e6eeec;
-  --card: #ffffff;
-  --line: #d5e0de;
-  --line-strong: #b7c7c4;
-  --ink: #112d30;
-  --ink-2: #506569;
-  --ink-3: #506569;
-  --pine: #006858;
-  --pine-2: #005646;
-  --pine-wash: #e5f4ef;
-  --saffron: #744500;
-  --saffron-wash: #fff0c8;
-  --clay: #9f2d2d;
-  --clay-wash: #f8e4e4;
-  --sky: #174a63;
-  --sky-wash: #e4f0f6;
-  --focus: #1464bd;
-  --on-pine: #ffffff;
-  --on-pine-soft: #e7f3ef;
-  --saffron-ink: #744500;
-  --sky-ink: #174a63;
-  --clay-ink: #8a2424;
-  --mark: #f3e2a2;
-  --bar: #103536;
+  --paper: #f6f7f9;
+  --paper-2: #edf0f4;
+  --card: #fff;
+  --line: #dfe3eb;
+  --line-strong: #c1c8d4;
+  --ink: #151923;
+  --ink-2: #535e70;
+  --ink-3: #606b7d;
+  --bar: #111317;
+  --rail-panel: #1e2026;
+  --rail-current: #2a2d34;
+  --rail-line: #343740;
+  --rail-text: #f5f6f8;
+  --rail-muted: #b9bfcb;
+  --amber: #ffb02e;
+  --amber-hover: #ffa317;
+  --on-amber: #231903;
+  --saffron: #995900;
+  --saffron-wash: #fff2d6;
+  --saffron-ink: #814800;
+  --mark: #ffd78d;
+  --clay: #b13736;
+  --clay-ink: #8c2929;
+  --clay-wash: #fcebea;
+  --sky: #3c568c;
+  --sky-ink: #304d80;
+  --sky-wash: #eaf0fb;
+  --focus: #455fd2;
+  --stage-new: #4f94ef;
+  --stage-qualifying: #6764db;
+  --stage-proposal: #9666ce;
+  --stage-negotiation: #d46a92;
+  --stage-won: #566e9d;
+  --stage-lost: #87909e;
+  /* Existing screens use these for selected controls, links and outgoing messages. */
+  --pine: #374154;
+  --pine-2: #252e3e;
+  --pine-wash: #edf0f6;
+  --on-pine: #fff;
+  --on-pine-soft: #e5e8ef;
   --radius: 12px;
   --radius-sm: 8px;
-  --shadow-1: 0 1px 2px rgba(17,45,48,.06);
-  --shadow-2: 0 8px 24px rgba(17,45,48,.12);
-  --font-display: Inter, sans-serif;
-  --font-ui: Inter, sans-serif;
-  --font-num: Inter, sans-serif;
+  --shadow-1: 0 1px 2px rgb(20 26 38 / 5%);
+  --shadow-2: 0 8px 24px rgb(20 26 38 / 14%);
+  --font-display: Inter, system-ui, sans-serif;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-num: var(--font-ui);
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --col-w: 332px;
 }
