@@ -26,6 +26,8 @@ export function createApi({ base = "", fetchImpl = (...a) => fetch(...a), EventS
   }
   return {
     board: () => call("GET", "/api/board"),
+    listConversations: () => call("GET", "/api/conversations"),
+    createDeal: (body) => call("POST", "/api/deals", body),
     moveDeal: (id, body) => call("POST", `/api/deals/${id}/move`, body),
     /** Calls onChange when the board may be stale. Returns the unsubscribe function. */
     subscribe(onChange) {
@@ -34,7 +36,7 @@ export function createApi({ base = "", fetchImpl = (...a) => fetch(...a), EventS
       let opened = false;
       // The first open is covered by the first load; a later one is a reconnect.
       source.onopen = () => { if (opened) onChange(); opened = true; };
-      for (const type of ["deal.changed", "proposal.changed"]) source.addEventListener(type, () => onChange());
+      for (const type of ["deal.changed", "proposal.changed", "message.created", "message.changed", "conversation.changed"]) source.addEventListener(type, () => onChange());
       return () => source.close();
     },
   };

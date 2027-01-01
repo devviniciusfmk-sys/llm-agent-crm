@@ -7,7 +7,7 @@ export interface Drag { dealId: number; stageId: number; index: number }
 
 /**
  * Mouse and pen dragging with pointer events. Touch is left to scrolling: on phones
- * the "Mover para" menu replaces dragging.
+ * the Move to menu replaces dragging.
  */
 export function useDrag(root: RefObject<HTMLElement | null>, stages: StageColumn[],
                         onDrop: (d: Drag) => void) {
@@ -31,10 +31,17 @@ export function useDrag(root: RefObject<HTMLElement | null>, stages: StageColumn
       ev.preventDefault();
       dragged.current = true;
       const c = columnFromX(columns.map((n) => n.getBoundingClientRect()), ev.clientX);
-      const mids = [...columns[c]!.querySelectorAll<HTMLElement>(".cx-deal")]
-        .filter((n) => n.dataset.dealId !== String(dealId))
-        .map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; });
-      target = { dealId, stageId: latest.current.stages[c]!.id, index: slotFromY(mids, ev.clientY) };
+      const stage = latest.current.stages.find((s) => s.id === Number(columns[c]!.dataset.stageId));
+      if (!stage) return;
+      const cards = [...columns[c]!.querySelectorAll<HTMLElement>(".cx-deal")]
+        .filter((n) => n.dataset.dealId !== String(dealId));
+      const mids = cards.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; });
+      const slot = slotFromY(mids, ev.clientY);
+      const anchor = cards[slot] ?? cards.at(-1);
+      const remaining = stage.deals.filter((d) => d.id !== dealId);
+      const anchorIndex = remaining.findIndex((d) => String(d.id) === anchor?.dataset.dealId);
+      const index = anchorIndex < 0 ? remaining.length : anchorIndex + (slot === cards.length ? 1 : 0);
+      target = { dealId, stageId: stage.id, index };
       setDrag(target);
     };
     const finish = (commit: boolean) => {
