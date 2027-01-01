@@ -1,0 +1,28 @@
+.cx-main:has(.agent-workspace) { padding: 0; }
+.agent-workspace { background: var(--paper); min-height: 100%; color: var(--ink); }
+.agent-workspace > .cx-head { margin: 0; min-height: 76px; padding: 15px 24px; align-items: center; background: var(--card); border-bottom: 1px solid var(--line); }
+.agent-workspace .d3-tabs { margin: 0; padding-inline: 20px; gap: 8px; background: var(--card); }
+.agent-workspace .d3-tabs .cx-btn { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.agent-workspace .d3-tabs [aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
+.agent-workspace .d3-split { margin: 22px; grid-template-columns: minmax(220px, 32%) minmax(0, 1fr); border-radius: 12px; }
+.agent-workspace .d3-queue-list { padding: 6px; }
+.agent-workspace .d3-pick { gap: 6px; padding: 14px; border-radius: 7px; overflow-wrap: anywhere; }
+.agent-workspace .d3-pick > span { font-size: 13px; color: var(--ink-2); }
+.agent-workspace .d3-pick[aria-current="true"] { background: #eef1fa; box-shadow: inset 3px 0 var(--focus); }
+.agent-workspace .d3-decision { min-width: 0; padding: clamp(16px, 3vw, 40px); gap: 12px; overflow-wrap: anywhere; }
+.agent-workspace .d3-who h2 { font-size: 22px; }
+.agent-workspace .d3-link { color: var(--sky-ink); }
+.agent-time, .agent-workspace .d3-move { color: var(--ink-2); font-size: 13px; }
+.agent-workspace .cx-diff { justify-content: start; }
+.agent-workspace .d3-proof-block { margin-top: 6px; padding: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+.agent-workspace .d3-decision[data-status="pending"] .d3-proof-block { background: #fffbf2; border-color: #ffd48e; }
+.agent-workspace .cx-proof { margin: 0; white-space: pre-wrap; }
+.agent-workspace .d3-decide { margin-top: 8px; }
+.agent-workspace .d3-decide [data-variant="danger"] { border-color: var(--line-strong); color: var(--ink); }
+.agent-workspace > .cx-empty { margin: 24px; }
+@media (max-width: 760px) {
+  .agent-workspace > .cx-head { min-height: 58px; padding: 10px 16px; }
+  .agent-workspace .d3-tabs { padding: 0 8px; gap: 0; }
+  .agent-workspace .d3-split { margin: 12px; grid-template-columns: minmax(0, 1fr); }
+  .agent-workspace .d3-queue-list { border-right: 0; }
+}
