@@ -21,7 +21,7 @@ from app.search.index import sync_database
 
 # The contact of the walkthrough in the README. The smoke test writes as this person.
 SCRIPT_PHONE = "+5553999990000"
-SCRIPT_NAME = "Cliente DEMO"
+SCRIPT_NAME = "Maya Brooks"
 
 USERS = (
     ("marta@demo.test", "Marta", "manager"),

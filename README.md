@@ -95,10 +95,10 @@ Send this question from the demo customer through the local simulator.
 ```bash
 curl -X POST http://localhost:8000/simulator/messages \
   -H "Content-Type: application/json" \
-  -d '{"phone": "+5553999990000", "name": "Cliente DEMO", "body": "Qual é a garantia dos painéis?"}'
+  -d '{"phone": "+5553999990000", "name": "Maya Brooks", "body": "Qual é a garantia dos painéis?"}'
 ```
 
-1. Open **Conversations** and select **Cliente DEMO**. Check the answer about the
+1. Open **Conversations** and select **Maya Brooks**. Check the answer about the
    panel warranty against its source.
 2. Send `Pode mandar a proposta, minha conta é 600 reais.` from the same number.
    The agent suggests moving the deal and quotes the customer's message.
