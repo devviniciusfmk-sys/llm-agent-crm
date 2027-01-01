@@ -154,6 +154,7 @@ export default function PanelScreen() {
   const [request, setRequest] = useState(0);
   const [created, setCreated] = useState<number>();
   const [now, setNow] = useState(() => homeClock(demo));
+  const shown = useRef(false);
   useEffect(() => {
     let active = true;
     let revision = 0;
@@ -161,12 +162,17 @@ export default function PanelScreen() {
       const mine = ++revision;
       try {
         const next = await readHome(api);
-        if (active && mine === revision) { setData(next); setError(null); }
+        if (active && mine === revision) { shown.current = true; setData(next); setError(null); }
       } catch (err) {
-        if (active && mine === revision) {
+        if (!active || mine !== revision) return;
+        if ((err as { status?: number }).status === 401) {
+          shown.current = false;
           setData(null);
-          setError((err as { status?: number }).status === 401 ? "session" : "load");
+          setError("session");
+          return;
         }
+        if (shown.current) setError(null);
+        else { setData(null); setError("load"); }
       }
     }
     void refresh();

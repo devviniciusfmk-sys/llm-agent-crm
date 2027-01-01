@@ -41,6 +41,16 @@ const person = (contact) => contact.name.trim() || contact.phone || "Unnamed con
 const recentFirst = (left, right) => Date.parse(right.at) - Date.parse(left.at);
 const feedSize = 5;
 
+// A deal can leave the caller's view between the board read and this follow-up.
+async function ifVisible(read) {
+  try {
+    return await read();
+  } catch (err) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
 async function recentActivity(api, chats, suggestions, names) {
   const rows = suggestions.map((p) => ({
     key: `proposal-${p.id}`, name: person(p.deal.contact), at: p.created_at, kind: "suggestion",
@@ -57,7 +67,8 @@ async function recentActivity(api, chats, suggestions, names) {
     if (tooOld(chat.last_message.created_at)) break;
     let before;
     for (;;) {
-      const messages = await api.listMessages(chat.id, before ? { before } : {});
+      const messages = await ifVisible(() => api.listMessages(chat.id, before ? { before } : {}));
+      if (!messages) break;
       for (const m of messages.filter((message) => message.author === "agent")) {
         rows.push({ key: `message-${m.id}`, at: m.created_at, name: person(chat.contact),
           kind: "reply", text: m.body, href: `/conversas?id=${chat.id}` });
@@ -80,8 +91,9 @@ export async function readHome(api) {
   const contacts = new Map([...deals, ...chats].map(({ contact }) => [contact.id, contact]));
   const [taskLists, activity] = await Promise.all([
     Promise.all(deals.filter((d) => d.next_task_due_at).map(async (deal) => {
-      const { tasks } = await api.dealDetail(deal.id);
-      return tasks.filter((t) => !t.done_at).map((t) => ({ ...t, name: person(deal.contact) }));
+      const detail = await ifVisible(() => api.dealDetail(deal.id));
+      if (!detail) return [];
+      return detail.tasks.filter((t) => !t.done_at).map((t) => ({ ...t, name: person(deal.contact) }));
     })),
     recentActivity(api, chats, queues.flat(), names),
   ]);
