@@ -1,6 +1,8 @@
 // Approval queue: the list stays separate from the decision, and an approval can be undone.
 import { text } from "../lib/i18n.js";
-import { contactName } from "../conversations/logic.js";
+import { dateTime, money } from "../lib/display-format.js";
+
+const contactName = (contact) => contact.name.trim() || contact.phone || "Unnamed contact";
 import { approvalEvent, describeSide, lookup, queueChange, splitQuote } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
@@ -28,7 +30,7 @@ export function mountApprovals(root, api) {
   let pane = "list";
   const query = typeof matchMedia === "function" ? matchMedia("(max-width: 760px)") : { matches: false };
   const view = screen(root, {
-    title: () => text("Aprovações", "Approvals"),
+    title: () => "Agent",
     api,
     async load() {
       const status = tab;
@@ -75,7 +77,7 @@ export function mountApprovals(root, api) {
           "aria-current": current && p.id === current.id ? "true" : "false",
           disabled: busy,
           onclick: () => openDetail(p.id),
-        }, h("strong", {}, name), h("span", {}, p.deal.title),
+        }, h("strong", {}, name), h("span", {}, `${p.deal.title} · ${money(p.deal.value_cents, p.deal.currency)}`),
           h("span", { class: "d3-change" }, queueChange(p.before, p.after, names, p.deal.currency)));
       };
 
@@ -115,7 +117,7 @@ export function mountApprovals(root, api) {
           returnFocus(key);
         };
         const talk = p.deal.conversation_id != null
-          ? h("a", { class: "d3-link", href: "/conversas" }, text("Abrir conversa", "Open conversation"))
+          ? h("a", { class: "d3-link", href: `/conversas?id=${p.deal.conversation_id}` }, text("Abrir conversa", "Open conversation"))
           : null;
         const dealName = p.deal.title || text("Ficha", "Deal");
         const dealLabel = text(`Abrir ficha: ${dealName}`, `Open deal: ${dealName}`);
@@ -124,8 +126,8 @@ export function mountApprovals(root, api) {
           talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },
-            button(text("Recusar", "Reject"), { "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", text(`Proposta de ${name} recusada.`, `Proposal for ${name} rejected.`)) }),
-            button(text("Aprovar", "Approve"), { "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", text(`Proposta de ${name} aprovada.`, `Proposal for ${name} approved.`)) }))
+            button(text("Recusar", "Reject"), { "aria-keyshortcuts": "Alt+R", title: "Reject (Alt+R)", "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", text(`Proposta de ${name} recusada.`, `Proposal for ${name} rejected.`)) }),
+            button(text("Aprovar", "Approve"), { "aria-keyshortcuts": "Alt+A", title: "Approve (Alt+A)", "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", text(`Proposta de ${name} aprovada.`, `Proposal for ${name} approved.`)) }))
           : event?.can_undo
             ? h("div", { class: "cx-actions d3-decide" },
               button(text("Desfazer", "Undo"), { "data-key": `undo-${p.id}`, disabled: busy, onclick: undo() }))
@@ -135,6 +137,7 @@ export function mountApprovals(root, api) {
           h("div", { class: "d3-who" },
             h("h2", {}, name, " ", stateLabel),
             links),
+          h("time", { class: "agent-time", datetime: p.created_at }, `Suggested ${dateTime(p.created_at)}`),
           h("p", { class: "d3-move" }, stageMove ? text("Mover para", "Move to") : text("Mudança", "Change")),
           h("div", { class: "cx-diff" },
             h("div", {}, describeSide(p.before, names, p.deal.currency)),
@@ -147,7 +150,7 @@ export function mountApprovals(root, api) {
 
       const emptyCopy = text(EMPTY[status][0], EMPTY[status][1]);
       return [
-        head(text("Aprovações", "Approvals")),
+        head("Agent"),
         tabs,
         status !== tab
           ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })
@@ -159,9 +162,17 @@ export function mountApprovals(root, api) {
       ];
     },
   });
+  function onShortcut(e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing) return;
+    const action = { a: "approve", r: "reject" }[e.key.toLowerCase()];
+    if (!action) return;
+    const target = root.querySelector(`.d3-decision button[data-key^="${action}-"]:not(:disabled)`);
+    if (target) { e.preventDefault(); target.click(); }
+  }
+  root.addEventListener("keydown", onShortcut);
   const onWidth = () => { pane = "list"; view.render(); };
   query.addEventListener?.("change", onWidth);
   const stop = view.destroy;
-  view.destroy = () => { query.removeEventListener?.("change", onWidth); stop(); };
+  view.destroy = () => { root.removeEventListener("keydown", onShortcut); query.removeEventListener?.("change", onWidth); stop(); };
   return view;
 }
