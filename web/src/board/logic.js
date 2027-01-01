@@ -142,3 +142,38 @@ export function shownDeals(deals, limit, expanded) {
   if (expanded || deals.length <= limit) return { deals, hidden: 0 };
   return { deals: deals.slice(0, limit), hidden: deals.length - limit };
 }
+
+export function normalizeSearch(value) {
+  return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** Pending suggestion, overdue task, or a customer reply inside the last hour of the window. */
+export function needsAttention(deal, chat, now = Date.now()) {
+  const due = Date.parse(deal.next_task_due_at);
+  const remaining = Date.parse(chat?.window_open_until) - now;
+  return deal.pending_proposals > 0
+    || (!Number.isNaN(due) && due < now)
+    || (chat?.last_message?.direction === "in" && remaining > 0 && remaining <= 3600000);
+}
+
+export function matchDeal(deal, { query = "", ownerId = null, attention = false, chat = null, now = Date.now() } = {}) {
+  if (ownerId != null && deal.owner_id !== ownerId) return false;
+  const text = normalizeSearch(query).trim();
+  if (text) {
+    const hay = [deal.contact?.name, deal.contact?.phone, deal.title].map(normalizeSearch);
+    if (!hay.some((part) => part.includes(text))) return false;
+  }
+  if (attention && !needsAttention(deal, chat, now)) return false;
+  return true;
+}
+
+/** Local view. Totals follow the deals that remain on screen. */
+export function filterStages(stages, options = {}, chatsById = new Map()) {
+  return stages.map((stage) => {
+    const deals = stage.deals.filter((deal) => matchDeal(deal, {
+      ...options,
+      chat: chatsById.get(deal.conversation_id) ?? null,
+    }));
+    return { ...stage, deals, total_cents: deals.reduce((sum, deal) => sum + deal.value_cents, 0) };
+  });
+}

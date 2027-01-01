@@ -1,4 +1,4 @@
-import { applyMove, columnFromX, dealsIn, explain, idle, isNoop, keyboard, neighbours, shownDeals, slotFromY, stageAge, stagesForFilter } from "../src/board/logic.js";
+import { applyMove, columnFromX, dealsIn, explain, filterStages, idle, isNoop, keyboard, matchDeal, neighbours, shownDeals, slotFromY, stageAge, stagesForFilter } from "../src/board/logic.js";
 import { setLanguage } from "../src/lib/i18n.js";
 import { createApi } from "../src/board/api.js";
 import { createFakeApi, makeBoard } from "../src/board/fake.js";
@@ -59,24 +59,23 @@ test("stage names come from the key, in moves and announcements", async () => {
   await store.refresh();
   const s = store.getState().stages;
   eq(s.map((x) => x.name).slice(0, 3), ["Novo", "Qualificando", "Proposal"]); // unknown key keeps the API name
-  eq(keyboard(keyboard(idle, " ", s, 1).state, "ArrowRight", s, 1).say, "Qualificando, posição 1.");
+  eq(keyboard(keyboard(idle, " ", s, 1).state, "ArrowRight", s, 1).say, "Qualificando, position 1.");
   await store.move(1, 2, 0);
-  eq(store.getState().announce.endsWith("movido para Qualificando."), true);
+  eq(store.getState().announce.endsWith("moved to Qualificando."), true);
 });
 test("time in stage", () => {
   const now = Date.parse("2026-12-29T12:00:00Z");
   setLanguage("pt");
-  eq(stageAge("2026-12-29T11:30:00Z", now), "na etapa há menos de 1 h");
-  eq(stageAge("2026-12-29T13:00:00Z", now), "na etapa há menos de 1 h");
-  eq(stageAge("2026-12-29T07:00:00Z", now), "na etapa há 5 h");
-  eq(stageAge("2026-12-26T11:00:00Z", now), "na etapa há 3 d");
+  eq(stageAge("2026-12-29T11:30:00Z", now), "in stage for less than 1 h");
+  eq(stageAge("2026-12-29T13:00:00Z", now), "in stage for less than 1 h");
+  eq(stageAge("2026-12-29T07:00:00Z", now), "in stage for 5 h");
+  eq(stageAge("2026-12-26T11:00:00Z", now), "in stage for 3 d");
   eq(stageAge("", now), "");
   setLanguage("en");
   eq(stageAge("2026-12-29T11:30:00Z", now), "in stage for less than 1 h");
   eq(stageAge("2026-12-29T07:00:00Z", now), "in stage for 5 h");
   eq(stageAge("2026-12-26T11:00:00Z", now), "in stage for 3 d");
   eq(stageAge("", now), "");
-  setLanguage("pt");
 });
 test("pointer helpers", () => {
   eq(slotFromY([10, 50, 90], 5), 0); eq(slotFromY([10, 50, 90], 60), 2); eq(slotFromY([], 60), 0);
@@ -97,14 +96,14 @@ test("store: move is optimistic and sends neighbours with version", async () => 
 test("store: server error rolls back", async () => {
   const { api, store } = await ready(); api.failNext = "move";
   await store.move(1, 2, 0);
-  eq(ids(store.getState().stages, 0), [1, 2, 3]); eq(store.getState().alert.includes("voltou"), true);
+  eq(ids(store.getState().stages, 0), [1, 2, 3]); eq(store.getState().alert.includes("previous position"), true);
 });
 test("store: 409 rolls back and refetches", async () => {
   const { api, store } = await ready();
   api.state.stages[0].deals[0].version = 7; // someone else edited card 1
   await store.move(1, 2, 0);
   eq(ids(store.getState().stages, 0), [1, 2, 3]); eq(store.getState().stages[0].deals[0].version, 7);
-  eq(api.loads, 2); eq(store.getState().alert.includes("Outra pessoa"), true);
+  eq(api.loads, 2); eq(store.getState().alert.includes("Someone else"), true);
 });
 test("store: failure of one move keeps the other one in flight", async () => {
   const { api, store } = await ready({ delay: 10 }); api.failNext = "move";
@@ -162,18 +161,18 @@ test("api: stream refetches on events and reconnect only", async () => {
 test("signed-out button opens the login screen's own route", async () => {
   const read = async (path) => (await fetch(path)).text();
   const route = (await read("../src/screens/login.tsx")).match(/route = \{ path: "([^"]+)"/)[1];
-  eq((await read("../src/board/Board.tsx")).match(/href="([^"]+)">Entrar</)[1], route);
+  eq((await read("../src/board/Board.tsx")).match(/href="([^"]+)">Sign in</)[1], route);
 });
-test("contact without name shows the phone or Sem nome, also after a move", async () => {
+test("contact without name shows the phone or Unnamed contact, also after a move", async () => {
   const board = makeBoard();
   const [a, b] = board.stages[0].deals;
   a.contact = { ...a.contact, name: "", phone: "+5553900000001" };
   b.contact = { ...b.contact, name: "  ", phone: null };
   const { store } = await ready({ board });
   const names = () => store.getState().stages.flatMap((s) => s.deals).filter((d) => d.id <= 2).map((d) => d.contact.name);
-  eq(names(), ["+5553900000001", "Sem nome"]);
+  eq(names(), ["+5553900000001", "Unnamed contact"]);
   await store.move(a.id, 2, 0);
-  eq(names().sort(), ["+5553900000001", "Sem nome"]);
+  eq(names().sort(), ["+5553900000001", "Unnamed contact"]);
 });
 test("open filter keeps won and lost behind their own counts", () => {
   const stages = fresh();
@@ -198,13 +197,32 @@ test("applyNames relabels a stage by its key and keeps the deals", async () => {
   eq(store.getState().stages[0].deals.map((d) => d.id), idsBefore);
   eq(store.getState().stages[1].name, "Qualifying");
 });
+test("filters keep owner, search text and deals that need attention", () => {
+  const deal = fresh()[0].deals[0];
+  const now = Date.parse("2026-12-29T12:00:00Z");
+  eq(matchDeal(deal, { ownerId: 99 }), false);
+  eq(matchDeal(deal, { query: deal.title.slice(0, 4) }), true);
+  eq(matchDeal({ ...deal, title: "José roof", contact: { ...deal.contact, name: "Ana" } }, { query: "jose" }), true);
+  eq(matchDeal(deal, { query: "no-such-deal" }), false);
+  const late = { ...deal, next_task_due_at: "2026-12-01T00:00:00Z", pending_proposals: 0 };
+  const calm = { ...deal, next_task_due_at: "2026-12-30T00:00:00Z", pending_proposals: 0 };
+  eq(matchDeal(late, { attention: true, now }), true);
+  eq(matchDeal(calm, { attention: true, now }), false);
+  const soon = new Date(now + 30 * 60000).toISOString();
+  eq(matchDeal(calm, { attention: true, now, chat: { window_open_until: soon, last_message: { direction: "in" } } }), true);
+  eq(dealsIn(filterStages(fresh(), { query: "no-such-deal" })), 0);
+  eq(filterStages(fresh(), { ownerId: deal.owner_id })[0].deals.some((item) => item.id === deal.id), true);
+});
 test("the board passes one move menu and keeps the sign-in link", async () => {
   const src = await (await fetch("../src/board/Board.tsx")).text();
   const menu = await (await fetch("../src/board/MoveMenu.tsx")).text();
-  eq(src.includes("moveControl="), true);
+  eq((src.match(/<MoveMenu/g) || []).length, 1);
   eq(src.includes("<select"), false);
   eq(src.includes("onMove={(d"), false);
-  eq((src.match(/Mover para/g) || []).length > 0, true);
+  eq(src.includes("Move to"), true);
+  eq(src.includes("View stage"), true);
+  eq(src.includes("Needs attention"), true);
+  eq(src.includes("cx-scroll-hint"), true);
   eq(menu.includes("<select"), false);
   eq((menu.match(/<button/g) || []).length, 2);
 });

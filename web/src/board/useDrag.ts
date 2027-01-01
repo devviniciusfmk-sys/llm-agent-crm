@@ -7,7 +7,7 @@ export interface Drag { dealId: number; stageId: number; index: number }
 
 /**
  * Mouse and pen dragging with pointer events. Touch is left to scrolling: on phones
- * the "Mover para" menu replaces dragging.
+ * the Move to menu replaces dragging.
  */
 export function useDrag(root: RefObject<HTMLElement | null>, stages: StageColumn[],
                         onDrop: (d: Drag) => void) {
