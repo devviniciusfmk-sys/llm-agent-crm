@@ -1,14 +1,14 @@
 import { text } from "./i18n.js";
 
 export const money = (cents: number, currency = "BRL") =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+  new Intl.NumberFormat(text("pt-BR", "en-US"), { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
 
 // Skips "(...)" tags such as (DEMO) and anything that does not start with a letter.
 export const initials = (name: string) =>
   name.normalize("NFC").replace(/\([^()]*\)/g, " ").split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0]!.toUpperCase()).join("");
 
 export const timeShort = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  new Intl.DateTimeFormat(text("pt-BR", "en-US"), { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
 export const isLate = (iso: string | null, now = Date.now()) => !!iso && new Date(iso).getTime() < now;
 

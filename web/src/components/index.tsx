@@ -2,7 +2,7 @@ import { Fragment, useState, type ButtonHTMLAttributes, type ReactNode } from "r
 import type { Deal, Message, Proposal, StageColumn } from "../lib/types";
 import { dueLabel, isLate, money, timeShort } from "../lib/format";
 import { stageName, text } from "../lib/i18n.js";
-import { Avatar, useLanguage } from "./identity";
+import { Avatar, Icon, useLanguage } from "./identity";
 
 export { Avatar, Brand, LanguageSwitch, useLanguage } from "./identity";
 export { Shell, type ShellSection } from "./shell";
@@ -16,8 +16,8 @@ export function PageHead({ title, sub, actions }: { title: string; sub?: string;
   );
 }
 
-export function Button({ variant, size, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "danger"; size?: "sm" }) {
-  return <button type="button" className="cx-btn" data-variant={variant} data-size={size} {...p} />;
+export function Button({ variant, size, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "danger"; size?: "sm" }) {
+  return <button type="button" className={["cx-btn", className].filter(Boolean).join(" ")} data-variant={variant} data-size={size} {...p} />;
 }
 
 export function Badge({ tone, children }: { tone?: "agent" | "human" | "ok" | "risk"; children: ReactNode }) {
@@ -34,11 +34,11 @@ function keepOffCard(e: { stopPropagation: () => void }) {
 
 /** One deal card. D1 passes the whole move control; it is not spread onto the row. */
 export function DealCard({
-  deal, ownerName, age, dragging, onOpen, moveControl,
+  deal, ownerName, age, dragging, onOpen, moveControl, lastMessage,
   stages: _stages, onMove: _onMove, ...rest
 }: {
   deal: Deal; ownerName?: string; age?: string; dragging?: boolean; onOpen?: (d: Deal) => void;
-  moveControl?: ReactNode;
+  moveControl?: ReactNode; lastMessage?: string;
   /** Ignored. D1 supplies `moveControl` instead of a permanent menu. */
   stages?: { id: number; name: string }[];
   onMove?: (d: Deal, stageId: number) => void;
@@ -53,19 +53,21 @@ export function DealCard({
         }}
         aria-keyshortcuts="Enter Space" {...rest}>
       <div className="cx-deal-top">
-        <h3>{deal.contact.name}</h3>
+        <h3 className="cx-card-person"><span aria-hidden="true"><Avatar name={deal.contact.name} /></span><span>{deal.contact.name}</span></h3>
         {moveControl && (
           <div className="cx-move" onClick={keepOffCard} onKeyDown={keepOffCard} onPointerDown={keepOffCard}>{moveControl}</div>
         )}
       </div>
       <div className="cx-deal-meta"><span>{deal.title}</span><strong><Money cents={deal.value_cents} currency={deal.currency} /></strong></div>
       {age && <div className="cx-age">{age}</div>}
+      {lastMessage && <div className="cx-card-preview"><Icon d="M4 4h16v12H9l-5 4Z" size={14} /><span>{lastMessage}</span></div>}
       <div className="cx-deal-foot">
         <span className="cx-due" data-late={late ? "" : undefined}>{dueLabel(deal.next_task_due_at)}</span>
         {deal.pending_proposals > 0 && (
           <Badge tone="agent">{text(`${deal.pending_proposals} para aprovar`, `${deal.pending_proposals} to approve`)}</Badge>
         )}
-        {ownerName ? <Avatar name={ownerName} /> : <Badge>{text("sem dono", "no owner")}</Badge>}
+        {ownerName ? <span className="cx-card-owner"><span aria-hidden="true"><Avatar name={ownerName} /></span>{ownerName}</span>
+          : <Badge>{text("Sem responsável", "Unassigned")}</Badge>}
       </div>
     </li>
   );
@@ -75,7 +77,7 @@ export function DealCard({
 export function Column({ stage, renderDeal }: { stage: StageColumn; renderDeal?: (d: Deal) => ReactNode }) {
   useLanguage();
   return (
-    <section className="cx-col" data-kind={stage.kind} aria-labelledby={`st-${stage.id}`}>
+    <section className="cx-col" data-kind={stage.kind} data-stage={stage.key} aria-labelledby={`st-${stage.id}`}>
       <header>
         <h2 id={`st-${stage.id}`}>{stageName(stage.key, stage.name)} <Badge>{stage.deals.length}</Badge></h2>
         <span className="cx-col-total cx-num">{money(stage.total_cents)}</span>

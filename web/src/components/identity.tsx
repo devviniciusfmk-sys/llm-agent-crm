@@ -45,9 +45,11 @@ export function LanguageSwitch() {
 
 export function Avatar({ name, agent }: { name: string; agent?: boolean }) {
   const label = agent ? text("Agente", "Agent") : (name.trim() || text("sem nome", "no name"));
+  const letters = initials(name);
+  const palette = ((letters.codePointAt(0) ?? 0) + (letters.codePointAt(1) ?? 0)) % 4;
   return (
-    <span className="cx-avatar" data-agent={agent ? "" : undefined} role="img" aria-label={label}>
-      {agent ? text("IA", "AI") : initials(name)}
+    <span className="cx-avatar" data-palette={palette} data-agent={agent ? "" : undefined} role="img" aria-label={label}>
+      {agent ? text("IA", "AI") : letters}
     </span>
   );
 }
