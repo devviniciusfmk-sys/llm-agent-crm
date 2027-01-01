@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { text } from "../lib/i18n.js";
 import { shellApi, type ShellApi } from "../lib/shell-data";
 import type { User } from "../lib/types";
-import { Avatar, Brand, Icon, LanguageSwitch, useLanguage } from "./identity";
+import { Avatar, Brand, Icon } from "./identity";
 
 const sections = {
   home: { path: "/painel", icon: "m3 10 9-7 9 7v10h-6v-6H9v6H3Z" },
@@ -57,10 +56,10 @@ function Workspace() {
       </span>
       <span className="cx-workspace-copy">
         <span aria-hidden="true">Sol do Pampa</span>
-        <small>{text("Espaço de exemplo", "Example workspace")}</small>
+        <small>Example workspace</small>
       </span>
       <Icon d="m9 9 3-3 3 3m-6 6 3 3 3-3" size={14} />
-      <select aria-label={text("Selecionar espaço", "Select workspace")} defaultValue="pampa">
+      <select aria-label="Select workspace" defaultValue="pampa">
         <option value="pampa">Sol do Pampa</option>
       </select>
     </label>
@@ -70,7 +69,6 @@ function Workspace() {
 export function Shell({ current, extra, children, api = shellApi, links = defaultLinks }: {
   current?: ShellSection; extra?: ReactNode; children: ReactNode; api?: ShellApi; links?: ShellLinks;
 }) {
-  useLanguage();
   const { user, counts } = useSidebarData(api);
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -96,17 +94,17 @@ export function Shell({ current, extra, children, api = shellApi, links = defaul
   }, [open]);
 
   const labels = {
-    home: text("Início", "Home"), board: text("Funil", "Pipeline"),
-    chats: text("Conversas", "Conversations"), approvals: text("Agente", "Agent"),
+    home: "Home", board: "Pipeline",
+    chats: "Conversations", approvals: "Agent",
   };
-  const accountLabel = user ? user.name : text("Entrar", "Sign in");
+  const accountLabel = user ? user.name : "Sign in";
   return (
     <div className="cx-shell">
-      <a className="cx-skip" href="#crm-content">{text("Ir para o conteúdo", "Skip to content")}</a>
+      <a className="cx-skip" href="#crm-content">Skip to content</a>
       <header className="cx-rail-head">
         <a href={links.home}><Brand /></a>
         <button className="cx-mobile-settings" ref={toggle} type="button" aria-expanded={open}
-          aria-controls="crm-settings" aria-label={text("Menu do espaço", "Workspace menu")} onClick={() => setOpen(!open)}>
+          aria-controls="crm-settings" aria-label="Workspace menu" onClick={() => setOpen(!open)}>
           {user ? <Avatar name={user.name} /> : <Icon d="M4 6h16M4 12h16M4 18h16" />}
           <Icon d="m7 10 5 5 5-5" size={14} />
         </button>
@@ -115,24 +113,23 @@ export function Shell({ current, extra, children, api = shellApi, links = defaul
         <Workspace />
         <footer className="cx-sidefoot">
           {extra}
-          <LanguageSwitch />
           <a className="cx-account-link" href={links.login}>
             {user && <Avatar name={user.name} />}
             <span>{accountLabel}
-              {user && <small>{user.role === "manager" ? text("Gestor", "Manager") : text("Vendedor", "Seller")}</small>}
+              {user && <small>{user.role === "manager" ? "Manager" : "Seller"}</small>}
             </span>
             <Icon d="m9 6 6 6-6 6" size={14} />
           </a>
           <small className="cx-data-note">
             <Icon d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.5" size={14} />
-            {text("Dados fictícios", "Fictional data")}
+            Fictional data
           </small>
         </footer>
       </div>
-      <nav className="cx-nav" aria-label={text("Navegação principal", "Main navigation")}>
+      <nav className="cx-nav" aria-label="Main navigation">
         {(Object.keys(sections) as ShellSection[]).map((id) => {
           const count = id === "chats" || id === "approvals" ? counts[id] : undefined;
-          const detail = id === "chats" ? text("sem resposta", "awaiting a reply") : text("pendentes", "pending");
+          const detail = id === "chats" ? "awaiting a reply" : "pending";
           return (
             <a key={id} href={links[id]} data-section={id} aria-current={current === id ? "page" : undefined}
               aria-label={count == null ? undefined : `${labels[id]}, ${count} ${detail}`}>

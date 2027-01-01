@@ -105,7 +105,7 @@
   font-weight: 500;
 }
 .cx-nav svg, .cx-sidefoot svg { flex-shrink: 0; }
-.cx-nav a:hover, .cx-account-link:hover, .cx-language:hover { background: var(--rail-panel); color: var(--rail-text); }
+.cx-nav a:hover, .cx-account-link:hover { background: var(--rail-panel); color: var(--rail-text); }
 .cx-nav a[aria-current="page"] { background: var(--rail-current); color: var(--rail-text); }
 .cx-count {
   display: inline-grid;
@@ -122,17 +122,6 @@
 }
 .cx-count[data-attention="true"] { background: var(--amber); color: var(--on-amber); }
 .cx-sidefoot { grid-area: footer; display: grid; gap: 8px; padding: 12px 14px 18px; }
-.cx-language {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 9px;
-  min-height: 44px;
-  border-radius: var(--radius-sm);
-  color: var(--rail-muted);
-}
-.cx-language select { flex: 1; min-width: 0; height: 44px; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.cx-language option { color: var(--ink); background: var(--card); }
 .cx-account-link {
   display: flex;
   align-items: center;

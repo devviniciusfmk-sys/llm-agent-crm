@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Brand, LanguageSwitch } from "../components/identity";
+import { Brand } from "../components/identity";
 import { mountLogin } from "../d3/login.js";
 import { api } from "../d3/client";
 import "../styles/login.css";
@@ -13,7 +13,6 @@ export default function LoginScreen() {
     <div className="cx-login-page">
       <header className="cx-login-bar">
         <Brand />
-        <LanguageSwitch />
       </header>
       <main className="cx-login-main">
         <div className="cx-login-card" ref={ref} />

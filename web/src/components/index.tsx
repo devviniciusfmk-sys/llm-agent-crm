@@ -2,9 +2,9 @@ import { Fragment, useState, type ButtonHTMLAttributes, type ReactNode } from "r
 import type { Deal, Message, Proposal, StageColumn } from "../lib/types";
 import { dueLabel, isLate, money, timeShort } from "../lib/format";
 import { stageName, text } from "../lib/i18n.js";
-import { Avatar, Icon, useLanguage } from "./identity";
+import { Avatar, Icon } from "./identity";
 
-export { Avatar, Brand, LanguageSwitch, useLanguage } from "./identity";
+export { Avatar, Brand } from "./identity";
 export { Shell, type ShellSection } from "./shell";
 
 export function PageHead({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
@@ -75,7 +75,6 @@ export function DealCard({
 
 /** A stage column. `renderDeal` lets D1 swap in the draggable wrapper. */
 export function Column({ stage, renderDeal }: { stage: StageColumn; renderDeal?: (d: Deal) => ReactNode }) {
-  useLanguage();
   return (
     <section className="cx-col" data-kind={stage.kind} data-stage={stage.key} aria-labelledby={`st-${stage.id}`}>
       <header>
@@ -137,7 +136,6 @@ export function ProposalCard({ p, describe, onApprove, onReject, onUndo }: {
   p: Proposal; describe: (side: Record<string, number>) => string;
   onApprove?: () => void; onReject?: () => void; onUndo?: () => void;
 }) {
-  useLanguage();
   const done = p.status === "pending" ? undefined : PROPOSAL_STATE[p.status as keyof typeof PROPOSAL_STATE];
   return (
     <article className="cx-proposal" data-status={p.status} aria-label={text(`Proposta para ${p.deal.contact.name}`, `Proposal for ${p.deal.contact.name}`)}>
