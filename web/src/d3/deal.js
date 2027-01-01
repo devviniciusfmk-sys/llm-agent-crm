@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 // Contact card: who, the deal, follow-up tasks and the history with undo.
 import { text as label } from "../lib/i18n.js";
 import { contactName } from "../conversations/logic.js";
@@ -40,13 +41,13 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
           head("Fichas"),
           deals.length
             ? h("ul", { class: "cx-list d3-list" }, deals.map((d) => h("li", {},
-                h("a", { class: "d3-row", href: `/ficha?id=${d.id}` },
+                h("a", { class: "d3-row", href: crmHref(`/deal?id=${d.id}`) },
                   h("strong", {}, contactName(d.contact)), h("span", {}, `${d.title} · ${names.stage(d.stage_id)}`),
                   h("span", { class: "cx-num" }, money(d.value_cents, d.currency))))))
             : h("p", { class: "cx-empty" }, "Nenhum negócio por aqui."),
         ];
       }
-      const back = h("a", { class: "cx-btn", href: "/ficha" }, "Todas as fichas");
+      const back = h("a", { class: "cx-btn", href: crmHref("/deal") }, "Todas as fichas");
       if (gone) return [head("Ficha", back), h("p", { class: "cx-empty" }, "Negócio fora do quadro, ou sem acesso.")];
 
       const { deal, events, tasks } = detail;
@@ -60,8 +61,8 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
           field("Valor", money(deal.value_cents, deal.currency)),
           field("Responsável", names.user(deal.owner_id))),
         h("div", { class: "cx-actions" },
-          deal.conversation_id != null && h("a", { class: "cx-btn", href: "/conversas" }, "Ver conversas"),
-          deal.pending_proposals > 0 && h("a", { class: "cx-btn", href: "/aprovacoes" }, `${deal.pending_proposals} para aprovar`)));
+          deal.conversation_id != null && h("a", { class: "cx-btn", href: crmHref(`/conversations?id=${deal.conversation_id}`) }, "Ver conversas"),
+          deal.pending_proposals > 0 && h("a", { class: "cx-btn", href: crmHref("/agent") }, `${deal.pending_proposals} para aprovar`)));
 
       const addTask = (e) => {
         e.preventDefault();

@@ -15,7 +15,7 @@ export default defineConfig({
         const nav = readFileSync(new URL("./crm/site-nav.html", import.meta.url), "utf8");
         return html.replace("<!-- ambern-site-nav -->", nav).replace("</head>", [
           '<link rel="stylesheet" href="ambern-bar/font.css">',
-          '<script defer src="ambern-bar/bar.js"></script>',
+          '<script type="module" src="ambern-bar/bar.js"></script>',
           "</head>",
         ].join("\n"));
       },

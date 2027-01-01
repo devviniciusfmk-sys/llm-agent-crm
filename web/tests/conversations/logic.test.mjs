@@ -184,7 +184,7 @@ test('pending notice follows the open conversation and its stage move', () => {
   assert.equal(notice.count, 1);
   assert.equal(notice.fromKey, 'qualifying');
   assert.equal(notice.toKey, 'proposal');
-  assert.equal(notice.href, '/aprovacoes');
+  assert.equal(notice.href, '/agent');
   assert.equal(pendingNotice(7, [], STAGES), null);
   const countOnly = pendingNotice(7, [{ status: 'pending', action: 'set_value', before: {}, after: {}, deal: { conversation_id: 7 } }], STAGES);
   assert.equal(countOnly.count, 1);

@@ -62,7 +62,7 @@ export function screen(root, { title, api, load, draw }) {
     if (state.status === "loading") {
       body = [head(heading), h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })];
     } else if (state.status === "signed-out") {
-      body = [head(heading), notice(text("Sua sessão terminou.", "Your session ended."), "warn", h("a", { class: "cx-btn", href: crmHref("/entrar") }, text("Entrar", "Sign in")))];
+      body = [head(heading), notice(text("Sua sessão terminou.", "Your session ended."), "warn", h("a", { class: "cx-btn", href: crmHref("/sign-in") }, text("Entrar", "Sign in")))];
     } else if (state.status === "error") {
       body = [head(heading), notice(state.alert, "risk", button(text("Tentar de novo", "Try again"), { onclick: retry }))];
     } else {

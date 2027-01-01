@@ -11,7 +11,7 @@ function errorMessage(err) {
   return labels[err?.code] ?? "Unable to continue. Try again.";
 }
 
-export function mountLogin(root, api, { go = (path) => navigate(path), homePath = "/painel" } = {}) {
+export function mountLogin(root, api, { go = (path) => navigate(path), homePath = "/home" } = {}) {
   let alive = true;
 
   function form(initialError) {

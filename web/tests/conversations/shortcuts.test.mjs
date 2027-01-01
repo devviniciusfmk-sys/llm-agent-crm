@@ -173,7 +173,7 @@ test('a long shortcut keeps the full line and the approval bar uses that convers
   const label = taps.querySelector('.cx-tap-text');
   assert.equal(label.className.includes('cx-tap-text'), true);
   const pending = root.querySelector('[data-key="pending"]');
-  assert.equal(pending.getAttribute('href'), '/aprovacoes');
+  assert.equal(pending.getAttribute('href'), '/agent');
   assert.equal(textOf(pending).includes('1 to approve'), true);
   assert.equal(textOf(pending).includes('Qualifying'), true);
   assert.equal(textOf(pending).includes('Proposal'), true);

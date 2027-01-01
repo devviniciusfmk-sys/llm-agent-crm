@@ -4,7 +4,7 @@ import { api } from "../d3/client";
 import "../d3/d3.css";
 import "../d3/agent.css";
 
-export const route = { path: "/aprovacoes", current: "approvals" as const };
+export const route = { path: "/agent", current: "approvals" as const };
 
 export default function ApprovalsScreen() {
   const ref = useRef<HTMLDivElement>(null);

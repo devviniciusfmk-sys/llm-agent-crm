@@ -5,17 +5,17 @@ import type { User } from "../lib/types";
 import { Avatar, Brand, Icon } from "./identity";
 
 const sections = {
-  home: { path: "/painel", icon: "m3 10 9-7 9 7v10h-6v-6H9v6H3Z" },
+  home: { path: "/home", icon: "m3 10 9-7 9 7v10h-6v-6H9v6H3Z" },
   board: { path: "/pipeline", icon: "M3 4h18v16H3zM9 4v16m6-16v16" },
-  chats: { path: "/conversas", icon: "M4.5 16.5 3 21l5.1-1.6a9 9 0 1 0-3.6-2.9ZM8 9h8m-8 4h5" },
-  approvals: { path: "/aprovacoes", icon: "m10 4 2.2 6.1L18 12l-5.8 2L10 20l-2.1-6L2 12l5.9-1.9ZM19 2l.9 2.6L22 5.5l-2.1.8L19 9l-.9-2.7-2.1-.8 2.1-.9Z" },
+  chats: { path: "/conversations", icon: "M4.5 16.5 3 21l5.1-1.6a9 9 0 1 0-3.6-2.9ZM8 9h8m-8 4h5" },
+  approvals: { path: "/agent", icon: "m10 4 2.2 6.1L18 12l-5.8 2L10 20l-2.1-6L2 12l5.9-1.9ZM19 2l.9 2.6L22 5.5l-2.1.8L19 9l-.9-2.7-2.1-.8 2.1-.9Z" },
 } as const;
 
 export type ShellSection = keyof typeof sections;
 type ShellLinks = Record<ShellSection | "login", string>;
 const defaultLinks: ShellLinks = {
   home: sections.home.path, board: sections.board.path, chats: sections.chats.path,
-  approvals: sections.approvals.path, login: "/entrar",
+  approvals: sections.approvals.path, login: "/sign-in",
 };
 
 function useSidebarData(api: ShellApi) {

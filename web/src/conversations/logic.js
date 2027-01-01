@@ -194,6 +194,6 @@ export function pendingNotice(conversationId, proposals, stages) {
     fromName: from?.name || '',
     toKey: to?.key || '',
     toName: to?.name || '',
-    href: '/aprovacoes',
+    href: '/agent',
   };
 }

@@ -9,7 +9,7 @@ import { Thread, type RunAction } from "../conversations/Thread";
 import { clock, errorLabel, inbox, paths, useSnapshot } from "../conversations/inbox";
 import "../conversations/inbox.css";
 
-export const route = { path: "/conversas", current: "chats" as const };
+export const route = { path: "/conversations", current: "chats" as const };
 type Pane = "list" | "thread" | "contact";
 
 const readChats = () => inbox.listConversations();

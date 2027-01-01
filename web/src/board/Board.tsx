@@ -236,6 +236,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const [chatRetry, setChatRetry] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<number | null>(null);
+  const canceledCard = useRef<number | null>(null);
   const { drag, onPointerDown, wasDragged } = useDrag(root, state.stages,
     (drop) => void store.move(drop.dealId, drop.stageId, drop.index));
   const clock = now ?? Date.now();
@@ -280,6 +281,15 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   }, []);
 
   useLayoutEffect(() => {
+    if (canceledCard.current !== null) {
+      const restored = root.current?.querySelector<HTMLElement>(`[data-deal-id="${canceledCard.current}"]`);
+      if (restored) {
+        restored.focus();
+        canceledCard.current = null;
+        refocus.current = null;
+      }
+      return;
+    }
     if (refocus.current === null) return;
     const card = root.current?.querySelector<HTMLElement>(`[data-deal-id="${refocus.current}"]`);
     if (document.activeElement === document.body || !document.activeElement) card?.focus();
@@ -339,6 +349,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     if (event.key !== "Tab") event.preventDefault();
     refocus.current = event.key === "Tab" ? null : dealId;
     setLift(step.state);
+    if (step.action?.type === "cancel" && event.key === "Escape") canceledCard.current = dealId;
     if (step.action?.type === "cancel" && narrow) {
       const origin = state.stages.find(stage => stage.deals.some(deal => deal.id === dealId));
       if (origin) revealStage(origin.id);
@@ -431,7 +442,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     return (
       <div className="cx-pipeline">
         <div className="cx-head"><h1>Pipeline</h1></div>
-        <Notice tone="warn" action={<a className="cx-btn" href={crmHref("/entrar")}>Sign in</a>}>Sign in to see the pipeline.</Notice>
+        <Notice tone="warn" action={<a className="cx-btn" href={crmHref("/sign-in")}>Sign in</a>}>Sign in to see the pipeline.</Notice>
       </div>
     );
   }

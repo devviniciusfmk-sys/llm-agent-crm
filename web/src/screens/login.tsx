@@ -4,7 +4,7 @@ import { mountLogin } from "../d3/login.js";
 import { api } from "../d3/client";
 import "../styles/login.css";
 
-export const route = { path: "/entrar" };
+export const route = { path: "/sign-in" };
 
 export default function LoginScreen() {
   const ref = useRef<HTMLDivElement>(null);

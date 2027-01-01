@@ -132,12 +132,12 @@ export function mountApprovals(root, api) {
           returnFocus(key);
         };
         const talk = p.deal.conversation_id != null
-          ? h("a", { class: "d3-link", href: crmHref(`/conversas?id=${p.deal.conversation_id}`) }, text("Abrir conversa", "Open conversation"))
+          ? h("a", { class: "d3-link", href: crmHref(`/conversations?id=${p.deal.conversation_id}`) }, text("Abrir conversa", "Open conversation"))
           : null;
         const dealName = p.deal.title || text("Ficha", "Deal");
         const dealLabel = text(`Abrir ficha: ${dealName}`, `Open deal: ${dealName}`);
         const links = h("div", { class: "d3-links" },
-          h("a", { class: "d3-link", href: crmHref(`/ficha?id=${p.deal.id}`), title: dealLabel, "aria-label": dealLabel }, dealName),
+          h("a", { class: "d3-link", href: crmHref(`/deal?id=${p.deal.id}`), title: dealLabel, "aria-label": dealLabel }, dealName),
           talk);
         const actions = p.status === "pending"
           ? h("div", { class: "cx-actions d3-decide" },

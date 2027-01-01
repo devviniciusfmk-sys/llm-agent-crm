@@ -15,7 +15,7 @@ export function DealWorkspace({ children, initialDeal }: { initialDeal?: number;
     setId(deal.id);
   }
   function expand() {
-    history.pushState({ ...history.state, expandedDeal: id }, "", appUrl(`/ficha?id=${id}`));
+    history.pushState({ ...history.state, expandedDeal: id }, "", appUrl(`/deal?id=${id}`));
     setFull(true);
   }
   useEffect(() => {

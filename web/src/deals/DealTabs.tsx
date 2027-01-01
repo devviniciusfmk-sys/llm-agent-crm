@@ -45,7 +45,7 @@ export function Conversation({ id }: { id: number }) {
     return () => { ++seq.current; off(); };
   }, [refresh]);
   return <section aria-label="Recent messages" className="deal-chat">
-    <a href={crmHref(`/conversas?id=${id}`)}>Open conversation →</a>
+    <a href={crmHref(`/conversations?id=${id}`)}>Open conversation →</a>
     {error ? <p role="alert">{error} <Button onClick={refresh}>Retry</Button></p> : !messages ? <p role="status">Loading messages…</p> :
       !messages.length ? <p>No messages yet.</p> : messages.map(m => <article data-side={m.direction} key={m.id}>
         <strong>{m.author === "agent" ? "Agent" : m.author === "customer" ? "Customer" : "Sales team"}</strong>

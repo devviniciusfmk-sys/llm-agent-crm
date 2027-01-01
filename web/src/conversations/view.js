@@ -1,3 +1,4 @@
+import { crmHref } from "../nav.js";
 // DOM view for the conversations screen (D2), using the D0 classes plus conversations.css.
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
 import { stageName, text } from "../lib/i18n.js";
@@ -401,7 +402,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const countLabel = notice.count === 1
       ? text('1 para aprovar', '1 to approve')
       : text(`${notice.count} para aprovar`, `${notice.count} to approve`);
-    return el(doc, 'a', { class: 'cx-pending', href: notice.href, 'data-key': 'pending' },
+    return el(doc, 'a', { class: 'cx-pending', href: crmHref(notice.href), 'data-key': 'pending' },
       glyph(['M5 12.5l4.2 4.2L19 7.5'], 'cx-pending-check'),
       el(doc, 'span', { class: 'cx-pending-count' }, countLabel),
       from && to ? el(doc, 'span', { class: 'cx-pending-move' },

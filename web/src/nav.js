@@ -1,5 +1,26 @@
+import { dealIdFrom } from "./d3/logic.js";
+
+const previous = new Map([
+  ["/painel", "/home"], ["/ficha", "/deal"], ["/aprovacoes", "/agent"],
+  ["/conversas", "/conversations"], ["/entrar", "/sign-in"],
+]);
+
+function canonical(path, search) {
+  const route = previous.get(path) ?? path;
+  return route === "/deal" && dealIdFrom(search) == null ? "/pipeline" : route;
+}
+
+// Keep old bookmarks and deep links working without a reload or a back-button loop.
+export function normalizeLocation() {
+  const path = routePath();
+  const route = canonical(path, location.search);
+  if (route !== path) {
+    history.replaceState(history.state, "", appBase() + route + location.search + location.hash);
+  }
+}
+
 // In-app moves stay on this page, so the demo API instance keeps its edits.
-const ROUTES = new Set(["/", "/pipeline", "/painel", "/conversas", "/aprovacoes", "/ficha", "/entrar"]);
+const ROUTES = new Set(["/", "/pipeline", "/home", "/conversations", "/agent", "/deal", "/sign-in"]);
 
 export function appBase(pathname = location.pathname) {
   const path = pathname.replace(/\/index\.html$/, "");
@@ -16,7 +37,7 @@ export function routePath(pathname = location.pathname) {
 export function appUrl(href) {
   const url = new URL(href, location.origin);
   if (url.origin !== location.origin) return null;
-  const path = routePath(url.pathname);
+  const path = canonical(routePath(url.pathname), url.search);
   if (!ROUTES.has(path)) return null;
   const base = appBase();
   return `${base}${path}${url.search}${url.hash}`;

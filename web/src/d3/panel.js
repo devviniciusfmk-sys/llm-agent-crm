@@ -56,7 +56,7 @@ async function recentActivity(api, chats, suggestions, names) {
     key: `proposal-${p.id}`, name: person(p.deal.contact), at: p.created_at, kind: "suggestion",
     text: p.action === "move_stage" ? `Suggested a move to ${names.stage(p.after.stage_id)}`
       : `Suggested a change: ${queueChange(p.before, p.after, names, p.deal.currency)}`,
-    href: `/aprovacoes?id=${p.id}&status=${p.status}`,
+    href: `/agent?id=${p.id}&status=${p.status}`,
   })).sort(recentFirst).slice(0, feedSize);
 
   // Conversations arrive newest first. Once a conversation predates row five,
@@ -71,7 +71,7 @@ async function recentActivity(api, chats, suggestions, names) {
       if (!messages) break;
       for (const m of messages.filter((message) => message.author === "agent")) {
         rows.push({ key: `message-${m.id}`, at: m.created_at, name: person(chat.contact),
-          kind: "reply", text: m.body, href: `/conversas?id=${chat.id}` });
+          kind: "reply", text: m.body, href: `/conversations?id=${chat.id}` });
       }
       rows.sort(recentFirst).splice(feedSize);
       if (messages.length < 50 || tooOld(messages[0].created_at)) break;

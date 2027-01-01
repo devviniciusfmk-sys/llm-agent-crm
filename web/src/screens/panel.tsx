@@ -7,7 +7,7 @@ import { dealValue, homeApi, homeClock, readHome, type HomeData } from "../d3/pa
 import { stageName } from "../lib/i18n.js";
 import "../d3/home.css";
 
-export const route = { path: "/painel", current: "home" as const };
+export const route = { path: "/home", current: "home" as const };
 const api = homeApi(demo);
 // Same zone as the sample clock. The shared formatter is unchanged.
 const zone = "America/Chicago";
@@ -48,7 +48,7 @@ function Summary({ data }: { data: HomeData }) {
     {stat("wallet", "Open pipeline", dealValue(data.openDeals), `${data.openDeals.length} open ${data.openDeals.length === 1 ? "deal" : "deals"}`)}
     {stat("won", "Won revenue", dealValue(data.won), `${data.won.length} ${data.won.length === 1 ? "deal" : "deals"} won`)}
     {stat("clock", "Median first reply", data.firstReply, "Across conversations")}
-    {stat("suggestion", "Pending suggestions", data.pending.length, <ActionLink href="/aprovacoes">Review suggestions</ActionLink>)}
+    {stat("suggestion", "Pending suggestions", data.pending.length, <ActionLink href="/agent">Review suggestions</ActionLink>)}
   </dl>;
 }
 function Pipeline({ data }: { data: HomeData }) {
@@ -66,7 +66,7 @@ function Pipeline({ data }: { data: HomeData }) {
 }
 function Activity({ data }: { data: HomeData }) {
   return <section className="home-card home-activity"><header><h2>Recent agent activity</h2>
-    <ActionLink href="/aprovacoes?view=history">View history</ActionLink></header>
+    <ActionLink href="/agent?view=history">View history</ActionLink></header>
     <ul>{data.activity.map((entry) => <li key={entry.key}><a href={crmHref(entry.href)}>
       <span aria-hidden="true"><Avatar name={entry.name} /></span><strong>{entry.name}</strong>
       <span className="home-preview"><Glyph name={entry.kind} /><span title={entry.text}>{entry.text}</span></span>
@@ -92,7 +92,7 @@ function Attention({ data, now }: { data: HomeData; now: number }) {
       <h3><Glyph name="reply" />WhatsApp window closing <span>{Math.ceil((Date.parse(w.until) - now) / 60000)} min left</span></h3>
       <div className="home-person"><span aria-hidden="true"><Avatar name={w.name} /></span><span><strong>{w.name}</strong>
         <small>Reply before {timeShort(w.until)}</small></span><a className="cx-btn" data-variant="primary"
-          aria-label={`Reply to ${w.name}`} href={crmHref(`/conversas?id=${w.id}`)}>Reply <Glyph name="arrow" /></a></div>
+          aria-label={`Reply to ${w.name}`} href={crmHref(`/conversations?id=${w.id}`)}>Reply <Glyph name="arrow" /></a></div>
     </article>)}
     {filter === "windows" && !windows.length && <p className="home-empty">No reply windows closing soon.</p>}
     {show("tasks") && <section className="home-tasks"><h3><Glyph name="overdue" />Overdue tasks <span>{tasks.length}</span></h3>
@@ -100,11 +100,11 @@ function Attention({ data, now }: { data: HomeData; now: number }) {
         const due = Date.parse(t.due_at);
         const date = day.format(due);
         const label = date === day.format(now) ? timeShort(t.due_at) : date === day.format(now - 86400000) ? "Yesterday" : date;
-        return <AttentionRow key={t.id} name={t.name} href={`/ficha?id=${t.deal_id}&tab=tasks`}
+        return <AttentionRow key={t.id} name={t.name} href={`/deal?id=${t.deal_id}&tab=tasks`}
           detail={t.title} action={<time dateTime={t.due_at} title={dateTime(t.due_at)}>{label}</time>} />;
       })}</ul>{!tasks.length && <p className="home-empty">No overdue tasks.</p>}</section>}
     {show("suggestions") && <section><h3><Glyph name="suggestion" />Agent suggestions <span>{data.pending.length}</span></h3>
-      <ul>{data.pending.map((p) => <AttentionRow key={p.id} name={p.name} detail={p.change} href={`/aprovacoes?id=${p.id}`} action="Review" />)}</ul>
+      <ul>{data.pending.map((p) => <AttentionRow key={p.id} name={p.name} detail={p.change} href={`/agent?id=${p.id}`} action="Review" />)}</ul>
       {!data.pending.length && <p className="home-empty">No suggestions waiting.</p>}</section>}
   </section>;
 }
@@ -185,10 +185,10 @@ export default function PanelScreen() {
     <header className="home-top"><Glyph name="home" /><h1>Home</h1><span><Glyph name="date" />{calendar.format(now)}</span>
       {data && <NewDeal contacts={data.contacts} onCreated={(id) => { setCreated(id); setRequest((v) => v + 1); }} />}</header>
     <div className="home-content">{error ? <p role="alert" className="cx-notice">{error === "session"
-      ? <>Your session ended. <a href={crmHref("/entrar")}>Sign in</a></>
+      ? <>Your session ended. <a href={crmHref("/sign-in")}>Sign in</a></>
       : <>Could not load Home. <Button onClick={() => setRequest((v) => v + 1)}>Try again</Button></>}</p>
       : data ? <>
-        {created && <p role="status" className="cx-notice">Deal created. <a href={crmHref(`/ficha?id=${created}`)}>Open deal</a></p>}
+        {created && <p role="status" className="cx-notice">Deal created. <a href={crmHref(`/deal?id=${created}`)}>Open deal</a></p>}
         <Summary data={data} /><div className="home-grid"><Pipeline data={data} /><Attention data={data} now={now} /><Activity data={data} /></div>
       </> : <div role="status" aria-label="Loading Home" className="cx-skeleton" />}</div>
   </div>;
