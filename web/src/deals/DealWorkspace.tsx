@@ -4,7 +4,7 @@ import type { Deal } from "../lib/types";
 import { DealDetails } from "./DealDetails";
 
 // Keep the board mounted so that closing a deal restores its filters and scroll position.
-export function DealWorkspace({ children, initialDeal }: { initialDeal?: number; children: (open: (deal: Deal) => void) => ReactNode }) {
+export function DealWorkspace({ children, initialDeal }: { initialDeal?: number; children: (open: (deal: Deal) => void, id?: number) => ReactNode }) {
   const [id, setId] = useState<number | undefined>(initialDeal);
   const [full, setFull] = useState(false);
   const pane = useRef<HTMLElement>(null);
@@ -34,10 +34,12 @@ export function DealWorkspace({ children, initialDeal }: { initialDeal?: number;
     requestAnimationFrame(() => trigger.current?.focus());
   }
   useEffect(() => {
-    if (id !== undefined) pane.current?.focus();
+    if (id === undefined || !pane.current) return;
+    pane.current.scrollTop = 0;
+    if (trigger.current) pane.current.focus({ preventScroll: true });
   }, [id]);
   return <div className="deal-workspace" data-open={id !== undefined} data-full={full}>
-    <div className="deal-board">{children(open)}</div>
+    <div className="deal-board">{children(open, id)}</div>
     {id !== undefined && <aside className="deal-drawer" aria-label="Deal details" tabIndex={-1} ref={pane}
       onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
       <DealDetails key={id} id={id} guided={id === initialDeal} close={close} expand={full ? undefined : expand} />

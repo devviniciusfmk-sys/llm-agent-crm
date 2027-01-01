@@ -124,6 +124,7 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
         <span className="cx-move-label" aria-hidden="true">{label}</span>
         <span className="cx-move-dots" aria-hidden="true">···</span>
       </button>
+      {open && <div className="cx-dismiss-menu" aria-hidden="true" onClick={() => setOpen(false)} />}
       {open && (
         <ul popover="manual" className="cx-move-pop" id={`move-${deal.id}`} role="menu" ref={menu} aria-label={label}>
           {stages.map((stage) => (

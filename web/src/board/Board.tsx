@@ -9,6 +9,7 @@ import { money, timeShort } from "../lib/format";
 import { dateTime } from "../lib/display-format.js";
 import { stageName } from "../lib/i18n.js";
 import type { Conversation, Deal, StageColumn } from "../lib/types";
+import { NewDeal } from "../deals/NewDeal";
 import { MoveMenu } from "./MoveMenu";
 import { createBoardStore } from "./store.js";
 import { useDrag } from "./useDrag";
@@ -109,6 +110,7 @@ function OwnerMenu({ users, ownerId, onChoose }: {
         <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 0h6m-3-3v6" size={16} />
         <span>{current ? current.name : "All owners"}</span>
       </button>
+      {open && <div className="cx-dismiss-menu" aria-hidden="true" onClick={close} />}
       {open && (
         <div className="cx-menu cx-filter-menu" role="menu" aria-label="Owner">
           <button type="button" role="menuitemradio" aria-checked={ownerId == null} onClick={() => { onChoose(null); close(); }}>All owners</button>
@@ -145,6 +147,7 @@ function StagePick({ stage, stages, onPick }: {
         <Badge>{stage.deals.length}</Badge>
         <span aria-hidden="true">▾</span>
       </button>
+      {open && <div className="cx-dismiss-menu" aria-hidden="true" onClick={close} />}
       {open && (
         <div className="cx-menu cx-filter-menu" role="menu" aria-label="View stage">
           {stages.map((item, index) => (
@@ -164,8 +167,9 @@ function StagePick({ stage, stages, onPick }: {
   );
 }
 
-function PipelineCard({ deal, ownerName, age, message, task, dragging, pending, stages, onKeyDown, onPointerDown, onOpen, onMove, onMenu }: {
+function PipelineCard({ deal, selected, ownerName, age, message, task, dragging, pending, stages, onKeyDown, onPointerDown, onOpen, onMove, onMenu }: {
   deal: Deal;
+  selected: boolean;
   ownerName?: string;
   age: string;
   message?: string;
@@ -185,6 +189,7 @@ function PipelineCard({ deal, ownerName, age, message, task, dragging, pending, 
       data-deal-id={deal.id}
       data-dragging={dragging ? "" : undefined}
       data-busy={pending ? "" : undefined}
+      aria-current={selected ? "true" : undefined}
       aria-busy={pending}
       aria-keyshortcuts="Space Enter"
       tabIndex={0}
@@ -219,7 +224,7 @@ function PipelineCard({ deal, ownerName, age, message, task, dragging, pending, 
   );
 }
 
-export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (deal: Deal) => void; now?: number }) {
+export function Board({ api, selected, onOpenDeal, now }: { api: BoardApi; selected?: number; onOpenDeal?: (deal: Deal) => void; now?: number }) {
   const store = useMemo(() => createBoardStore(api, { stageNames: namesByKey() }), [api]);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [lift, setLift] = useState(idle);
@@ -228,6 +233,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const [attention, setAttention] = useState(false);
   const [view, setView] = useState<"board" | "list">("board");
   const [cursor, setCursor] = useState(0);
+  const initialDeal = useRef(selected);
   const [showWon, setShowWon] = useState(false);
   const [showLost, setShowLost] = useState(false);
   const [narrow, setNarrow] = useState(() => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches);
@@ -302,6 +308,14 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     window.addEventListener("pointerdown", cancel);
     return () => window.removeEventListener("pointerdown", cancel);
   }, [lift.mode]);
+
+  useEffect(() => {
+    if (!initialDeal.current || !state.stages.length) return;
+    const index = stagesForFilter(state.stages, "open").findIndex(stage =>
+      stage.deals.some(deal => deal.id === initialDeal.current));
+    initialDeal.current = undefined;
+    if (index >= 0) setCursor(index);
+  }, [state.stages]);
 
   const chatsById = useMemo(() => new Map((chats ?? []).map((chat) => [chat.id, chat])), [chats]);
   const preview = drag ?? (lift.mode === "lifted" ? lift : null);
@@ -381,6 +395,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
       <PipelineCard
         key={deal.id}
         deal={deal}
+        selected={deal.id === selected}
         ownerName={owner}
         age={ageLabel(deal.stage_entered_at, clock, narrow)}
         message={messageFor(deal)}
@@ -404,8 +419,8 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
         <Icon d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm9.5 2.5-4.3-4.3" size={16} />
         <input value={query} placeholder="Search deals" onChange={(event) => { setQuery(event.target.value); setCursor(0); }} />
       </label>
-      <OwnerMenu users={state.users} ownerId={ownerId} onChoose={(id) => { setOwnerId(id); setCursor(0); }} />
-      <button type="button" className="cx-filter" disabled={chats === null} aria-pressed={attention && chats !== null} onClick={() => { setAttention((value) => !value); setCursor(0); }}>
+      <OwnerMenu users={state.users} ownerId={ownerId} onChoose={setOwnerId} />
+      <button type="button" className="cx-filter" disabled={chats === null} aria-pressed={attention && chats !== null} onClick={() => setAttention(value => !value)}>
         Needs attention
       </button>
       <div className="cx-layout" role="group" aria-label="Layout">
@@ -455,6 +470,10 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     );
   }
 
+  const contacts = new Map([...state.stages.flatMap(stage => stage.deals), ...(chats ?? [])]
+    .map(({ contact }) => [contact.id, contact]));
+  const choices = [...contacts.values()].map(c => ({ id: c.id, name: c.name.trim() || c.phone || "Unnamed contact" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en-US"));
   const anyDeal = state.stages.some((stage) => stage.deals.length > 0);
   const visible = dealsIn(filtered);
   let note: ReactNode = null;
@@ -464,12 +483,15 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
 
   return (
     <div className="cx-pipeline" data-layout={view}>
-      <div className="cx-head">
-        <div>
-          <h1>Pipeline</h1>
-          <div className="cx-sub">{summary(filtered)}</div>
-        </div>
-      </div>
+      <header className="home-top cx-pipe-head">
+        <Icon d="M3 4h18v16H3zM10 4v16" size={16} />
+        <h1>Pipeline</h1>
+        <span>{summary(filtered)}</span>
+        {api.createDeal && <NewDeal contacts={choices} create={api.createDeal} onCreated={deal => {
+          void store.refresh();
+          onOpenDeal?.(deal);
+        }} />}
+      </header>
       {tools}
       {chatError && <Notice tone="warn" action={api.listConversations && <Button onClick={() => setChatRetry(n => n + 1)}>Retry</Button>}>
         Conversation data is unavailable. The Needs attention filter is paused.
@@ -514,18 +536,27 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
             </div>
           </div>
         ) : (
-          <div className="cx-pipe-list cx-scroll-hint">
-            {[...openStages, ...(showWon ? wonStages : []), ...(showLost ? lostStages : [])].map((stage) => (
-              <section key={stage.id} aria-labelledby={`list-${stage.id}`}>
-                <h2 id={`list-${stage.id}`}>{stageName(stage.key, stage.name)} <Badge>{stage.deals.length}</Badge>
-                  <span className="cx-col-total cx-num">{currencyTotals(stage.deals)}</span>
-                </h2>
-                <ol>
-                  {stage.deals.length === 0 && <li className="cx-empty">No deals here</li>}
-                  {stage.deals.map((deal) => renderCard(deal))}
-                </ol>
-              </section>
-            ))}
+          <div className="cx-pipe-list">
+            <table aria-label="Deals">
+              <thead><tr><th scope="col">Customer</th><th scope="col">Value</th><th scope="col">Next task</th>
+                <th scope="col">Owner</th><th scope="col">Stage</th></tr></thead>
+              <tbody>{[...openStages, ...(showWon ? wonStages : []), ...(showLost ? lostStages : [])].flatMap(stage =>
+                stage.deals.map(deal => {
+                  const task = taskLabel(deal.next_task_due_at, clock);
+                  const owner = deal.owner_id == null ? null : names.get(deal.owner_id);
+                  return <tr key={deal.id} aria-current={selected === deal.id ? "true" : undefined}
+                    onClick={() => onOpenDeal?.(deal)}>
+                    <th scope="row"><button type="button" data-deal-id={deal.id}>
+                      <Avatar name={deal.contact.name} /><span>{deal.contact.name}<small>{deal.title}</small></span>
+                    </button></th>
+                    <td className="cx-num">{money(deal.value_cents, deal.currency)}</td>
+                    <td><span className="cx-due" data-late={task?.late ? "" : undefined}>{task?.text ?? "No task"}</span></td>
+                    <td>{owner ?? "Unassigned"}</td>
+                    <td><span className="cx-stage-cell" data-stage={stage.key}>{stageName(stage.key, stage.name)}</span></td>
+                  </tr>;
+                })
+              )}</tbody>
+            </table>
           </div>
         )}
         {rails}

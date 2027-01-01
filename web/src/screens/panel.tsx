@@ -1,6 +1,7 @@
+import { NewDeal } from "../deals/NewDeal";
 import { crmHref } from "../nav.js";
 import { demo } from "../lib/runtime";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../components";
 import { Avatar, Icon } from "../components/identity";
 import { dealValue, homeApi, homeClock, readHome, type HomeData } from "../d3/panel.js";
@@ -25,7 +26,7 @@ const timeShort = (iso: string) => clock.format(new Date(iso));
 const dateTime = (iso: string) => stamp.format(new Date(iso));
 const icons = {
   home: "M3 4h18v16H3zM10 4v16", date: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18",
-  plus: "M12 4v16M4 12h16", arrow: "M4 12h15m-6-6 6 6-6 6", next: "m9 6 6 6-6 6",
+  arrow: "M4 12h15m-6-6 6 6-6 6", next: "m9 6 6 6-6 6",
   wallet: "M20 7H4V4h14v3M3 7h18v14H3zM21 12h-6v5h6",
   won: "M7 3h10v5c0 4-2 6-5 6S7 12 7 8zM7 5H3v2c0 3 2 5 5 5m9-7h4v2c0 3-2 5-5 5m-4 2v5m-5 2h10",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 6v6l4 2",
@@ -109,46 +110,6 @@ function Attention({ data, now }: { data: HomeData; now: number }) {
   </section>;
 }
 
-function NewDeal({ contacts, onCreated }: { contacts: HomeData["contacts"]; onCreated: (id: number) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const title = String(fields.get("title") ?? "").trim();
-    if (!title) { setError("Enter a deal title."); return; }
-    setSaving(true);
-    setError("");
-    let deal;
-    try {
-      deal = await api.createDeal({ title, contact_id: Number(fields.get("contact")),
-        value_cents: Math.round(Number(fields.get("value")) * 100) });
-    } catch {
-      setError("Could not create the deal. Check the details and try again.");
-      return;
-    } finally {
-      setSaving(false);
-    }
-    form.reset();
-    dialog.current?.close();
-    onCreated(deal.id);
-  }
-  return <><Button variant="primary" onClick={() => { setError(""); dialog.current?.showModal(); }}>
-    <Glyph name="plus" />New deal</Button>
-    <dialog ref={dialog} className="home-dialog" aria-labelledby="home-new-title" onCancel={(e) => { if (saving) e.preventDefault(); }}>
-      <form onSubmit={submit}><h2 id="home-new-title">New deal</h2>
-        <label>Contact<select required name="contact" defaultValue=""><option disabled value="">Select a contact</option>
-          {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label>Deal title<input name="title" required /></label><label>Deal value<input name="value" type="number" min="0" step="0.01" /></label>
-        {!contacts.length && <p>No contacts available.</p>}{error && <p role="alert">{error}</p>}
-        <footer><Button disabled={saving} onClick={() => dialog.current?.close()}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!contacts.length || saving}>{saving ? "Creating…" : "Create deal"}</Button></footer>
-      </form></dialog></>;
-}
-
 export default function PanelScreen() {
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState<"session" | "load" | null>(null);
@@ -183,7 +144,7 @@ export default function PanelScreen() {
   }, [request]);
   return <div className="home-screen">
     <header className="home-top"><Glyph name="home" /><h1>Home</h1><span><Glyph name="date" />{calendar.format(now)}</span>
-      {data && <NewDeal contacts={data.contacts} onCreated={(id) => { setCreated(id); setRequest((v) => v + 1); }} />}</header>
+      {data && <NewDeal contacts={data.contacts} create={api.createDeal} onCreated={(deal) => { setCreated(deal.id); setRequest((v) => v + 1); }} />}</header>
     <div className="home-content">{error ? <p role="alert" className="cx-notice">{error === "session"
       ? <>Your session ended. <a href={crmHref("/sign-in")}>Sign in</a></>
       : <>Could not load Home. <Button onClick={() => setRequest((v) => v + 1)}>Try again</Button></>}</p>

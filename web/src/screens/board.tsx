@@ -14,6 +14,6 @@ export default function BoardScreen() {
   // Deal 10 is Maya Brooks in the static sample.
   const initialDeal = siteDemo && routePath() === "/" ? 10 : undefined;
   return <DealWorkspace initialDeal={initialDeal}>
-    {open => <Board api={api} now={demo ? DEMO_NOW : undefined} onOpenDeal={open} />}
+    {(open, id) => <Board api={api} selected={id} now={demo ? DEMO_NOW : undefined} onOpenDeal={open} />}
   </DealWorkspace>;
 }
