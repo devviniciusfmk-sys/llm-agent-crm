@@ -4,38 +4,38 @@
 import { STEP_IDS } from "./check.js";
 
 const COPY = {
-  fiction: ["Dados fictícios", "Fictional data"],
-  recorded: ["Resposta gravada, sem IA", "Recorded reply, no AI"],
-  prev: ["Anterior", "Previous"],
-  next: ["Próximo", "Next"],
-  restart: ["Reiniciar", "Restart"],
-  empty: ["Sem conversa ainda.", "No conversation yet."],
-  noName: ["Sem nome", "No name"],
-  customer: ["Cliente", "Customer"],
-  agent: ["Agente", "Agent"],
-  user: ["Pessoa", "Person"],
-  excerpt: ["Trecho citado", "Cited excerpt"],
-  source: ["Fonte", "Source"],
-  sources: ["Fontes", "Sources"],
-  move_stage: ["Mudar etapa", "Move stage"],
-  set_value: ["Mudar valor", "Change value"],
-  set_owner: ["Mudar responsável", "Change owner"],
-  initial: ["Início", "Start"],
-  ready_message: ["Mensagem", "Message"],
-  sourced_reply: ["Resposta com fonte", "Sourced reply"],
-  suggestion: ["Sugestão", "Suggestion"],
-  approval: ["Aprovação", "Approval"],
-  stage_changed: ["Etapa alterada", "Stage changed"],
-  undo: ["Desfazer", "Undo"],
-  restartStep: ["Reinício", "Restart"],
-  board: ["Quadro", "Board"],
-  conversation: ["Conversas", "Conversations"],
-  approvals: ["Aprovações", "Approvals"],
-  simulator: ["Simulador de WhatsApp", "WhatsApp simulator"],
-  pending: ["1 para aprovar", "1 to approve"],
-  approved: ["Aprovado", "Approved"],
-  waiting: ["Pendente", "Pending"],
-  openFilter: ["Em aberto", "Open"],
+  fiction: "Fictional data",
+  recorded: "Recorded reply, no AI",
+  prev: "Previous",
+  next: "Next",
+  restart: "Restart",
+  empty: "No conversation yet.",
+  noName: "No name",
+  customer: "Customer",
+  agent: "Agent",
+  user: "Person",
+  excerpt: "Cited excerpt",
+  source: "Source",
+  sources: "Sources",
+  move_stage: "Move stage",
+  set_value: "Change value",
+  set_owner: "Change owner",
+  initial: "Start",
+  ready_message: "Message",
+  sourced_reply: "Sourced reply",
+  suggestion: "Suggestion",
+  approval: "Approval",
+  stage_changed: "Stage changed",
+  undo: "Undo",
+  restartStep: "Restart",
+  board: "Board",
+  conversation: "Conversations",
+  approvals: "Approvals",
+  simulator: "WhatsApp simulator",
+  pending: "1 to approve",
+  approved: "Approved",
+  waiting: "Pending",
+  openFilter: "Open",
 };
 
 const SCREEN = {
@@ -49,17 +49,16 @@ const SCREEN = {
   restart: "board",
 };
 
-function line(key, lang) {
-  const pair = COPY[key];
-  return lang === "en" ? pair[1] : pair[0];
+function line(key) {
+  return COPY[key];
 }
 
-export function formatMoney(cents, currency, lang) {
+export function formatMoney(cents, currency) {
   const value = Number(cents) / 100;
   try {
-    return new Intl.NumberFormat(lang === "en" ? "en" : "pt-BR", {
+    return new Intl.NumberFormat("en", {
       style: "currency",
-      currency: currency || "BRL",
+      currency: currency || "USD",
     }).format(value);
   } catch {
     return `${cents} ${currency || ""}`.trim();
@@ -83,8 +82,8 @@ export function dealSubtitle(title, stage) {
   return name || (show ? label : "");
 }
 
-function authorLabel(author, lang) {
-  if (author === "customer" || author === "agent" || author === "user") return line(author, lang);
+function authorLabel(author) {
+  if (author === "customer" || author === "agent" || author === "user") return line(author);
   return String(author ?? "");
 }
 
@@ -121,17 +120,7 @@ function fill(template, bits) {
   return template.replace(/\{(\w+)\}/g, (_, key) => bits[key] ?? "");
 }
 
-function changeCopy(stepId, lang, bits) {
-  const pt = {
-    initial: "{name} está em {stage}.",
-    ready_message: "Chegou a mensagem gravada.",
-    sourced_reply: bits.source ? "A resposta mostra a fonte {source}." : "A resposta gravada está na conversa.",
-    suggestion: "Há uma proposta pendente.",
-    approval: bits.before && bits.after ? "Aprovado: {before} → {after}." : "A proposta foi aprovada.",
-    stage_changed: "{name} foi para {stage}.",
-    undo: "{name} voltou para {stage}.",
-    restart: "A gravação voltou ao início.",
-  };
+function changeCopy(stepId, bits) {
   const en = {
     initial: "{name} is in {stage}.",
     ready_message: "The recorded message arrived.",
@@ -142,16 +131,16 @@ function changeCopy(stepId, lang, bits) {
     undo: "{name} is back in {stage}.",
     restart: "The recording is back at the start.",
   };
-  return fill(lang === "en" ? en[stepId] : pt[stepId], bits);
+  return fill(en[stepId], bits);
 }
 
 /**
  * @param {object} recording a recording checkRecording already accepted
  * @param {number} index
- * @param {"pt"|"en"} lang
+ * @param {string} [_lang] older callers still pass a language; the replay is English only
  * @param {(key: string, fallback?: string) => string} stageName
  */
-export function present(recording, index, lang, stageName) {
+export function present(recording, index, _lang, stageName) {
   const step = recording.steps[index];
   const previous = index > 0 ? recording.steps[index - 1] : null;
   const state = step?.state ?? {};
@@ -166,7 +155,7 @@ export function present(recording, index, lang, stageName) {
 
   const messages = (state.messages ?? []).map((message) => ({
     id: message.id,
-    author: authorLabel(message.author, lang),
+    author: authorLabel(message.author),
     kind: message.author,
     recorded: message.author === "agent",
     changed: !previousIds.has(message.id) || (step.id === "sourced_reply" && (message.sources ?? []).length > 0),
@@ -182,7 +171,7 @@ export function present(recording, index, lang, stageName) {
   const rawProposals = (state.proposals ?? []).length ? state.proposals : (step.id === "approval" ? previous?.state?.proposals ?? [] : []);
   const proposals = rawProposals.map((proposal) => ({
     id: proposal.id,
-    action: COPY[proposal.action] ? line(proposal.action, lang) : String(proposal.action ?? ""),
+    action: COPY[proposal.action] ? line(proposal.action) : String(proposal.action ?? ""),
     quote: proposal.evidence?.quote ?? "",
     body: proposal.evidence?.body ?? proposal.evidence?.quote ?? "",
     status: step.id === "approval" && !(state.proposals ?? []).length ? "approved" : (proposal.status ?? "pending"),
@@ -199,14 +188,14 @@ export function present(recording, index, lang, stageName) {
     name: stageName(item.key ?? "", item.name ?? ""),
     kind: item.kind ?? "open",
     count: (item.deals ?? []).length,
-    total: formatMoney(item.total_cents ?? 0, deal?.currency, lang),
+    total: formatMoney(item.total_cents ?? 0, deal?.currency),
     focus: deal ? item.id === deal.stage_id : false,
     deals: (item.deals ?? []).map((card) => ({
       id: card.id,
-      name: card.contact?.name?.trim() || line("noName", lang),
+      name: card.contact?.name?.trim() || line("noName"),
       initials: initials(card.contact?.name),
       title: card.title ?? "",
-      money: formatMoney(card.value_cents, card.currency || deal?.currency, lang),
+      money: formatMoney(card.value_cents, card.currency || deal?.currency),
       pending: Number(card.pending_proposals) > 0,
       changed: card.id === focusId && (step.id === "initial" || step.id === "restart" || step.id === "stage_changed" || card.stage_id !== previousStage),
     })).sort((left, right) => Number(right.changed) - Number(left.changed)),
@@ -218,7 +207,7 @@ export function present(recording, index, lang, stageName) {
     ?? "";
   const proposal = proposals[0] ?? null;
   const bits = {
-    name: name || line("noName", lang),
+    name: name || line("noName"),
     stage: stage ? stageName(stage.key ?? "", stage.name ?? "") : "",
     source: sourceTitle,
     before: proposal?.before ?? "",
@@ -226,44 +215,44 @@ export function present(recording, index, lang, stageName) {
   };
 
   return {
-    position: lang === "en" ? `${index + 1} of ${STEP_IDS.length}` : `${index + 1} de ${STEP_IDS.length}`,
-    title: line(step.id === "restart" ? "restartStep" : step.id, lang),
+    position: `${index + 1} of ${STEP_IDS.length}`,
+    title: line(step.id === "restart" ? "restartStep" : step.id),
     screen,
-    change: changeCopy(step.id, lang, bits),
-    fiction: line("fiction", lang),
-    recorded: line("recorded", lang),
-    empty: line("empty", lang),
-    excerpt: line("excerpt", lang),
-    source: line("source", lang),
-    sourcesLabel: line("sources", lang),
-    simulatorLabel: line("simulator", lang),
-    pendingLabel: line("pending", lang),
-    approvedLabel: line("approved", lang),
-    waitingLabel: line("waiting", lang),
-    openLabel: line("openFilter", lang),
+    change: changeCopy(step.id, bits),
+    fiction: line("fiction"),
+    recorded: line("recorded"),
+    empty: line("empty"),
+    excerpt: line("excerpt"),
+    source: line("source"),
+    sourcesLabel: line("sources"),
+    simulatorLabel: line("simulator"),
+    pendingLabel: line("pending"),
+    approvedLabel: line("approved"),
+    waitingLabel: line("waiting"),
+    openLabel: line("openFilter"),
     nav: ["board", "conversation", "approvals"].map((id) => ({
       id,
-      label: line(id, lang),
+      label: line(id),
       current: (id === "approvals" ? "approval" : id) === screen,
     })),
     controls: {
-      prev: { label: line("prev", lang), disabled: index === 0 },
-      next: { label: line("next", lang), disabled: index === STEP_IDS.length - 1 },
-      restart: { label: line("restart", lang), disabled: false },
+      prev: { label: line("prev"), disabled: index === 0 },
+      next: { label: line("next"), disabled: index === STEP_IDS.length - 1 },
+      restart: { label: line("restart"), disabled: false },
     },
     card: deal ? {
-      name: name || line("noName", lang),
+      name: name || line("noName"),
       initials: initials(name),
       phone: deal.contact?.phone ?? "",
       title: deal.title ?? "",
-      money: formatMoney(deal.value_cents, deal.currency, lang),
+      money: formatMoney(deal.value_cents, deal.currency),
       stage: stageName(stage?.key ?? "", stage?.name ?? ""),
     } : null,
     stages: shown,
     messages,
     proposals,
     simulator: screen === "conversation" && deal ? {
-      name: name || line("noName", lang),
+      name: name || line("noName"),
       phone: deal.contact?.phone ?? "",
       taps: messages.filter((message) => message.kind === "customer").map((message) => message.body),
     } : null,

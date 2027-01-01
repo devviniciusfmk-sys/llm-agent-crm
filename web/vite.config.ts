@@ -6,4 +6,12 @@ const api = "http://127.0.0.1:8000";
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { "/api": api, "/simulator": api } },
+  build: {
+    rollupOptions: {
+      input: {
+        app: "index.html",
+        crm: "crm/index.html",
+      },
+    },
+  },
 });

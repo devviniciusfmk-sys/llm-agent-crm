@@ -61,8 +61,9 @@ test("the second step can already show the recorded reply and its source", () =>
   assert.equal(view.card.stage, "stage:qualifying:Qualifying");
   assert.equal(view.card.money, formatMoney(100, "BRL", "pt"));
   assert.equal(view.card.title, "Gravado pela API");
-  assert.equal(view.recorded, "Resposta gravada, sem IA");
-  assert.equal(view.fiction, "Dados fictícios");
+  assert.equal(view.recorded, "Recorded reply, no AI");
+  assert.equal(view.fiction, "Fictional data");
+  assert.equal(view.position, present(file, 1, "en", stageName).position);
 });
 
 test("a placeholder stage is not printed beside the deal title", () => {
@@ -179,7 +180,7 @@ test("each step uses the app screen and the new message is the change", () => {
   assert.equal(ready.messages[1].changed, true);
   assert.equal(ready.messages[0].changed, true);
   assert.equal(ready.simulator.phone, "+5553900000001");
-  assert.equal(ready.nav.find((item) => item.current).label, "Conversas");
+  assert.equal(ready.nav.find((item) => item.current).label, "Conversations");
   const css = readFileSync(new URL("../src/replay/replay.css", import.meta.url), "utf8");
   assert.match(css, /cx-replay-board/);
   assert.match(css, /cx-replay-chat/);
@@ -187,24 +188,19 @@ test("each step uses the app screen and the new message is the change", () => {
   assert.match(css, /max-width:760px/);
 });
 
-test("the demo bar does not style column or conversation headers", () => {
+test("the static page opens the app and has no language switch", () => {
   const html = readFileSync(new URL("../crm/index.html", import.meta.url), "utf8");
   const entry = readFileSync(new URL("../crm/entry.js", import.meta.url), "utf8");
-  const style = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
-  assert.match(style, /\.crm-top\{/);
-  assert.match(style, /\.crm-lang button\{/);
-  assert.match(style, /flex-wrap:nowrap/);
-  assert.match(style, /height:64px/);
-  assert.match(style, /overflow:hidden/);
   const replayCss = readFileSync(new URL("../src/replay/replay.css", import.meta.url), "utf8");
+  assert.match(html, /lang="en"/);
+  assert.match(html, /src="\/src\/main\.tsx"/);
+  assert.equal(html.includes("data-lang"), false);
+  assert.equal(html.includes("crm-lang"), false);
+  assert.equal(html.includes(">PT<"), false);
+  assert.equal(html.includes(">EN<"), false);
+  assert.equal(entry.includes("data-lang"), false);
+  assert.equal(entry.includes("setLanguage"), false);
   assert.equal(replayCss.includes("100dvh - "), false);
-  assert.equal(/\bheader\s*\{/.test(style), false);
-  assert.equal(/nav button/.test(style), false);
-  assert.match(html, /class="crm-top"/);
-  assert.match(html, /class="crm-lang"/);
-  assert.match(html, /Resposta gravada, sem IA/);
-  assert.match(entry, /"Recorded reply, no AI"/);
-  assert.equal(entry.split('\"../src/').length, 3);
   const file = recording();
   file.provenance.test_fixture = true;
   assert.equal(checkPage(file).reason, "fixture");
