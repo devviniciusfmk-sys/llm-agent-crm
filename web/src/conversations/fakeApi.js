@@ -30,7 +30,7 @@ export function createFakeApi({ now = () => Date.now(), simulator = true, shared
       { id: 3, direction: 'in', author: 'customer', body: 'I want to talk to a person', status: 'received', sources: [], created_at: iso(now() - 4 * HOUR) },
     ],
     3: [
-      { id: 4, direction: 'in', author: 'customer', body: 'Pare de me enviar mensagens', status: 'received', sources: [], created_at: iso(now() - HOUR) },
+      { id: 4, direction: 'in', author: 'customer', body: 'Stop sending me messages', status: 'received', sources: [], created_at: iso(now() - HOUR) },
     ],
   };
 

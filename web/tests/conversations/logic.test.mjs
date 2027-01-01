@@ -41,8 +41,8 @@ test('window state and remaining text', () => {
 });
 
 test('mode action toggles take over and give back', () => {
-  assert.deepEqual(modeAction(conv({ mode: 'agent' })), { next: 'human', label: 'Assumir conversa' });
-  assert.deepEqual(modeAction(conv()), { next: 'agent', label: 'Devolver ao agente' });
+  assert.deepEqual(modeAction(conv({ mode: 'agent' })), { next: 'human', label: 'Take over conversation' });
+  assert.deepEqual(modeAction(conv()), { next: 'agent', label: 'Return to the agent' });
 });
 
 test('sort last message first, empty last', () => {
@@ -66,12 +66,12 @@ test('preview prefixes own messages and truncates', () => {
   const m = { direction: 'out', author: 'user', body: 'a'.repeat(100) };
   const p = preview(conv({ last_message: m }), 20);
   assert.equal(p.length, 20);
-  assert.ok(p.startsWith('Atendente: '));
-  assert.ok(preview(conv({ last_message: { ...m, author: 'agent' } })).startsWith('Agente: '));
+  assert.ok(p.startsWith('Teammate: '));
+  assert.ok(preview(conv({ last_message: { ...m, author: 'agent' } })).startsWith('Agent: '));
   const body = 'Minha conta vem perto de 450 reais.';
   const en = preview(conv({ last_message: { direction: 'out', author: 'agent', body } }), 60, () => 'Agent');
   assert.equal(en, `Agent: ${body}`);
-  assert.equal(preview(conv()), 'Sem mensagens');
+  assert.equal(preview(conv()), 'No messages');
 });
 
 test('merge messages dedupes and orders; cursor only for full pages', () => {
@@ -147,10 +147,10 @@ test('http client refetches on live events and after a reconnect', () => {
   assert.equal(closed, true);
 });
 
-test('a contact without name shows the phone, else Sem nome', () => {
+test('a contact without name shows the phone, else Unnamed contact', () => {
   assert.equal(contactName({ name: 'Ana', phone: '5551999' }), 'Ana');
   assert.equal(contactName({ name: '  ', phone: '5551999' }), '5551999');
-  assert.equal(contactName({ name: '', phone: null }), 'Sem nome');
+  assert.equal(contactName({ name: '', phone: null }), 'Unnamed contact');
 });
 
 test('the demo phone is formatted only for display', () => {

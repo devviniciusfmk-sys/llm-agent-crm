@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-import { stageName, text } from "../lib/i18n.js";
+import { stageName } from "../lib/i18n.js";
 import type { Deal } from "../lib/types";
 
 export function MoveMenu({ deal, stages, onMove, onInteract }: {
@@ -13,7 +13,7 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
-  const label = text("Mover para", "Move to");
+  const label = "Move to";
   const who = deal.contact.name;
 
   useLayoutEffect(() => {
@@ -115,7 +115,7 @@ export function MoveMenu({ deal, stages, onMove, onInteract }: {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `move-${deal.id}` : undefined}
-        aria-label={text(`Mover para, ${who}`, `Move to, ${who}`)}
+        aria-label={`Move to, ${who}`}
         onClick={() => {
           setOpen((value) => !value);
         }}

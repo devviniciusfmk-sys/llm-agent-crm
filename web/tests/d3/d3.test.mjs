@@ -58,7 +58,7 @@ test("history and errors are written in English", async () => {
   const names = lookup(await api.board());
   const { events } = await api.dealDetail(1);
   assert.deepEqual(describeEvent(events[1], names), {
-    title: "Stage changed", who: "Beto Rocha", detail: "Stage: New → Stage: Qualifying", approved: false,
+    title: "Stage changed", who: "Avery Reed", detail: "Stage: New → Stage: Qualifying", approved: false,
   });
   assert.equal(errorText({ code: "bad_credentials", status: 401 }), "Incorrect email or password.");
   assert.equal(errorText({ status: 500 }), "Unable to continue. Try again.");

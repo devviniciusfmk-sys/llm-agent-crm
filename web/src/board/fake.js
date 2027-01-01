@@ -9,8 +9,8 @@ const STAGES = [
   ["new", "New", "open"], ["qualifying", "Qualifying", "open"], ["proposal", "Proposal", "open"],
   ["negotiation", "Negotiation", "open"], ["won", "Won", "won"], ["lost", "Lost", "lost"],
 ];
-const NAMES = ["Marina Souza", "João Pereira", "Lúcia Farias", "Carlos Nunes", "Rita Lopes", "Paulo Dias", "Bruna Reis", "Nelson Prates"];
-const TITLES = ["Kit residencial 4 kWp", "Telhado comercial", "Sistema rural", "Ampliação de placas"];
+const NAMES = ["Maya Brooks", "Noah Walker", "Grace Kim", "Adrian Hayes", "Rachel Kimball", "Caleb Foster", "Leah Nguyen", "Miles Cooper"];
+const TITLES = ["Residential solar, 4 kWp", "Commercial rooftop", "Farm solar", "System expansion"];
 
 export function makeBoard(perStage = [3, 3, 2, 2, 1, 1]) {
   let id = 1;
@@ -19,7 +19,7 @@ export function makeBoard(perStage = [3, 3, 2, 2, 1, 1]) {
     deals: Array.from({ length: perStage[si] }, () => {
       const n = id++;
       return {
-        id: n, title: TITLES[n % TITLES.length], value_cents: 1500000 * (1 + (n % 5)), currency: "BRL",
+        id: n, title: TITLES[n % TITLES.length], value_cents: 1500000 * (1 + (n % 5)), currency: "USD",
         stage_id: si + 1, version: 1, stage_entered_at: NOW,
         contact: { id: n, name: NAMES[n % NAMES.length], phone: null, opted_out: false },
         owner_id: n % 3 === 0 ? null : 1 + (n % 2), conversation_id: n, pending_proposals: n % 4 === 0 ? 1 : 0,
@@ -28,7 +28,7 @@ export function makeBoard(perStage = [3, 3, 2, 2, 1, 1]) {
     }),
   }));
   stages.forEach((s) => { s.total_cents = s.deals.reduce((a, d) => a + d.value_cents, 0); });
-  return { stages, users: [{ id: 1, name: "Ana Lima", role: "manager" }, { id: 2, name: "Beto Rocha", role: "seller" }] };
+  return { stages, users: [{ id: 1, name: "Morgan Ellis", role: "manager" }, { id: 2, name: "Avery Reed", role: "seller" }] };
 }
 
 // The app uses the shared page session. Outside demo mode the historical factory

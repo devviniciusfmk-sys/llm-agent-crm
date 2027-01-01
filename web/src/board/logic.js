@@ -1,5 +1,4 @@
-// Board logic: no DOM, no network. The stage age reads the page language. Tested in web/tests.
-import { getLanguage } from "../lib/i18n.js";
+// Board logic: no DOM, no network. Tested in web/tests.
 export function findDeal(stages, dealId) {
   for (const s of stages) {
     const i = s.deals.findIndex((d) => d.id === dealId);
@@ -63,11 +62,10 @@ export function cardDeal(deal) {
 export function stageAge(enteredAt, now = Date.now()) {
   const h = Math.floor((now - new Date(enteredAt).getTime()) / 3.6e6);
   if (Number.isNaN(h)) return "";
-  const en = getLanguage() === "en";
-  if (h < 1) return en ? "in stage for less than 1 h" : "na etapa há menos de 1 h";
+  if (h < 1) return "in stage for less than 1 h";
   const amount = h < 24 ? h : Math.floor(h / 24);
   const unit = h < 24 ? "h" : "d";
-  return en ? `in stage for ${amount} ${unit}` : `na etapa há ${amount} ${unit}`;
+  return `in stage for ${amount} ${unit}`;
 }
 
 // Keyboard: Space lifts, arrows move, Space/Enter drop, Escape or Tab cancel.

@@ -1,4 +1,4 @@
-/* D3 additions to the D0 base: ficha, panel, login and tabs. */
+/* D3 additions to the D0 base: deal, home, login and tabs. */
 .d3-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);min-width:0;display:grid;gap:var(--s3);align-content:start;overflow-wrap:anywhere}
 .d3-panel h2{font-size:18px}
 .d3-panel p{margin:0}

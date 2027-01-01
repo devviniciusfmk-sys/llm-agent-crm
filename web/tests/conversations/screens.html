@@ -88,7 +88,7 @@ try {
   check('thread label names the contact', un.root.querySelector('.cx-thread').getAttribute('aria-label') === 'Conversa com 5551990000001');
 
   const d3 = createD3Api();
-  await d3.login('ana@soldopampa.demo', 'demo1234').catch(() => {});
+  await d3.login('morgan@demo.test', 'demo1234').catch(() => {});
   const blank = (deal) => ({ ...deal, contact: { ...deal.contact, name: '', phone: null } });
   const board = d3.board.bind(d3);
   d3.board = async () => { const b = await board(); return { ...b, stages: b.stages.map((s) => ({ ...s, deals: s.deals.map(blank) })) }; };

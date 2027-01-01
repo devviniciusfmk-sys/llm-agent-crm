@@ -14,10 +14,6 @@ export function getLanguage() {
 // Older clients still call this when restoring a saved preference.
 export function setLanguage() {}
 
-export function text(_pt, en) {
-  return en;
-}
-
 export function stageName(key, fallback) {
   return Object.hasOwn(STAGES, key) ? STAGES[key] : String(fallback ?? "");
 }

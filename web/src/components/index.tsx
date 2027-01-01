@@ -1,7 +1,7 @@
 import { Fragment, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Deal, Message, Proposal, StageColumn } from "../lib/types";
 import { dueLabel, isLate, money, timeShort } from "../lib/format";
-import { stageName, text } from "../lib/i18n.js";
+import { stageName } from "../lib/i18n.js";
 import { Avatar, Icon } from "./identity";
 
 export { Avatar, Brand } from "./identity";
@@ -64,10 +64,10 @@ export function DealCard({
       <div className="cx-deal-foot">
         <span className="cx-due" data-late={late ? "" : undefined}>{dueLabel(deal.next_task_due_at)}</span>
         {deal.pending_proposals > 0 && (
-          <Badge tone="agent">{text(`${deal.pending_proposals} para aprovar`, `${deal.pending_proposals} to approve`)}</Badge>
+          <Badge tone="agent">{`${deal.pending_proposals} to approve`}</Badge>
         )}
         {ownerName ? <span className="cx-card-owner"><span aria-hidden="true"><Avatar name={ownerName} /></span>{ownerName}</span>
-          : <Badge>{text("Sem responsável", "Unassigned")}</Badge>}
+          : <Badge>Unassigned</Badge>}
       </div>
     </li>
   );
@@ -82,7 +82,7 @@ export function Column({ stage, renderDeal }: { stage: StageColumn; renderDeal?:
         <span className="cx-col-total cx-num">{money(stage.total_cents)}</span>
       </header>
       <ol>
-        {stage.deals.length === 0 && <li className="cx-empty">{text("Nenhum negócio aqui", "No deals here")}</li>}
+        {stage.deals.length === 0 && <li className="cx-empty">No deals here</li>}
         {stage.deals.map((d) => <Fragment key={d.id}>{renderDeal ? renderDeal(d) : <DealCard deal={d} />}</Fragment>)}
       </ol>
     </section>
@@ -95,7 +95,7 @@ function SourceSeal({ sources }: { sources: Message["sources"] }) {
   return (
     <div className="cx-sources">
       <button type="button" className="cx-source-seal" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {text("Fontes", "Sources")}{title ? ` · ${title}` : ""}
+        Sources{title ? ` · ${title}` : ""}
       </button>
       {open && sources.map((s) => <q key={s.chunk_id}>{s.quote}</q>)}
     </div>
@@ -105,10 +105,10 @@ function SourceSeal({ sources }: { sources: Message["sources"] }) {
 export function Bubble({ m }: { m: Message }) {
   return (
     <div className="cx-bubble" data-author={m.author} data-status={m.status}>
-      {m.author === "agent" && <Badge tone="agent">{text("Agente", "Agent")}</Badge>}
+      {m.author === "agent" && <Badge tone="agent">Agent</Badge>}
       <div>{m.body}</div>
       {m.sources.length > 0 && <SourceSeal sources={m.sources} />}
-      {m.status === "failed" && <span className="cx-bubble-error" role="alert">{text("Não enviada", "Not sent")}</span>}
+      {m.status === "failed" && <span className="cx-bubble-error" role="alert">Not sent</span>}
       <time dateTime={m.created_at}>{timeShort(m.created_at)}</time>
     </div>
   );
@@ -119,16 +119,16 @@ export function Proof({ quote, body }: { quote: string; body: string }) {
   const i = quote ? body.indexOf(quote) : -1;
   return (
     <blockquote className="cx-proof">
-      <footer>{text("Trecho da mensagem do cliente", "Excerpt from the customer's message")}</footer>
+      <footer>Excerpt from the customer's message</footer>
       {i < 0 ? body : <>{body.slice(0, i)}<mark>{quote}</mark>{body.slice(i + quote.length)}</>}
     </blockquote>
   );
 }
 
 const PROPOSAL_STATE = {
-  approved: ["Aprovada", "Approved", "ok"],
-  rejected: ["Recusada", "Rejected", "risk"],
-  expired: ["Expirada: o negócio mudou", "Expired: the deal changed", ""],
+  approved: ["Approved", "ok"],
+  rejected: ["Rejected", "risk"],
+  expired: ["Expired: the deal changed", ""],
 } as const;
 
 /** `onUndo` is for an approved proposal whose event can still be undone (`can_undo`). */
@@ -138,26 +138,26 @@ export function ProposalCard({ p, describe, onApprove, onReject, onUndo }: {
 }) {
   const done = p.status === "pending" ? undefined : PROPOSAL_STATE[p.status as keyof typeof PROPOSAL_STATE];
   return (
-    <article className="cx-proposal" data-status={p.status} aria-label={text(`Proposta para ${p.deal.contact.name}`, `Proposal for ${p.deal.contact.name}`)}>
+    <article className="cx-proposal" data-status={p.status} aria-label={`Proposal for ${p.deal.contact.name}`}>
       <h3>
         {p.deal.contact.name}{" "}
-        {done ? <Badge tone={done[2] === "ok" || done[2] === "risk" ? done[2] : undefined}>{text(done[0], done[1])}</Badge> : <Badge tone="agent">{text("Agente sugere", "Agent suggests")}</Badge>}
+        {done ? <Badge tone={done[1] === "ok" || done[1] === "risk" ? done[1] : undefined}>{done[0]}</Badge> : <Badge tone="agent">Agent suggests</Badge>}
       </h3>
       <div className="cx-diff"><div>{describe(p.before)}</div><span aria-hidden="true">→</span><div>{describe(p.after)}</div></div>
       <Proof quote={p.evidence.quote} body={p.evidence.body} />
       {p.status === "pending" && (
         <div className="cx-actions">
-          <Button variant="danger" onClick={onReject}>{text("Recusar", "Reject")}</Button>
-          <Button variant="primary" onClick={onApprove}>{text("Aprovar", "Approve")}</Button>
+          <Button variant="danger" onClick={onReject}>Reject</Button>
+          <Button variant="primary" onClick={onApprove}>Approve</Button>
         </div>
       )}
-      {p.status === "approved" && onUndo && <div className="cx-actions"><Button onClick={onUndo}>{text("Desfazer", "Undo")}</Button></div>}
+      {p.status === "approved" && onUndo && <div className="cx-actions"><Button onClick={onUndo}>Undo</Button></div>}
     </article>
   );
 }
 
 export function Skeleton({ label }: { label?: string }) {
-  const name = label ?? text("Carregando", "Loading");
+  const name = label ?? "Loading";
   return <span className="cx-skeleton" role="status" aria-label={name} />;
 }
 

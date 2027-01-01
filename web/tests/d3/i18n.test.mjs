@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLanguage, initLanguage, setLanguage, stageName, text } from "../../src/lib/i18n.js";
+import { getLanguage, initLanguage, setLanguage, stageName } from "../../src/lib/i18n.js";
 import { quoteForEvent } from "../../src/d3/logic.js";
 import { checkRecording, STEP_IDS } from "../../crm/check.js";
 
 test("the app stays in English after an old client requests Portuguese", () => {
   setLanguage("pt");
   assert.equal(getLanguage(), "en");
-  assert.equal(text("Quadro", "Board"), "Board");
+  assert.equal(stageName("new", "Novo"), "New");
   assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
   setLanguage("en");
   assert.equal(getLanguage(), "en");
-  assert.equal(text("Quadro", "Board"), "Board");
+  assert.equal(stageName("new", "Novo"), "New");
   assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
   assert.equal(stageName("other", "Etapa"), "Etapa");
   setLanguage("pt");
@@ -36,7 +36,7 @@ test("the app opens in English regardless of browser or saved language", () => {
     useNavigator(["en-US"]);
     initLanguage();
     assert.equal(getLanguage(), "en");
-    assert.equal(text("Quadro", "Board"), "Board");
+    assert.equal(stageName("new", "Novo"), "New");
     assert.equal(memory.has("crm-language-chosen"), false);
     useNavigator(["pt-BR"]);
     initLanguage();

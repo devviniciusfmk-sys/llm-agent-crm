@@ -3,7 +3,7 @@
 - Screens (D1 convention): `src/screens/{deal,approvals,panel,login}.tsx` on `/ficha?id=`, `/aprovacoes`, `/painel`, `/entrar`.
   `conversations.tsx` mounts the D2 screen on `/conversas`.
 - The screens are plain DOM views in `src/d3/`, tested in a browser without a build. The `.tsx` files only mount them.
-- `VITE_FAKE_API=1` uses `src/d3/fake.js` (DEMO; `ana@soldopampa.demo`, any non-empty password).
+- `VITE_FAKE_API=1` uses `src/d3/fake.js` (DEMO; `morgan@demo.test`, any non-empty password).
 - Tests: `node --test web/tests/d3/*.test.mjs` (Node is not installed on this server). Not compiled.
 
 For the integrator

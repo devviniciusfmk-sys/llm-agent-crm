@@ -161,7 +161,7 @@ test("api: stream refetches on events and reconnect only", async () => {
 test("signed-out button opens the login screen's own route", async () => {
   const read = async (path) => (await fetch(path)).text();
   const route = (await read("../src/screens/login.tsx")).match(/route = \{ path: "([^"]+)"/)[1];
-  eq((await read("../src/board/Board.tsx")).match(/href="([^"]+)">Sign in</)[1], route);
+  eq((await read("../src/board/Board.tsx")).match(/href=\{crmHref\("([^"]+)"\)\}>Sign in</)[1], route);
 });
 test("contact without name shows the phone or Unnamed contact, also after a move", async () => {
   const board = makeBoard();

@@ -1,7 +1,7 @@
 // Static walkthrough. The page passes the recording in.
 // This file does not fetch, does not collect a secret, and does not send a change.
 
-import { getLanguage, stageName, text } from "../lib/i18n.js";
+import { getLanguage, stageName } from "../lib/i18n.js";
 import { checkRecording } from "./check.js";
 import { dealSubtitle, keyStep, present } from "./view.js";
 import "./replay.css";
@@ -40,7 +40,7 @@ function button(label, name, disabled, onClick) {
 function paintRefusal(root) {
   const note = el("p", "cx-replay-refuse");
   note.setAttribute("role", "alert");
-  note.textContent = text("Esta gravação não pode ser exibida.", "This recording cannot be shown.");
+  note.textContent = "This recording cannot be shown.";
   root.append(note);
 }
 

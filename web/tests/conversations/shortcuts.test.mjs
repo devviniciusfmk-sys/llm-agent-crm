@@ -1,3 +1,4 @@
+import { createDemoApi, DEMO_NOW } from '../../src/demo/api.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeApi } from '../../src/conversations/fakeApi.js';
@@ -187,21 +188,23 @@ test('a long shortcut keeps the full line and the approval bar uses that convers
 
 test('English conversations show the recording notice, author, original messages and mode action', async () => {
   const { root, textOf } = makeDoc();
-  const api = createFakeApi();
-  const screen = await mountConversations(root, api, { simulator: true, recordedReplies: true });
+  const api = createDemoApi();
+  const chat = (await api.listConversations()).find(c => c.contact.name === 'Grace Kim');
+  assert.ok(chat);
+  const screen = await mountConversations(root, api, { simulator: true, recordedReplies: true, now: () => DEMO_NOW });
   assert.equal(textOf(root.querySelector('[data-key="recorded"]')), 'Recorded reply, no AI');
-  const row = textOf(root.querySelector('[data-key="conv-1"]'));
+  const row = textOf(root.querySelector(`[data-key="conv-${chat.id}"]`));
   assert.equal(row.includes('Agent: '), true);
   assert.equal(row.includes('Agente: '), false);
-  assert.equal(row.includes('The panels have a 12-year warranty against manufacturing defects.'), true);
-  await screen.select(1);
+  assert.equal(row.includes('Could you share a recent bill?'), true);
+  await screen.select(chat.id);
   const bodies = [];
   const walk = (n) => {
     if (String(n.className || '').split(/\s+/).includes('cx-bubble')) bodies.push(textOf(n));
     for (const kid of n.kids || []) walk(kid);
   };
   walk(root);
-  assert.equal(bodies.join('\n').includes('Hi, how many years does the panel warranty cover?'), true);
+  assert.equal(bodies.join('\n').includes('What do you need to size a system for my home?'), true);
   assert.equal(textOf(root.querySelector('[data-key="mode"]')), 'Take over conversation');
   screen.destroy();
 });

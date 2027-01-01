@@ -1,6 +1,5 @@
 import { crmHref } from "../nav.js";
 // Small DOM helpers and the load / error / signed-out cycle shared by the D3 screens.
-import { text } from "../lib/i18n.js";
 import { errorText } from "./logic.js";
 
 export function h(tag, attrs = {}, ...children) {
@@ -60,11 +59,11 @@ export function screen(root, { title, api, load, draw }) {
     const heading = typeof title === "function" ? title() : title;
     let body;
     if (state.status === "loading") {
-      body = [head(heading), h("span", { class: "cx-skeleton", role: "status", "aria-label": text("Carregando", "Loading") })];
+      body = [head(heading), h("span", { class: "cx-skeleton", role: "status", "aria-label": "Loading" })];
     } else if (state.status === "signed-out") {
-      body = [head(heading), notice(text("Sua sessão terminou.", "Your session ended."), "warn", h("a", { class: "cx-btn", href: crmHref("/sign-in") }, text("Entrar", "Sign in")))];
+      body = [head(heading), notice("Your session ended.", "warn", h("a", { class: "cx-btn", href: crmHref("/sign-in") }, "Sign in"))];
     } else if (state.status === "error") {
-      body = [head(heading), notice(state.alert, "risk", button(text("Tentar de novo", "Try again"), { onclick: retry }))];
+      body = [head(heading), notice(state.alert, "risk", button("Try again", { onclick: retry }))];
     } else {
       body = [
         ...draw(state, actions),
