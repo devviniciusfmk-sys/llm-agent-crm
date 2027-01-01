@@ -41,8 +41,8 @@ function useSidebarData(api: ShellApi) {
     api.session().then(({ user }) => {
       if (!active || !user) return;
       setUser(user);
-      unsubscribe = api.subscribe(refresh);
       void refresh();
+      unsubscribe = api.subscribe(refresh);
     }).catch(() => {});
     return () => { active = false; unsubscribe?.(); };
   }, [api]);

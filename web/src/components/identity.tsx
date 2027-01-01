@@ -53,4 +53,3 @@ export function Avatar({ name, agent }: { name: string; agent?: boolean }) {
     </span>
   );
 }
-

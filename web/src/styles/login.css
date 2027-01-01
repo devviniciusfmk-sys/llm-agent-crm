@@ -37,3 +37,4 @@
 .cx-login-user { display: grid; gap: 4px; }
 .cx-login-user span { color: var(--ink-2); }
 .cx-login-card .cx-btn { text-decoration: none; }
+.cx-login-card a.cx-btn[data-variant="primary"] { color: var(--on-amber); }
