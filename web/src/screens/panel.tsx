@@ -2,17 +2,26 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { Button } from "../components";
 import { Avatar, Icon } from "../components/identity";
 import { dealValue, homeApi, homeClock, readHome, type HomeData } from "../d3/panel.js";
-import { dateTime, timeShort } from "../lib/display-format.js";
 import { stageName } from "../lib/i18n.js";
 import "../d3/home.css";
 
 export const route = { path: "/painel", current: "home" as const };
 const demo = import.meta.env.VITE_FAKE_API === "1";
 const api = homeApi(demo);
+// Same zone as the sample clock. The shared formatter is unchanged.
+const zone = "America/Chicago";
 const calendar = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric",
+  timeZone: zone, weekday: "long", month: "long", day: "numeric",
 });
-const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", dateStyle: "medium" });
+const day = new Intl.DateTimeFormat("en-US", { timeZone: zone, dateStyle: "medium" });
+const clock = new Intl.DateTimeFormat("en-US", {
+  timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true,
+});
+const stamp = new Intl.DateTimeFormat("en-US", {
+  timeZone: zone, month: "2-digit", day: "2-digit", hour: "numeric", minute: "2-digit", hour12: true,
+});
+const timeShort = (iso: string) => clock.format(new Date(iso));
+const dateTime = (iso: string) => stamp.format(new Date(iso));
 const icons = {
   home: "M3 4h18v16H3zM10 4v16", date: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18",
   plus: "M12 4v16M4 12h16", arrow: "M4 12h15m-6-6 6 6-6 6", next: "m9 6 6 6-6 6",
