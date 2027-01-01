@@ -1,5 +1,8 @@
 // In-memory fake of the board API, shaped like contracts/openapi.yaml. DEMO data only.
-import { ApiError } from "./api.js";
+import { ApiError, getDemoApi } from "../demo/api.js";
+import { createLocalApi } from "../demo/engine.js";
+
+export { getDemoApi };
 
 const NOW = "2026-12-29T12:00:00Z";
 const STAGES = [
@@ -28,44 +31,40 @@ export function makeBoard(perStage = [3, 3, 2, 2, 1, 1]) {
   return { stages, users: [{ id: 1, name: "Ana Lima", role: "manager" }, { id: 2, name: "Beto Rocha", role: "seller" }] };
 }
 
-export function createFakeApi({ board = makeBoard(), delay = 0 } = {}) {
+// The app uses the shared page session. Outside demo mode the historical factory
+// remains an isolated board fixture, with its failure and latency controls.
+export function createFakeApi(options = {}) {
+  if (options.shared || import.meta.env?.VITE_FAKE_API === "1") return getDemoApi();
+  const { board = makeBoard(), delay = 0 } = options;
   const state = structuredClone(board);
-  const wait = () => new Promise((r) => setTimeout(r, delay));
-  const watchers = new Set();
+  const deals = state.stages.flatMap((s) => s.deals.map((d, i) =>
+    Object.assign(d, { position: i, archived: false })));
+  const local = createLocalApi({ users: state.users, stages: state.stages.map(({ deals, total_cents, ...s }) => s),
+    deals, tasks: [], events: [], proposals: [], conversations: [] }, { now: Date.now, language: "en" });
+  const listeners = new Set();
   const api = {
-    calls: [],
-    loads: 0,
-    state,
-    /** "board" or "move": the next such call fails with 500. */
-    failNext: null,
-    emit() { watchers.forEach((f) => f()); },
-    subscribe(f) { watchers.add(f); return () => watchers.delete(f); },
+    state, calls: [], loads: 0, failNext: null,
+    emit() { listeners.forEach((notify) => notify()); },
+    subscribe(notify) { listeners.add(notify); return () => listeners.delete(notify); },
     async board() {
       api.loads++;
-      await wait();
-      if (api.failNext === "board") { api.failNext = null; throw new ApiError(500, "error"); }
-      return structuredClone(state);
+      await enter("board");
+      return local.board();
     },
     async moveDeal(id, body) {
       api.calls.push({ id, body });
-      await wait();
-      if (api.failNext === "move") { api.failNext = null; throw new ApiError(500, "error"); }
-      let from, deal;
-      for (const s of state.stages) { const d = s.deals.find((x) => x.id === id); if (d) { from = s; deal = d; } }
-      if (!deal) throw new ApiError(404, "not_found");
-      if (body.version !== deal.version) throw new ApiError(409, "stale_version", "stale", structuredClone(deal));
-      const to = state.stages.find((s) => s.id === body.stage_id);
-      from.deals = from.deals.filter((d) => d.id !== id);
-      let at = to.deals.length;
-      if (body.below_id != null) at = to.deals.findIndex((d) => d.id === body.below_id);
-      else if (body.above_id != null) at = to.deals.findIndex((d) => d.id === body.above_id) + 1;
-      if (from !== to) deal.stage_entered_at = new Date().toISOString();
-      deal.stage_id = to.id;
-      deal.version += 1;
-      to.deals.splice(at, 0, deal);
-      for (const s of [from, to]) s.total_cents = s.deals.reduce((a, d) => a + d.value_cents, 0);
-      return structuredClone(deal);
+      await enter("move");
+      const deal = await local.moveDeal(id, body);
+      for (const stage of state.stages) {
+        stage.deals = deals.filter((d) => d.stage_id === stage.id).sort((a, b) => a.position - b.position);
+        stage.total_cents = stage.deals.reduce((sum, d) => sum + d.value_cents, 0);
+      }
+      return deal;
     },
   };
+  async function enter(method) {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    if (api.failNext === method) { api.failNext = null; throw new ApiError(500, "error"); }
+  }
   return api;
 }

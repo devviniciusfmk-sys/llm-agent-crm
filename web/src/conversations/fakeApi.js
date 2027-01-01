@@ -1,19 +1,14 @@
-// In-memory fake of the conversation endpoints of contracts/openapi.yaml.
-// Used until block C is merged. Same error codes as the contract. Fictional data (Sol do Pampa, DEMO).
+import { getDemoApi } from "../demo/api.js";
+import { createLocalApi } from "../demo/engine.js";
 
-export class ApiError extends Error {
-  constructor(status, code, message = code) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+export { ApiError } from "../demo/api.js";
+export { getDemoApi };
 
 const HOUR = 3600 * 1000;
 
-export function createFakeApi({ now = () => Date.now(), simulator = true } = {}) {
-  let nextConv = 4;
-  let nextMsg = 100;
+export function createFakeApi({ now = () => Date.now(), simulator = true, shared = false } = {}) {
+  if (shared || import.meta.env?.VITE_FAKE_API === "1") return getDemoApi();
+  // Isolated messaging scenario retains the open, closed and opted-out cases.
   const iso = (t) => new Date(t).toISOString();
 
   const contacts = {
@@ -39,60 +34,11 @@ export function createFakeApi({ now = () => Date.now(), simulator = true } = {})
     ],
   };
 
-  const lastOf = (id) => messages[id].at(-1) ?? null;
-  const view = (id) => ({ ...conversations[id], last_message: lastOf(id) });
-  const get = (id) => {
-    if (!conversations[id]) throw new ApiError(404, 'not_found');
-    return conversations[id];
+  const state = {
+    users: [{ id: 2, name: "Ana Lima", role: "manager" }], stages: [], deals: [], events: [], tasks: [], proposals: [],
+    conversations: Object.values(conversations).map((c) => ({ ...c, messages: messages[c.id] })),
   };
-  const push = (id, m) => {
-    const msg = { id: nextMsg++, sources: [], created_at: iso(now()), ...m };
-    messages[id].push(msg);
-    return msg;
-  };
-
-  return {
-    async listConversations() {
-      return Object.keys(conversations)
-        .map((id) => view(Number(id)))
-        .sort((a, b) => Date.parse(b.last_message?.created_at ?? 0) - Date.parse(a.last_message?.created_at ?? 0));
-    },
-    async listMessages(id, { before } = {}) {
-      get(id);
-      const all = messages[id].filter((m) => before == null || m.id < before);
-      return all.slice(-50);
-    },
-    async sendMessage(id, { body }) {
-      const c = get(id);
-      if (c.contact.opted_out) throw new ApiError(409, 'opted_out');
-      if (c.mode !== 'human') throw new ApiError(409, 'agent_mode');
-      if (Date.parse(c.window_open_until) <= now()) throw new ApiError(409, 'window_closed');
-      return push(id, { direction: 'out', author: 'user', body, status: 'queued' });
-    },
-    async setMode(id, { mode }) {
-      const c = get(id);
-      c.mode = mode;
-      c.assignee_id = mode === 'human' ? 2 : null;
-      return view(id);
-    },
-    // POST /simulator/messages (only when SIMULATOR=1)
-    async simulateMessage({ phone, wa_user_id, name, body }) {
-      if (!simulator) throw new ApiError(404, 'not_found');
-      if (!body || (!phone && !wa_user_id)) throw new ApiError(422, 'invalid');
-      const norm = phone ? String(phone).replace(/^\+/, '') : null;
-      let c = Object.values(conversations).find((x) => x.contact.phone === norm);
-      if (!c) {
-        const id = nextConv++;
-        const contact = { id: id + 10, name: name ?? norm ?? wa_user_id, phone: norm, opted_out: false };
-        c = conversations[id] = { id, contact, mode: 'agent', assignee_id: null, window_open_until: null };
-        messages[id] = [];
-      }
-      c.window_open_until = iso(now() + 24 * HOUR);
-      push(c.id, { direction: 'in', author: 'customer', body, status: 'received' });
-      if (c.mode === 'agent' && !c.contact.opted_out) {
-        push(c.id, { direction: 'out', author: 'agent', body: 'Recebi sua mensagem (resposta de demonstração).', status: 'sent' });
-      }
-      return { accepted: true, conversation_id: c.id };
-    },
-  };
+  const local = createLocalApi(state, { now, language: "pt", simulator });
+  return Object.fromEntries(["listConversations", "listMessages", "sendMessage", "setMode", "simulateMessage"]
+    .map((name) => [name, local[name]]));
 }
