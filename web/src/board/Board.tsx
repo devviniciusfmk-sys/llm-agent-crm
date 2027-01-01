@@ -23,15 +23,20 @@ function namesByKey(): Record<string, string> {
   return names;
 }
 
-function dayKey(ms: number): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+const calendar = new Intl.DateTimeFormat("en-US", {
+  timeZone: ZONE, year: "numeric", month: "numeric", day: "numeric",
+});
+
+function civilDay(ms: number) {
+  const fields = Object.fromEntries(calendar.formatToParts(ms).map(part => [part.type, part.value]));
+  return Date.UTC(Number(fields.year), Number(fields.month) - 1, Number(fields.day)) / 86400000;
 }
 
 function ageLabel(iso: string, now: number, narrow: boolean): string {
   const at = Date.parse(iso);
   if (Number.isNaN(at) || at > now) return "";
-  if (dayKey(at) === dayKey(now)) return narrow ? "Today in stage" : "Today";
-  const days = Math.max(1, Math.floor((now - at) / 86400000));
+  const days = civilDay(now) - civilDay(at);
+  if (days === 0) return narrow ? "Today in stage" : "Today";
   return narrow ? `${days}d in stage` : `${days}d`;
 }
 
@@ -41,10 +46,10 @@ function taskLabel(iso: string | null, now: number): { late: boolean; text: stri
   if (Number.isNaN(at)) return null;
   const late = at < now;
   const clock = timeShort(iso);
-  const key = dayKey(at);
-  if (late) return { late: true, text: key === dayKey(now) || key === dayKey(now - 86400000) ? `Overdue ${clock}` : `Overdue ${dateTime(iso)}` };
-  if (key === dayKey(now)) return { late: false, text: `Today ${clock}` };
-  if (key === dayKey(now + 86400000)) return { late: false, text: `Tomorrow ${clock}` };
+  const offset = civilDay(at) - civilDay(now);
+  if (late) return { late: true, text: offset >= -1 ? `Overdue ${clock}` : `Overdue ${dateTime(iso)}` };
+  if (offset === 0) return { late: false, text: `Today ${clock}` };
+  if (offset === 1) return { late: false, text: `Tomorrow ${clock}` };
   return { late: false, text: dateTime(iso) };
 }
 
@@ -52,11 +57,21 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
 }
 
+function currencyTotals(deals: Deal[]): string {
+  if (!deals.length) return money(0, "USD");
+  const totals = new Map<string, number>();
+  for (const deal of deals) {
+    const currency = deal.currency.toUpperCase();
+    totals.set(currency, (totals.get(currency) ?? 0) + deal.value_cents);
+  }
+  return [...totals].sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, cents]) => money(cents, currency)).join(" · ");
+}
+
 function summary(stages: StageColumn[]): string {
   const open = stagesForFilter(stages, "open").flatMap((stage) => stage.deals);
-  const cents = open.reduce((sum, deal) => sum + deal.value_cents, 0);
   const deals = open.length === 1 ? "1 open deal" : `${open.length} open deals`;
-  return `${deals} · ${money(cents, open[0]?.currency ?? "USD")}`;
+  return `${deals} · ${currencyTotals(open)}`;
 }
 
 function useMenu(open: boolean, onClose: () => void) {
@@ -217,6 +232,8 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const [showLost, setShowLost] = useState(false);
   const [narrow, setNarrow] = useState(() => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches);
   const [chats, setChats] = useState<Conversation[] | null>(null);
+  const [chatError, setChatError] = useState(false);
+  const [chatRetry, setChatRetry] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<number | null>(null);
   const { drag, onPointerDown, wasDragged } = useDrag(root, state.stages,
@@ -224,24 +241,35 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const clock = now ?? Date.now();
 
   useEffect(() => {
-    let cancel = false;
-    const pullChats = () => {
-      if (!api.listConversations) return;
-      void api.listConversations().then((rows) => {
-        if (!cancel) setChats(rows);
-      }).catch(() => {});
-    };
     void store.refresh();
-    pullChats();
+  }, [api, store]);
+
+  useEffect(() => {
+    let sequence = 0;
+    const pullChats = async () => {
+      if (!api.listConversations) return;
+      const request = ++sequence;
+      try {
+        const rows = await api.listConversations();
+        if (request !== sequence) return;
+        setChats(rows);
+        setChatError(false);
+      } catch {
+        if (request !== sequence) return;
+        setChats(null);
+        setAttention(false);
+        setChatError(true);
+      }
+    };
+    setChats(null);
+    setChatError(!api.listConversations);
+    void pullChats();
     const stop = api.subscribe(() => {
       void store.refresh();
-      pullChats();
+      void pullChats();
     });
-    return () => {
-      cancel = true;
-      stop();
-    };
-  }, [api, store]);
+    return () => { ++sequence; stop(); };
+  }, [api, store, chatRetry]);
 
   useEffect(() => {
     const media = matchMedia("(max-width: 760px)");
@@ -268,7 +296,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const chatsById = useMemo(() => new Map((chats ?? []).map((chat) => [chat.id, chat])), [chats]);
   const preview = drag ?? (lift.mode === "lifted" ? lift : null);
   const shown = preview ? applyMove(state.stages, preview.dealId, preview.stageId, preview.index) : state.stages;
-  const filtered = filterStages(shown, { query, ownerId, attention, now: clock }, chatsById);
+  const filtered = filterStages(shown, { query, ownerId, attention: attention && chats !== null, now: clock }, chatsById);
   const openStages = filtered.filter((stage) => stage.kind === "open");
   const wonStages = filtered.filter((stage) => stage.kind === "won");
   const lostStages = filtered.filter((stage) => stage.kind === "lost");
@@ -279,15 +307,18 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     : [...openStages, ...(showWon ? wonStages : []), ...(showLost ? lostStages : [])]);
   const names = new Map(state.users.map((user) => [user.id, user.name]));
 
-  useLayoutEffect(() => {
-    if (!preview) return;
-    const openIndex = openStages.findIndex((stage) => stage.id === preview.stageId);
-    if (openIndex >= 0) setCursor(openIndex);
-    const won = wonStages.some(stage => stage.id === preview.stageId);
-    const lost = lostStages.some(stage => stage.id === preview.stageId);
+  function revealStage(stageId: number) {
+    const index = openStages.findIndex(stage => stage.id === stageId);
+    if (index >= 0) setCursor(index);
+    const won = wonStages.some(stage => stage.id === stageId);
+    const lost = lostStages.some(stage => stage.id === stageId);
     if (narrow || won) setShowWon(won);
     if (narrow || lost) setShowLost(lost);
-  }, [preview, openStages, wonStages, lostStages, narrow]);
+  }
+
+  useLayoutEffect(() => {
+    if (preview) revealStage(preview.stageId);
+  }, [preview?.stageId, narrow]);
 
   function messageFor(deal: Deal): string | undefined {
     if (!chats || deal.conversation_id == null) return undefined;
@@ -308,6 +339,10 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
     if (event.key !== "Tab") event.preventDefault();
     refocus.current = event.key === "Tab" ? null : dealId;
     setLift(step.state);
+    if (step.action?.type === "cancel" && narrow) {
+      const origin = state.stages.find(stage => stage.deals.some(deal => deal.id === dealId));
+      if (origin) revealStage(origin.id);
+    }
     if (step.say) store.say(step.say);
     if (step.action?.type === "drop") void store.move(step.action.dealId, step.action.stageId, step.action.index);
   }
@@ -315,12 +350,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   function moveFromMenu(deal: Deal, stageId: number) {
     setLift(idle);
     refocus.current = deal.id;
-    if (narrow) {
-      const index = openStages.findIndex(stage => stage.id === stageId);
-      if (index >= 0) setCursor(index);
-      setShowWon(wonStages.some(stage => stage.id === stageId));
-      setShowLost(lostStages.some(stage => stage.id === stageId));
-    }
+    if (narrow) revealStage(stageId);
     void store.move(deal.id, stageId, 0);
   }
 
@@ -364,7 +394,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
         <input value={query} placeholder="Search deals" onChange={(event) => { setQuery(event.target.value); setCursor(0); }} />
       </label>
       <OwnerMenu users={state.users} ownerId={ownerId} onChoose={(id) => { setOwnerId(id); setCursor(0); }} />
-      <button type="button" className="cx-filter" aria-pressed={attention} onClick={() => { setAttention((value) => !value); setCursor(0); }}>
+      <button type="button" className="cx-filter" disabled={chats === null} aria-pressed={attention && chats !== null} onClick={() => { setAttention((value) => !value); setCursor(0); }}>
         Needs attention
       </button>
       <div className="cx-layout" role="group" aria-label="Layout">
@@ -418,7 +448,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
   const visible = dealsIn(filtered);
   let note: ReactNode = null;
   if (state.alert) note = <Notice tone="risk">{state.alert}</Notice>;
-  else if (!anyDeal) note = <Notice>No deals yet. When a conversation arrives, the card shows up here.</Notice>;
+  else if (!anyDeal) note = <Notice>No deals yet.</Notice>;
   else if (visible === 0) note = <Notice>No deals match these filters.</Notice>;
 
   return (
@@ -430,6 +460,9 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
         </div>
       </div>
       {tools}
+      {chatError && <Notice tone="warn" action={api.listConversations && <Button onClick={() => setChatRetry(n => n + 1)}>Retry</Button>}>
+        Conversation data is unavailable. The Needs attention filter is paused.
+      </Notice>}
       <p className="cx-sr">Move to opens the stage list. Drag a card on a computer, or use Space and the arrow keys.</p>
       {note}
       {lift.mode === "lifted" && (
@@ -454,7 +487,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
                         ) : (
                           <h2 id={`st-${stage.id}`}>{stageName(stage.key, stage.name)} <Badge>{stage.deals.length}</Badge></h2>
                         )}
-                        <span className="cx-col-total cx-num">{money(stage.total_cents, stage.deals[0]?.currency ?? "USD")}</span>
+                        <span className="cx-col-total cx-num">{currencyTotals(stage.deals)}</span>
                       </div>
                       {paging && (
                         <button type="button" className="cx-stage-nav" aria-label="Next stage" disabled={at >= openStages.length - 1} onClick={() => setCursor(Math.min(openStages.length - 1, at + 1))}>›</button>
@@ -474,7 +507,7 @@ export function Board({ api, onOpenDeal, now }: { api: BoardApi; onOpenDeal?: (d
             {[...openStages, ...(showWon ? wonStages : []), ...(showLost ? lostStages : [])].map((stage) => (
               <section key={stage.id} aria-labelledby={`list-${stage.id}`}>
                 <h2 id={`list-${stage.id}`}>{stageName(stage.key, stage.name)} <Badge>{stage.deals.length}</Badge>
-                  <span className="cx-col-total cx-num">{money(stage.total_cents, stage.deals[0]?.currency ?? "USD")}</span>
+                  <span className="cx-col-total cx-num">{currencyTotals(stage.deals)}</span>
                 </h2>
                 <ol>
                   {stage.deals.length === 0 && <li className="cx-empty">No deals here</li>}

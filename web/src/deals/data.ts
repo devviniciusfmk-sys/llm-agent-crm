@@ -34,28 +34,49 @@ export function failure(err: unknown) {
   }
 }
 
-async function readDeal(id: number) {
-  const [detail, board, pending, approved] = await Promise.all([
-    api.dealDetail(id), api.board(), api.listProposals("pending"), api.listProposals("approved"),
-  ]);
-  return { ...detail, board, pending: pending.filter(p => p.deal.id === id), approved: approved.filter(p => p.deal.id === id) };
+type DealData = Awaited<ReturnType<DetailApi["dealDetail"]>> & {
+  board: Awaited<ReturnType<DetailApi["board"]>>;
+  pending: Awaited<ReturnType<DetailApi["listProposals"]>>;
+  approved: Awaited<ReturnType<DetailApi["listProposals"]>>;
+};
+
+function unavailable(error: unknown) {
+  const status = (error as { status?: number } | null)?.status;
+  return status === 401 || status === 403 || status === 404;
 }
 
 // The parent keys the view by deal ID. A late refresh must never replace a newer response.
 export function useDeal(id: number) {
-  const [data, setData] = useState<Awaited<ReturnType<typeof readDeal>>>();
+  const [data, setData] = useState<DealData>();
+  const [stale, setStale] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const sequence = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++sequence.current;
-    try {
-      const result = await readDeal(id);
-      if (sequence.current === current) { setData(result); setError(""); }
-    } catch (err) {
-      if (sequence.current === current) { setData(undefined); setError(failure(err)); }
+    const [detail, board, pending, approved] = await Promise.allSettled([
+      api.dealDetail(id), api.board(), api.listProposals("pending"), api.listProposals("approved"),
+    ]);
+    if (sequence.current !== current) return;
+    if (detail.status === "rejected") {
+      if (unavailable(detail.reason)) setData(undefined);
+      setStale(true);
+      setError(failure(detail.reason));
+      return;
     }
+    const missing: string[] = [];
+    if (board.status === "rejected") missing.push("Pipeline stages and owners");
+    if (pending.status === "rejected") missing.push("Pending suggestions");
+    if (approved.status === "rejected") missing.push("Approved suggestion history");
+    setData({
+      ...detail.value,
+      board: board.status === "fulfilled" ? board.value : { stages: [], users: [] },
+      pending: pending.status === "fulfilled" ? pending.value.filter(p => p.deal.id === id) : [],
+      approved: approved.status === "fulfilled" ? approved.value.filter(p => p.deal.id === id) : [],
+    });
+    setStale(false);
+    setError(missing.length ? `Unavailable: ${missing.join(", ")}.` : "");
   }, [id]);
   useEffect(() => {
     void refresh();
@@ -74,6 +95,6 @@ export function useDeal(id: number) {
     setBusy(false);
     return !message;
   }
-  return { data, error, busy, act, refresh };
+  return { data, error, busy: busy || stale, act, refresh };
 }
 export type Action = ReturnType<typeof useDeal>["act"];

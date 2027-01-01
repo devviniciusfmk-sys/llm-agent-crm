@@ -67,7 +67,6 @@ export default function ConversationsScreen() {
     setError("");
   }
 
-  const detailsError = board?.error || proposals?.error;
   return <div className="inbox-screen">
     <header className="inbox-heading">
       <span className="inbox-heading-icon"><Icon d={paths.panel} size={17} /></span>
@@ -89,12 +88,12 @@ export default function ConversationsScreen() {
             setDraft={value => setDrafts(current => ({ ...current, [chat.id]: value }))}
             onBack={() => setPane("list")} onContact={() => { setContactOpen(true); setPane("contact"); }}
             retry={refresh} />
-          {contactOpen && (board?.data && proposals?.data ?
+          {contactOpen && (board?.data ?
             <ContactPanel key={chat.id} {...{ chat, revision, now, busy, run }} stages={board.data.stages}
-              users={board.data.users} proposals={proposals.data} retry={refresh}
+              users={board.data.users} proposals={proposals?.data} proposalsError={proposals?.error} retry={refresh}
               close={() => { setContactOpen(false); setPane("thread"); }} /> :
             <aside className="inbox-contact inbox-pending"><Button onClick={() => { setContactOpen(false); setPane("thread"); }}>Back to conversation</Button>
-              {detailsError ? <Notice tone="risk" action={<Button onClick={refresh}>Retry</Button>}>{detailsError}</Notice> :
+              {board?.error ? <Notice tone="risk" action={<Button onClick={refresh}>Retry</Button>}>{board.error}</Notice> :
                 <p role="status">Loading contact details…</p>}</aside>)}
         </> : <p className="inbox-empty inbox-unselected">{chats.data.length ? "Select a conversation." : "No conversations yet."}</p>}
       </div>}

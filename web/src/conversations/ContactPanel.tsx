@@ -44,8 +44,8 @@ function DealTasks({ deal, now, revision, busy, run, retry }: {
   </section>;
 }
 
-export function ContactPanel({ chat, stages, users, proposals, now, revision, run, busy, close, retry }: {
-  chat: Conversation; stages: StageColumn[]; users: User[]; proposals: Proposal[]; now: number;
+export function ContactPanel({ chat, stages, users, proposals, proposalsError, now, revision, run, busy, close, retry }: {
+  chat: Conversation; stages: StageColumn[]; users: User[]; proposals?: Proposal[]; proposalsError?: string; now: number;
   revision: number; run: RunAction; busy: boolean; close: () => void; retry: () => void;
 }) {
   const deals = stages.flatMap(s => s.deals).filter(d => d.conversation_id === chat.id || d.contact.id === chat.contact.id);
@@ -71,7 +71,9 @@ export function ContactPanel({ chat, stages, users, proposals, now, revision, ru
         <p className="inbox-product">{deal.title}</p><strong className="inbox-value">{money(deal.value_cents, deal.currency)}</strong>
         {stage && <div className="inbox-stage"><b><i style={{ background: `var(--stage-${stage.key}, var(--focus))` }} />
           {stageName(stage.key, stage.name)}</b><small>{days} {days === 1 ? "day" : "days"} in stage</small></div>}
-        {proposals.filter(p => p.deal.id === deal.id).map(p =>
+        {proposalsError ? <p role="alert">Suggestions are unavailable. <button onClick={retry}>Retry</button></p> :
+          !proposals && <p role="status">Loading suggestions…</p>}
+        {proposals?.filter(p => p.deal.id === deal.id).map(p =>
           <article className="inbox-suggestion" key={p.id}>
             <strong><Icon d={paths.agent} size={17} />Agent suggestion</strong>
             <div className="inbox-change">{changeLabel(p, p.before, stages, users)} <Icon d={paths.arrow} size={16} /> {changeLabel(p, p.after, stages, users)}</div>
