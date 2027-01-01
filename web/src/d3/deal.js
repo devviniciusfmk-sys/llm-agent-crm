@@ -4,9 +4,10 @@ import { contactName } from "../conversations/logic.js";
 import { dateTime, describeEvent, lookup, money, quoteForEvent, toIso } from "./logic.js";
 import { badge, button, h, head, screen } from "./ui.js";
 
-export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
+export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
   const draft = { title: "", due: "" };
   let confirming = null; // undoing "created" archives the card, so it asks twice
+  let openedTab = false;
 
   return screen(root, {
     title: () => (id ? label("Ficha", "Deal") : label("Fichas", "Deals")),
@@ -72,7 +73,7 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
           draft.title = draft.due = "";
         }, "Tarefa criada.");
       };
-      const todo = h("section", { class: "d3-panel", "aria-label": "Tarefas" },
+      const todo = h("section", { class: "d3-panel", "aria-label": "Tarefas", id: "deal-tasks", tabindex: "-1" },
         h("h2", {}, "Tarefas de retorno"),
         tasks.length ? h("ul", { class: "d3-items" }, tasks.map((t) => {
           const late = !t.done_at && new Date(t.due_at).getTime() < now();
@@ -110,6 +111,14 @@ export function mountDeal(root, api, { id, now = () => Date.now() } = {}) {
             }));
         })));
 
+      if (tab === "tasks" && !openedTab) {
+        openedTab = true;
+        queueMicrotask(() => {
+          const node = root.querySelector("#deal-tasks");
+          node?.scrollIntoView({ block: "start" });
+          if (node instanceof HTMLElement) node.focus({ preventScroll: true });
+        });
+      }
       return [head(contactName(contact), back), h("div", { class: "d3-deal" }, h("div", {}, info, todo), history)];
     },
   });

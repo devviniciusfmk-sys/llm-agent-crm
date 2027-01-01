@@ -22,10 +22,24 @@ function proof(evidence) {
     marked);
 }
 
-export function mountApprovals(root, api) {
+const STATUSES = new Set(["pending", "approved", "rejected", "expired"]);
+
+function opening() {
+  const params = new URLSearchParams(location.search);
+  const status = params.get("status");
+  const raw = params.get("id");
+  const id = raw && /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null;
   let tab = "pending";
-  let selectedId = null;
-  let pane = "list";
+  if (status && STATUSES.has(status)) tab = status;
+  else if (params.get("view") === "history") tab = "approved";
+  return { tab, selectedId: id };
+}
+
+export function mountApprovals(root, api) {
+  const start = opening();
+  let tab = start.tab;
+  let selectedId = start.selectedId;
+  let pane = selectedId ? "detail" : "list";
   const query = typeof matchMedia === "function" ? matchMedia("(max-width: 760px)") : { matches: false };
   const view = screen(root, {
     title: () => text("Aprovações", "Approvals"),
@@ -49,7 +63,7 @@ export function mountApprovals(root, api) {
       const busy = state.busy !== null;
       const narrow = query.matches;
       const found = proposals.find((p) => p.id === selectedId) ?? null;
-      const current = narrow && pane !== "detail" ? found : (found ?? proposals[0] ?? null);
+      const current = narrow && pane !== "detail" ? found : (found ?? (selectedId ? null : proposals[0] ?? null));
       const openDetail = (id) => {
         selectedId = id;
         if (query.matches) pane = "detail";
