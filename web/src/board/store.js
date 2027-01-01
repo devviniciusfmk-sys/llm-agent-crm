@@ -25,7 +25,7 @@ export function createBoardStore(api, { stageNames = {} } = {}) {
       if (seq !== loadSeq) return;
       if (err?.status === 401) set({ status: "signed-out" });
       else if (state.status !== "ready") set({ status: "error" });
-      else set({ alert: "Não foi possível atualizar o quadro." });
+      else set({ alert: "Unable to refresh the pipeline." });
     }
   }
 
@@ -41,7 +41,7 @@ export function createBoardStore(api, { stageNames = {} } = {}) {
     let failure = null;
     try {
       const deal = cardDeal(await api.moveDeal(dealId, body));
-      set({ stages: replaceDeal(state.stages, deal), announce: `${deal.title} movido para ${target.name}.` });
+      set({ stages: replaceDeal(state.stages, deal), announce: `${deal.title} moved to ${target.name}.` });
     } catch (err) {
       failure = explain(err);
       // Roll back only this card, so other moves in flight are kept.
