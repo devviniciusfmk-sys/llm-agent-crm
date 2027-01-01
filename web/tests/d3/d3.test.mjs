@@ -52,16 +52,16 @@ test("a proposal expires when the deal changed", async () => {
   assert.equal((await api.listProposals("expired")).length, 1);
 });
 
-test("history and errors are written in Portuguese", async () => {
+test("history and errors are written in English", async () => {
   setLanguage("pt");
   const api = createFakeApi();
   const names = lookup(await api.board());
   const { events } = await api.dealDetail(1);
   assert.deepEqual(describeEvent(events[1], names), {
-    title: "Etapa alterada", who: "Beto Rocha", detail: "Etapa: Novo → Etapa: Qualificando", approved: false,
+    title: "Stage changed", who: "Beto Rocha", detail: "Stage: New → Stage: Qualifying", approved: false,
   });
-  assert.equal(errorText({ code: "bad_credentials", status: 401 }), "E-mail ou senha incorretos.");
-  assert.equal(errorText({ status: 500 }), "Não deu certo. Tente de novo.");
+  assert.equal(errorText({ code: "bad_credentials", status: 401 }), "Incorrect email or password.");
+  assert.equal(errorText({ status: 500 }), "Unable to continue. Try again.");
 });
 
 test("the queue names origin and destination in the language being read", () => {
@@ -75,26 +75,26 @@ test("the queue names origin and destination in the language being read", () => 
   });
   try {
     setLanguage("pt");
-    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "BRL"), "Novo → Proposta");
-    assert.equal(describeSide({ stage_id: 1 }, names, "BRL"), "Etapa: Novo");
-    assert.equal(describeSide({ stage_id: 3 }, names, "BRL"), "Etapa: Proposta");
+    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "USD"), "New → Proposal");
+    assert.equal(describeSide({ stage_id: 1 }, names, "USD"), "Stage: New");
+    assert.equal(describeSide({ stage_id: 3 }, names, "USD"), "Stage: Proposal");
     setLanguage("en");
-    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "BRL"), "New → Proposal");
-    assert.equal(describeSide({ stage_id: 3 }, names, "BRL"), "Stage: Proposal");
+    assert.equal(queueChange({ stage_id: 1 }, { stage_id: 3 }, names, "USD"), "New → Proposal");
+    assert.equal(describeSide({ stage_id: 3 }, names, "USD"), "Stage: Proposal");
     assert.deepEqual(
-      splitQuote("Quero um orçamento para a minha casa e a visita na sexta.", "orçamento para a minha casa"),
-      { before: "Quero um ", quote: "orçamento para a minha casa", after: " e a visita na sexta." },
+      splitQuote("I need a quote for my house and a visit on Friday.", "quote for my house"),
+      { before: "I need a ", quote: "quote for my house", after: " and a visit on Friday." },
     );
-    assert.deepEqual(splitQuote("frase inteira", "frase inteira"), { before: "", quote: "frase inteira", after: "" });
-    assert.deepEqual(splitQuote("frase inteira", ""), { before: "frase inteira", quote: "", after: "" });
-    assert.deepEqual(splitQuote("frase inteira", "ausente"), { before: "frase inteira", quote: "", after: "" });
+    assert.deepEqual(splitQuote("whole sentence", "whole sentence"), { before: "", quote: "whole sentence", after: "" });
+    assert.deepEqual(splitQuote("whole sentence", ""), { before: "whole sentence", quote: "", after: "" });
+    assert.deepEqual(splitQuote("whole sentence", "absent"), { before: "whole sentence", quote: "", after: "" });
   } finally {
     setLanguage(previous);
   }
 });
 
 test("numbers and inputs", () => {
-  assert.equal(percent(null), "sem dados");
+  assert.equal(percent(null), "no data");
   assert.equal(duration(42), "42 s");
   assert.equal(duration(3900), "1 h 5 min");
   assert.equal(dealIdFrom("?id=7"), 7);

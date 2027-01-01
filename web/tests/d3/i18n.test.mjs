@@ -4,11 +4,11 @@ import { getLanguage, initLanguage, setLanguage, stageName, text } from "../../s
 import { quoteForEvent } from "../../src/d3/logic.js";
 import { checkRecording, STEP_IDS } from "../../crm/check.js";
 
-test("language defaults to Portuguese and can switch without a reload", () => {
+test("the app stays in English after an old client requests Portuguese", () => {
   setLanguage("pt");
-  assert.equal(getLanguage(), "pt");
-  assert.equal(text("Quadro", "Board"), "Quadro");
-  assert.equal(stageName("qualifying", "Qualificando"), "Qualificando");
+  assert.equal(getLanguage(), "en");
+  assert.equal(text("Quadro", "Board"), "Board");
+  assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
   setLanguage("en");
   assert.equal(getLanguage(), "en");
   assert.equal(text("Quadro", "Board"), "Board");
@@ -24,7 +24,7 @@ function useNavigator(languages) {
   });
 }
 
-test("an English browser opens in English until the person chooses", () => {
+test("the app opens in English regardless of browser or saved language", () => {
   const memory = new Map();
   const previousStorage = globalThis.localStorage;
   const previousNav = globalThis.navigator;
@@ -40,22 +40,24 @@ test("an English browser opens in English until the person chooses", () => {
     assert.equal(memory.has("crm-language-chosen"), false);
     useNavigator(["pt-BR"]);
     initLanguage();
-    assert.equal(getLanguage(), "pt");
+    assert.equal(getLanguage(), "en");
     useNavigator(["pt-PT"]);
     initLanguage();
-    assert.equal(getLanguage(), "pt");
+    assert.equal(getLanguage(), "en");
     useNavigator(["pt"]);
     initLanguage();
-    assert.equal(getLanguage(), "pt");
+    assert.equal(getLanguage(), "en");
     useNavigator(["es-ES"]);
     initLanguage();
     assert.equal(getLanguage(), "en");
     useNavigator(["en-US"]);
     setLanguage("pt");
-    assert.equal(memory.get("crm-language"), "pt");
-    assert.equal(memory.get("crm-language-chosen"), "1");
+    assert.equal(memory.has("crm-language"), false);
+    assert.equal(memory.has("crm-language-chosen"), false);
+    memory.set("crm-language", "pt");
+    memory.set("crm-language-chosen", "1");
     initLanguage();
-    assert.equal(getLanguage(), "pt");
+    assert.equal(getLanguage(), "en");
   } finally {
     globalThis.localStorage = previousStorage;
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: previousNav });
