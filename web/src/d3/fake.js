@@ -40,7 +40,7 @@ export function createFakeApi({ delay = 0, signedIn = true, shared = false } = {
   Object.assign(state, { users: USERS, conversations: [],
     stages: STAGES.map(([id, key, name, kind]) => ({ id, key, name, kind })) });
   state.deals.forEach((d, index) => { d.position = index; d.archived = false; });
-  const local = createLocalApi(state, { now: Date.now, language: "en", signedIn });
+  const local = createLocalApi(state, { now: Date.now, signedIn, loginDomain: "soldopampa.demo" });
   const api = { state, calls: [], failNext: null,
     emit() { watchers.forEach((notify) => notify()); },
     subscribe(notify) { watchers.add(notify); return () => watchers.delete(notify); },

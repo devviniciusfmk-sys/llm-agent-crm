@@ -2,9 +2,7 @@ import type { BoardApi } from "../board/api";
 import type { Conversation, Deal, Message, Proposal, User } from "../lib/types";
 export { ApiError } from "../board/api";
 export const DEMO_NOW: number;
-export type Language = "pt" | "en";
 export interface DemoOptions {
-  language?: Language | (() => Language);
   now?: () => number;
   signedIn?: boolean;
   simulator?: boolean;

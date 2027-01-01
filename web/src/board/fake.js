@@ -40,7 +40,7 @@ export function createFakeApi(options = {}) {
   const deals = state.stages.flatMap((s) => s.deals.map((d, i) =>
     Object.assign(d, { position: i, archived: false })));
   const local = createLocalApi({ users: state.users, stages: state.stages.map(({ deals, total_cents, ...s }) => s),
-    deals, tasks: [], events: [], proposals: [], conversations: [] }, { now: Date.now, language: "en" });
+    deals, tasks: [], events: [], proposals: [], conversations: [] }, { now: Date.now });
   const listeners = new Set();
   const api = {
     state, calls: [], loads: 0, failNext: null,

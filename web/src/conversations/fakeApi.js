@@ -38,7 +38,7 @@ export function createFakeApi({ now = () => Date.now(), simulator = true, shared
     users: [{ id: 2, name: "Ana Lima", role: "manager" }], stages: [], deals: [], events: [], tasks: [], proposals: [],
     conversations: Object.values(conversations).map((c) => ({ ...c, messages: messages[c.id] })),
   };
-  const local = createLocalApi(state, { now, language: "pt", simulator });
+  const local = createLocalApi(state, { now, simulator });
   return Object.fromEntries(["listConversations", "listMessages", "sendMessage", "setMode", "simulateMessage"]
     .map((name) => [name, local[name]]));
 }

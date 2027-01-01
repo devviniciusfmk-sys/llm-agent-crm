@@ -1,5 +1,5 @@
 import { ApiError } from "../board/api.js";
-import { copy, financing } from "./catalog.js";
+import { financing } from "./catalog.js";
 import { metricsFor } from "./metrics.js";
 import { DAY, iso, makeMessage } from "./seed.js";
 
@@ -11,22 +11,14 @@ const missing = () => { throw new ApiError(404, "not_found"); };
 const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 const validValue = (value) => Number.isSafeInteger(value) && value >= 0;
 
-function snapshot(value, language) {
-  if (Array.isArray(value)) return value.map((item) => snapshot(item, language));
-  if (value === null || typeof value !== "object") return value;
-  if (Object.hasOwn(value, "en") && Object.hasOwn(value, "pt")) return value[language];
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, snapshot(item, language)]));
-}
-
-export function createLocalApi(state, { now, language, simulator = true, signedIn = true, delay = 0,
-  allowPhone = () => true }) {
+export function createLocalApi(state, { now, simulator = true, signedIn = true, delay = 0,
+  normalizePhone = (digits) => digits, loginDomain = "demo.test" }) {
   const { deals, stages, users, events, tasks, conversations, proposals } = state;
   const watchers = new Set();
   const receipts = new Map();
   let user = signedIn ? users[0] : null;
   let nextMessage = nextId(conversations.flatMap((c) => c.messages));
   const stamp = () => iso(now());
-  const read = (value) => snapshot(value, (typeof language === "function" ? language() : language) === "pt" ? "pt" : "en");
   const emit = () => watchers.forEach((notify) => notify());
   const session = () => ({ user, csrf_token: "demo", recorded_replies: true });
   const visible = (d) => user?.role === "manager" || d.owner_id == null || d.owner_id === user?.id;
@@ -51,7 +43,7 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
   function chatView({ messages, wa_user_id, ...c }) {
     return { ...c, last_message: messages.at(-1) ?? null };
   }
-  function conflict(code, d) { throw new ApiError(409, code, code, read(dealView(d))); }
+  function conflict(code, d) { throw new ApiError(409, code, code, structuredClone(dealView(d))); }
   function current(id, version) {
     const d = dealById(id);
     if (d.archived) missing();
@@ -104,7 +96,7 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
       const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
       const found = users.find((u) => {
         const name = u.name.split(" ")[0].toLowerCase();
-        return [name + "@demo.test", name + "@soldopampa.demo"].includes(normalized);
+        return normalized === name + "@" + loginDomain;
       });
       if (!found || !nonEmpty(password)) throw new ApiError(401, "bad_credentials");
       user = found;
@@ -130,7 +122,7 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
         ?? conversations.find((c) => c.contact.id === contact_id && visibleChat(c))?.contact;
       if (!contact) invalid();
       const stage_id = stages.find((s) => s.key === "new").id;
-      const deal = { id: nextId(deals), contact, title, value_cents, currency: "BRL", stage_id,
+      const deal = { id: nextId(deals), contact, title, value_cents, currency: "USD", stage_id,
         owner_id: user.role === "manager" ? null : user.id, version: 1, stage_entered_at: stamp(),
         conversation_id: conversations.find((c) => c.contact.id === contact_id)?.id ?? null,
         position: lastPosition(stage_id), archived: false };
@@ -146,7 +138,7 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
       const d = current(id, body.version);
       if ("title" in body && !nonEmpty(body.title) || "value_cents" in body && !validValue(body.value_cents)) invalid();
       if ("owner_id" in body) checkOwner(d, body.owner_id);
-      const keys = ["title", "value_cents", "owner_id"].filter((k) => k in body && body[k] !== read(d[k]));
+      const keys = ["title", "value_cents", "owner_id"].filter((k) => k in body && body[k] !== d[k]);
       if (keys.length) {
         const action = keys.length === 1 && ({ value_cents: "set_value", owner_id: "set_owner" })[keys[0]] || "edited";
         change(d, action, Object.fromEntries(keys.map((k) => [k, d[k]])), Object.fromEntries(keys.map((k) => [k, body[k]])));
@@ -261,9 +253,9 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
     },
     simulateMessage({ phone, wa_user_id, name, body, provider_message_id }) {
       if (!simulator) missing();
-      const digits = String(phone ?? "").replace(/[^0-9]/g, "");
+      const digits = phone ? normalizePhone(String(phone).replace(/[^0-9]/g, "")) : "";
       if (!nonEmpty(body) || [...body].length > 4096 || (!digits && !nonEmpty(wa_user_id))) invalid();
-      if (digits && !allowPhone(digits)) invalid();
+      if (phone && !digits) invalid();
       if (provider_message_id && receipts.has(provider_message_id)) {
         const receipt = receipts.get(provider_message_id);
         chatById(receipt.conversation_id);
@@ -285,8 +277,8 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
       c.messages.push(makeMessage(nextMessage++, "customer", body, now()));
       c.window_open_until = iso(now() + DAY);
       if (c.mode === "agent" && !c.contact.opted_out) {
-        const aboutFinancing = /financ|down payment|entrada|installments|parcelas/i.test(body);
-        const answer = aboutFinancing ? financing.quote : copy("Thanks. I’ll pass your message to the team.", "Obrigada. Vou encaminhar sua mensagem à equipe.");
+        const aboutFinancing = /financ|down payment|installments/i.test(body);
+        const answer = aboutFinancing ? financing.quote : "Thanks. I’ll pass your message to the team.";
         c.messages.push(makeMessage(nextMessage++, "agent", answer, now(), aboutFinancing ? [financing] : []));
       }
       const result = { accepted: true, conversation_id: c.id };
@@ -302,17 +294,13 @@ export function createLocalApi(state, { now, language, simulator = true, signedI
   const api = Object.fromEntries(Object.entries(operations).map(([method, operation]) => [method, async (...args) => {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     if (method !== "login" && !user) throw new ApiError(401, "unauthenticated");
-    const result = read(operation(...args));
+    const result = structuredClone(operation(...args));
     if (!reads.has(method)) emit();
     return result;
   }]));
   api.subscribe = (notify) => {
     watchers.add(notify);
-    globalThis.window?.addEventListener?.("crm:languagechange", notify);
-    return () => {
-      watchers.delete(notify);
-      globalThis.window?.removeEventListener?.("crm:languagechange", notify);
-    };
+    return () => watchers.delete(notify);
   };
   return api;
 }
