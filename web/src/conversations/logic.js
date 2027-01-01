@@ -10,10 +10,13 @@ export function contactName(contact) {
   return contact.name?.trim() || contact.phone || 'Sem nome';
 }
 
-/** Visible Brazilian number. The value sent to the API stays compact. */
+/** Display US and Brazilian numbers while preserving other phone formats. */
 export function formatPhone(phone) {
   const raw = String(phone ?? '').trim();
   const digits = raw.replace(/\D/g, '');
+  if (/^1\d{10}$/.test(digits) && /^[+()\d\s-]+$/.test(raw)) {
+    return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
     const area = digits.slice(2, 4);
     const rest = digits.slice(4);
@@ -25,9 +28,11 @@ export function formatPhone(phone) {
 
 /** Compact form for POST /simulator/messages. Presentation spaces are not part of the number. */
 export function phoneForApi(phone) {
-  const digits = String(phone ?? '').replace(/\D/g, '');
+  const raw = String(phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (/^1\d{10}$/.test(digits) && /^[+()\d\s-]+$/.test(raw)) return `+${digits}`;
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return `+${digits}`;
-  return String(phone ?? '').trim();
+  return raw;
 }
 
 /** True when both values are the same phone after the visual spacing is removed. */

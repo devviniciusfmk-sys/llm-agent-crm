@@ -7,15 +7,15 @@ import {
   olderCursor, pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
 } from './logic.js';
 
-// Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
-const DEMO_PHONE = '+5553999990000';
-const DEMO_NAME = 'Cliente DEMO';
+// Display the demo destination with spaces and send its compact number to the API.
+const DEMO_PHONE = '+16085550199';
+const DEMO_NAME = 'Demo Customer';
 // The three lines of the README walkthrough, the same ones drawn on the simulator.
 // They appear only while no conversation is open and the destination is still this number.
 const WALKTHROUGH_LINES = [
-  'Qual é a garantia dos painéis?',
-  'Pode mandar a proposta, minha conta é 600 reais.',
-  'quero falar com um atendente',
+  'What warranty do the panels have?',
+  'Please send the proposal, my electric bill is $180 a month.',
+  'I want to talk to a person',
 ];
 
 function el(doc, tag, attrs = {}, ...kids) {
@@ -429,12 +429,14 @@ export async function mountConversations(root, api, { simulator = false, recorde
       }
       return lines;
     }
-    // No conversation is open. The desktop simulator still offers the walkthrough on Cliente DEMO.
+    // No conversation is open. The desktop simulator still offers the walkthrough on Demo Customer.
     if (phoneForApi(state.sim.phone) !== DEMO_PHONE) return [];
     return WALKTHROUGH_LINES.slice();
   }
 
   function tapsView() {
+    const destination = phoneForApi(state.sim.phone);
+    const conversationId = state.selected;
     const taps = oneTouchLines();
     if (!taps.length) return el(doc, 'div', { 'data-key': 'taps' });
     return el(doc, 'div', { class: 'cx-taps', 'data-key': 'taps' },
@@ -442,7 +444,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
       ...taps.map((line, index) => el(doc, 'button', {
         type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
         onclick: () => {
-          if (!shortcutAllowed(line)) {
+          if (destination !== phoneForApi(state.sim.phone) || conversationId !== state.selected || !shortcutAllowed(line)) {
             refreshTaps();
             return undefined;
           }
