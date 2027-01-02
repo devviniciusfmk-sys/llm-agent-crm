@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
 
         for path in SCREEN_PATHS:
             app.add_api_route(path, screen, methods=["GET"], include_in_schema=False)
+            app.add_api_route(path + "/", screen, methods=["GET"], include_in_schema=False)
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
     return app
 
