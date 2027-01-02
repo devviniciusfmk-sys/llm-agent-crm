@@ -9,7 +9,7 @@ from pathlib import Path
 CATALOG = json.loads(
     (Path(__file__).resolve().parents[2] / "web/src/demo/catalog.json").read_text(encoding="utf-8")
 )
-REFERENCE = datetime.fromisoformat("2027-01-12T10:42:00-06:00")
+REFERENCE = datetime.fromisoformat(CATALOG["referenceTime"])
 USERS = tuple(
     (user["name"].split()[0].lower() + "@demo.test", user["name"], user["role"])
     for user in CATALOG["users"]

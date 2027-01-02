@@ -1,7 +1,7 @@
-import { cards, chats, firstReplies, openings, quoteConversation, stages, suggestions, tasks, users } from "./catalog.js";
+import { cards, chats, firstReplies, openings, quoteConversation, referenceTime, stages, suggestions, tasks, users } from "./catalog.js";
 import { money } from "../lib/display-format.js";
 
-export const DEMO_NOW = Date.parse("2027-01-12T10:42:00-06:00");
+export const DEMO_NOW = Date.parse(referenceTime);
 export const DAY = 86400000;
 export const iso = (time) => new Date(time).toISOString();
 const sampleActivityDealId = 10;
