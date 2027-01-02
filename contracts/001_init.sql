@@ -70,7 +70,7 @@ CREATE TABLE deals (
   contact_id       bigint NOT NULL REFERENCES contacts,
   title            text NOT NULL,
   value_cents      bigint NOT NULL DEFAULT 0 CHECK (value_cents >= 0),
-  currency         char(3) NOT NULL DEFAULT 'BRL',
+  currency         char(3) NOT NULL DEFAULT 'USD',
   stage_id         bigint NOT NULL REFERENCES stages,
   position         numeric NOT NULL,            -- between two neighbours; server computes it
   owner_id         bigint REFERENCES users,

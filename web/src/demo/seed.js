@@ -1,30 +1,10 @@
-import { cards, chats, quoteConversation, stages, suggestions, tasks, users } from "./catalog.js";
+import { cards, chats, firstReplies, openings, quoteConversation, stages, suggestions, tasks, users } from "./catalog.js";
 import { money } from "../lib/display-format.js";
 
 export const DEMO_NOW = Date.parse("2027-01-12T10:42:00-06:00");
 export const DAY = 86400000;
 export const iso = (time) => new Date(time).toISOString();
 const sampleActivityDealId = 10;
-
-const openings = {
-  1: "We are planning panels for our shop.",
-  2: "What do you need to size a system for my home?",
-  3: "I want to cut the power bill at our farm.",
-  4: "Can we expand the system on our roof?",
-  11: "I can show Ben the warehouse roof this week.",
-  12: "Will my inverter work with more panels?",
-  13: "Here is the bill you asked for.",
-  17: "I received the $53,200 quote for the farm.",
-  18: "Could you revise the layout for the house?",
-  19: "Does our $38,900 quote cover installation?",
-  22: "We agreed on $57,500 for the commercial installation.",
-};
-const firstReplies = {
-  1: "What type of roof does the shop have?",
-  3: "We can arrange a site visit to take measurements.",
-  17: "Which part of the proposal would you like to discuss?",
-  22: "I will update the contract with the agreed price.",
-};
 
 export function makeMessage(id, author, body, time, sources = []) {
   const inbound = author === "customer";

@@ -9,7 +9,7 @@ import time
 
 import httpx
 
-from demo.seed.seed import SCRIPT_NAME, SCRIPT_PHONE
+from demo.seed.workspace import SCRIPT_NAME, SCRIPT_PHONE
 
 WAIT_SECONDS = 60
 
@@ -33,7 +33,7 @@ def main() -> None:
         wait_for("the API", lambda: http.get("/health").status_code == 200)
         login = http.post(
             "/api/login",
-            json={"email": "marta@demo.test", "password": os.environ["DEMO_PASSWORD"]},
+            json={"email": "morgan@demo.test", "password": os.environ["DEMO_PASSWORD"]},
         )
         login.raise_for_status()
         # The cookie is Secure, so the client would not send it back over plain HTTP by itself.
@@ -50,7 +50,7 @@ def main() -> None:
             deals = [d for stage in board["stages"] for d in stage["deals"]]
             return next(d for d in deals if d["contact"]["phone"] == SCRIPT_PHONE)
 
-        say("Qual é a garantia dos painéis?")
+        say("What does the solar panel warranty cover?")
         conversation = wait_for("the conversation", lambda: script_deal()["conversation_id"])
 
         def cited_reply():
@@ -58,7 +58,7 @@ def main() -> None:
             return [m for m in rows if m["author"] == "agent" and m["sources"]]
 
         wait_for("a reply with a source", cited_reply)
-        say("Pode mandar a proposta, minha conta é 600 reais.")
+        say("Can you send me a quote?")
         wait_for("a proposal to approve", lambda: script_deal()["pending_proposals"])
     print("smoke ok: cited reply and pending proposal")
 
