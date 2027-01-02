@@ -31,5 +31,5 @@ def test_fakes_answer_like_the_contract(monkeypatch):
         return  # the real blocks have their own tests
     search = wiring.build_search()
     result = wiring.build_agent().answer([Turn(1, "customer", "oi")], None, search)
-    assert search.find("garantia") == []
+    assert search.find("warranty") == []
     assert result.intent == "other" and result.changes == ()

@@ -1,4 +1,4 @@
-"""Reciprocal rank fusion. The cutoffs were frozen on the Sol do Pampa dev questions."""
+"""Reciprocal rank fusion. The cutoffs were frozen on the original development questions."""
 from __future__ import annotations
 
 from collections.abc import Sequence

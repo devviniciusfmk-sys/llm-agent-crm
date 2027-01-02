@@ -1,0 +1,35 @@
+{
+  "slug": "panel-warranty",
+  "title": "Example Solar panel warranty",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": false,
+      "sections": [
+        {
+          "heading": "Retired warranty",
+          "body": "Clause gp10legacy covered manufacturing defects for ten years. It did not cover power loss. This clause has been withdrawn."
+        }
+      ]
+    },
+    {
+      "version": 2,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Solar panel warranty",
+          "body": "Solar panels have a 25-year warranty against power loss and a 12-year warranty against manufacturing defects. These terms replace all earlier warranty periods."
+        },
+        {
+          "heading": "Registration requirements",
+          "body": "An authorized partner must install the panels. Register them within 30 days of connection. The warranty excludes misuse and permanent shade. Hail damage requires extra weather coverage."
+        },
+        {
+          "heading": "Year 25 output",
+          "body": "The linear power guarantee covers at least 84% of the rated output in year 25."
+        }
+      ]
+    }
+  ]
+}

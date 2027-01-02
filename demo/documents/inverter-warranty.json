@@ -1,0 +1,21 @@
+{
+  "slug": "inverter-warranty",
+  "title": "Inverter warranty",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "String inverter",
+          "body": "The string inverter has a 10-year warranty. Leave six inches (15 cm) of space around the enclosure for ventilation."
+        },
+        {
+          "heading": "Microinverter",
+          "body": "The microinverter has a 15-year warranty. Opening the unit or connecting it outside the 220-volt range voids the warranty."
+        }
+      ]
+    }
+  ]
+}

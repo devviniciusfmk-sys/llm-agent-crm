@@ -139,7 +139,7 @@ def test_a_new_customer_quote_opens_a_card_and_confirms_with_real_search(databas
     search = create_search(database_url)
     found = search.find(solar)
     assert found
-    assert any("garantia" in hit.body.lower() for hit in found)
+    assert any("warranty" in hit.body.lower() for hit in found)
     with connect(database_url) as conn:
         for phone, body in phrases:
             _seed(conn, body, phone=phone)

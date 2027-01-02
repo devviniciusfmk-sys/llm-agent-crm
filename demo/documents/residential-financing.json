@@ -1,0 +1,21 @@
+{
+  "slug": "residential-financing",
+  "title": "Residential financing",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Down payment and approval",
+          "body": "The minimum down payment is 10%. The remaining balance can be paid in up to 72 monthly payments. Applications are reviewed within two business days."
+        },
+        {
+          "heading": "Residential plan",
+          "body": "The fixed monthly interest rate is 1.49%. Residential financing excludes overdue electric bills. There is no discount for paying in cash."
+        }
+      ]
+    }
+  ]
+}

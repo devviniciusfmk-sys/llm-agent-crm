@@ -1,11 +1,11 @@
-"""The six fictional Sol do Pampa documents. Search reads only the active version."""
+"""The six fictional Example Solar documents. Search reads only the active version."""
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
-CORPUS_VERSION = "sol-do-pampa-demo-1"
+CORPUS_VERSION = "example-solar-2"
 _LANGS = frozenset({"pt", "en", "es"})
 
 

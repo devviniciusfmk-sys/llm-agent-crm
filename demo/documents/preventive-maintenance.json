@@ -1,0 +1,21 @@
+{
+  "slug": "preventive-maintenance",
+  "title": "Preventive maintenance",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Cleaning schedule",
+          "body": "Clean the panels every six months without abrasive products. The checklist includes testing each string."
+        },
+        {
+          "heading": "Scheduling",
+          "body": "We schedule preventive maintenance within five business days. The visit does not include replacing roof tiles."
+        }
+      ]
+    }
+  ]
+}
