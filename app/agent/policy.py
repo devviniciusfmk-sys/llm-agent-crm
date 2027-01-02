@@ -728,7 +728,7 @@ def _move(
     if target.kind == "lost":
         return _Decision(reason="lost")
     if deal is None:
-        # The worker opens the card in Novo and files this move as still pending.
+        # The worker opens the card in New and files this move as still pending.
         current = _by_key(stages, "new")
     else:
         current = _by_key(stages, deal.stage_key)

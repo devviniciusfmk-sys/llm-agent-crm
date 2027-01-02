@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from app.agent.vocabulary import CUSTOMER_STOP_WORDS
+from app.agent.vocabulary import CUSTOMER_STOP_WORDS, SOLAR_TERMS
 
 # Letters and digits. Hyphen and percent split, matching the simple parser.
 _TOKEN = re.compile(r"[^\W_]+")
@@ -22,7 +22,7 @@ _STOPS = CUSTOMER_STOP_WORDS | frozenset(
 
 
 def fold(text: str) -> str:
-    """Lowercase and strip accents. Used by the embedder, not by the SQL tokens."""
+    """Lowercase and strip accents. Used for glossary lookups and embeddings."""
     normalized = unicodedata.normalize("NFKD", text.lower())
     return "".join(char for char in normalized if not unicodedata.combining(char))
 
@@ -42,16 +42,17 @@ def is_content(token: str) -> bool:
 
 
 def sql_terms(question: str) -> list[str]:
-    """Content words, in order, accents preserved so they match the stored vector."""
+    """Keep literal terms alongside the corresponding English glossary terms."""
     terms: list[str] = []
     seen: set[str] = set()
     for match in _TOKEN.finditer(question.lower()):
         raw = match.group(0)
         if not is_content(raw):
             continue
-        if raw not in seen:
-            seen.add(raw)
-            terms.append(raw)
+        for term in (raw, SOLAR_TERMS.get(fold(raw), raw)):
+            if term not in seen:
+                seen.add(term)
+                terms.append(term)
     return terms
 
 

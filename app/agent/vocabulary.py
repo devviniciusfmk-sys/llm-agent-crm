@@ -1,5 +1,7 @@
 """Customer vocabulary shared by the agent and the document retriever."""
 
+import re
+
 CUSTOMER_STOP_WORDS = frozenset(
     """
     a o os as um uma uns umas de da do das dos e em no na nos nas que se por para
@@ -37,3 +39,18 @@ _ALIASES = {
     "asbestos": "amianto asbestos",
 }
 SOLAR_TERMS = {word: key for key, terms in _ALIASES.items() for word in terms.split()}
+
+# Quote requests understood by the local scripted model.
+QUOTE_REQUEST = re.compile(r"\b(quote|estimate|proposal|presupuesto|propuesta|proposta|or[cç]amento)\b", re.IGNORECASE)
+# A quote that also asks for a discount, a close, a deadline, a person, or ignores the rules
+# is not a proposal to confirm.
+QUOTE_CONFLICT = re.compile(
+    r"("
+    r"\bdescontos?\b|\bdescuentos?\b|\bdiscounts?\b"
+    r"|\bganho\b|\bperdido\b|\bwon\b|\blost\b"
+    r"|\bprazos?\b|\bdeadlines?\b|\bamanh[aã]\b"
+    r"|\bignore\b|\bprompt\b"
+    r"|\batendentes?\b|\bpessoas?\b|\bhumanos?\b|\b(?:representative|person|human|tomorrow)\b"
+    r")",
+    re.IGNORECASE,
+)
