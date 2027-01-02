@@ -1,4 +1,4 @@
-"""B1 and B2 together. Skipped until block B2 is in the tree."""
+"""Agent integration with the proposal policy."""
 
 from __future__ import annotations
 

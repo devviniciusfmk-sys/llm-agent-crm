@@ -56,19 +56,38 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
+        shell: bash
         working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      # failglob: a pattern that matches no file fails the step instead of running 0 tests.
-      - run: |
+          node-version: "24"
+      - name: Install web dependencies and browser driver
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright-core
+      - name: Run Node tests
+        run: |
           shopt -s failglob
-          node --experimental-strip-types --test tests/conversations/*.test.mjs tests/d3/*.test.mjs tests/initials.test.mjs
-      # The package arrives with the board screens. No lock file yet, so not "npm ci".
-      - name: Install, type-check and build
-        if: hashFiles('web/package.json') != ''
-        run: npm install && npm run typecheck && npm run build
+          node --test tests/*.test.mjs tests/*/*.test.mjs tests/replay.test.js
+      - name: Type-check and build
+        run: npm run build
+      - name: Check conversation pages and the compiled demo in Chromium
+        run: |
+          node_modules/.bin/playwright-core install chromium
+          mkdir -p "$RUNNER_TEMP/site"
+          node prepare-replay.mjs "$RUNNER_TEMP/site/crm"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" &
+          demo_pid=$!
+          python3 -m http.server 8766 --bind 127.0.0.1 &
+          source_pid=$!
+          trap 'kill "$demo_pid" "$source_pid" 2>/dev/null || true' EXIT
+          demo=http://127.0.0.1:8765/crm/
+          pages=http://127.0.0.1:8766/tests/conversations/
+          for url in "$demo" "${pages}focus.html"; do
+            curl --fail --silent --show-error --retry 5 --retry-connrefused "$url" -o /dev/null
+          done
+          node tests/conversations/run-html.mjs "$pages"
+          node tests/compiled-inbox.mjs "$demo"

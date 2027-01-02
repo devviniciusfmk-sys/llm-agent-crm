@@ -1,4 +1,4 @@
-/* D2 additions on top of D0 base.css. */
+/* Conversation styles extend base.css. */
 .cx-side{display:flex;flex-direction:column;gap:var(--s2);min-height:0}
 .cx-side .cx-list{flex:1}
 .cx-side input,.cx-simulator input,.cx-simulator textarea{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:10px;background:var(--card)}

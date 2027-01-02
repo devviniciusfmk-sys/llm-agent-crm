@@ -1,4 +1,4 @@
-"""Block E. One search instance for the API, the worker and the evals."""
+"""One search instance for the API, the worker and the evals."""
 from __future__ import annotations
 
 from app.search.embed import embed

@@ -1,4 +1,4 @@
-// In-memory fake of the D3 operations, shaped like contracts/openapi.yaml. DEMO data only.
+// In-memory fake of workspace operations, shaped like contracts/openapi.yaml. DEMO data only.
 import { ApiError, getDemoApi } from "../demo/api.js";
 import { createLocalApi } from "../demo/engine.js";
 

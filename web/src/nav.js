@@ -1,4 +1,4 @@
-import { dealIdFrom } from "./d3/logic.js";
+import { dealIdFrom } from "./workspace/logic.js";
 
 const previous = new Map([
   ["/painel", "/home"], ["/ficha", "/deal"], ["/aprovacoes", "/agent"],

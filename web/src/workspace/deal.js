@@ -39,8 +39,8 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
         return [
           head("Deals"),
           deals.length
-            ? h("ul", { class: "cx-list d3-list" }, deals.map((d) => h("li", {},
-                h("a", { class: "d3-row", href: crmHref(`/deal?id=${d.id}`) },
+            ? h("ul", { class: "cx-list workspace-list" }, deals.map((d) => h("li", {},
+                h("a", { class: "workspace-row", href: crmHref(`/deal?id=${d.id}`) },
                   h("strong", {}, contactName(d.contact)), h("span", {}, `${d.title} · ${names.stage(d.stage_id)}`),
                   h("span", { class: "cx-num" }, money(d.value_cents, d.currency))))))
             : h("p", { class: "cx-empty" }, "No deals yet."),
@@ -52,7 +52,7 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
       const { deal, events, tasks } = detail;
       const { contact } = deal;
       const field = (label, value) => [h("dt", {}, label), h("dd", {}, value)];
-      const info = h("section", { class: "d3-panel", "aria-label": "Contact and deal" },
+      const info = h("section", { class: "workspace-panel", "aria-label": "Contact and deal" },
         h("h2", {}, deal.title, contact.opted_out && [" ", badge("Opted out", "risk")]),
         h("dl", {},
           field("Phone", contact.phone ?? "No phone"),
@@ -73,9 +73,9 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
           draft.title = draft.due = "";
         }, "Task created.");
       };
-      const todo = h("section", { class: "d3-panel", "aria-label": "Tasks", id: "deal-tasks", tabindex: "-1" },
+      const todo = h("section", { class: "workspace-panel", "aria-label": "Tasks", id: "deal-tasks", tabindex: "-1" },
         h("h2", {}, "Follow-up tasks"),
-        tasks.length ? h("ul", { class: "d3-items" }, tasks.map((t) => {
+        tasks.length ? h("ul", { class: "workspace-items" }, tasks.map((t) => {
           const late = !t.done_at && new Date(t.due_at).getTime() < now();
           return h("li", {},
             h("div", {}, h("strong", {}, t.title), h("small", {}, `${dateTime(t.due_at)}${t.created_by === "agent" ? " · created by the agent" : ""}`)),
@@ -84,7 +84,7 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
               button("Complete", { "data-key": `done-${t.id}`, "aria-label": `Complete: ${t.title}`, disabled: busy, onclick: () => act(`done-${t.id}`, () => api.finishTask(t.id), "Task completed.") }),
             ]);
         })) : h("p", { class: "cx-empty" }, "No tasks yet."),
-        h("form", { class: "d3-form", onsubmit: addTask },
+        h("form", { class: "workspace-form", onsubmit: addTask },
           h("label", {}, "New task", h("input", { type: "text", "data-key": "task-title", required: true, maxlength: "200", value: draft.title, oninput: (e) => { draft.title = e.target.value; } })),
           h("label", {}, "Due date", h("input", { type: "datetime-local", "data-key": "task-due", required: true, value: draft.due, oninput: (e) => { draft.due = e.target.value; } })),
           h("button", { type: "submit", class: "cx-btn", "data-key": "task-add", disabled: busy }, "Create task")));
@@ -94,9 +94,9 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
         confirming = null;
         act(`undo-${event.id}`, () => api.undo(event.id), "Change undone.");
       };
-      const history = h("section", { class: "d3-panel", "aria-label": "History" },
+      const history = h("section", { class: "workspace-panel", "aria-label": "History" },
         h("h2", {}, "History"),
-        h("ol", { class: "d3-items" }, [...events].reverse().map((event) => {
+        h("ol", { class: "workspace-items" }, [...events].reverse().map((event) => {
           const told = describeEvent(event, names, deal.currency);
           const quote = quotes == null ? "" : quoteForEvent(event, quotes, deal.id);
           return h("li", {},
@@ -119,7 +119,7 @@ export function mountDeal(root, api, { id, tab, now = () => Date.now() } = {}) {
           if (node instanceof HTMLElement) node.focus({ preventScroll: true });
         });
       }
-      return [head(contactName(contact), back), h("div", { class: "d3-deal" }, h("div", {}, info, todo), history)];
+      return [head(contactName(contact), back), h("div", { class: "workspace-deal" }, h("div", {}, info, todo), history)];
     },
   });
 }

@@ -1,5 +1,5 @@
 import { demo } from "./runtime";
-import { api } from "../d3/client";
+import { api } from "../workspace/client";
 import { createHttpApi } from "../conversations/httpApi.js";
 import { createFakeApi } from "../conversations/fakeApi.js";
 import type { Conversation, User } from "./types";

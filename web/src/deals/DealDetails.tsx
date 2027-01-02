@@ -5,7 +5,7 @@ import { Icon } from "../components/identity";
 import type { DealActivity, DealEvent } from "../demo/api";
 import type { StageColumn } from "../lib/types";
 import { dateTime, money, timeShort } from "../lib/display-format.js";
-import { describeEvent, lookup, queueChange } from "../d3/logic.js";
+import { describeEvent, lookup, queueChange } from "../workspace/logic.js";
 import { api, clock, useDeal } from "./data";
 import { Conversation, Tasks } from "./DealTabs";
 import { SuggestionGuide } from "./SuggestionGuide";

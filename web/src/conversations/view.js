@@ -1,5 +1,5 @@
 import { crmHref } from "../nav.js";
-// DOM view for the conversations screen (D2), using the D0 classes plus conversations.css.
+// DOM view for the conversations screen, using shared classes plus conversations.css.
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
 import { stageName } from "../lib/i18n.js";
 import { timeShort } from "../lib/display-format.js";

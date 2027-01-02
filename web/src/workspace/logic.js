@@ -1,4 +1,4 @@
-// Text and rules of the D3 screens, without DOM.
+// Text and rules of the workspace screens, without DOM.
 import { money } from "../lib/display-format.js";
 import { stageName } from "../lib/i18n.js";
 

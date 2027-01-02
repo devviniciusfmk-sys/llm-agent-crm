@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import { mountApprovals } from "../d3/approvals.js";
-import { api } from "../d3/client";
-import "../d3/d3.css";
-import "../d3/agent.css";
+import { mountApprovals } from "../workspace/approvals.js";
+import { api } from "../workspace/client";
+import "../workspace/workspace.css";
+import "../workspace/agent.css";
 
 export const route = { path: "/agent", current: "approvals" as const };
 

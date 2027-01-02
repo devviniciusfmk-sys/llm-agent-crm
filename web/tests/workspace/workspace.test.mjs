@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createApi } from "../../src/d3/api.js";
-import { createFakeApi } from "../../src/d3/fake.js";
-import { approvalEvent, dealIdFrom, describeEvent, describeSide, duration, errorText, lookup, percent, queueChange, splitQuote, toIso } from "../../src/d3/logic.js";
+import { createApi } from "../../src/workspace/api.js";
+import { createFakeApi } from "../../src/workspace/fake.js";
+import { approvalEvent, dealIdFrom, describeEvent, describeSide, duration, errorText, lookup, percent, queueChange, splitQuote, toIso } from "../../src/workspace/logic.js";
 import { getLanguage, setLanguage } from "../../src/lib/i18n.js";
 
 const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });

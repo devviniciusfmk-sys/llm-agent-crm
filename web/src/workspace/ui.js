@@ -1,5 +1,5 @@
 import { crmHref } from "../nav.js";
-// Small DOM helpers and the load / error / signed-out cycle shared by the D3 screens.
+// Small DOM helpers and the load / error / signed-out cycle shared by the workspace screens.
 import { errorText } from "./logic.js";
 
 export function h(tag, attrs = {}, ...children) {

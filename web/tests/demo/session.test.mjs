@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createDemoApi, DEMO_NOW, getDemoApi } from "../../src/demo/api.js";
 import { createFakeApi as boardApi } from "../../src/board/fake.js";
 import { createFakeApi as chatApi } from "../../src/conversations/fakeApi.js";
-import { createFakeApi as detailApi } from "../../src/d3/fake.js";
+import { createFakeApi as detailApi } from "../../src/workspace/fake.js";
 import { filterBoard } from "../../src/demo/filter.js";
-import { readHome } from "../../src/d3/panel.js";
+import { readHome } from "../../src/workspace/panel.js";
 
 const allDeals = (board) => board.stages.flatMap((s) => s.deals);
 const stageOf = (board, id) => board.stages.find((s) => s.deals.some((d) => d.id === id));

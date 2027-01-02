@@ -1,4 +1,4 @@
-"""Block B1 with a fake model and a fake policy. No database, no network."""
+"""Agent graph with a fake model and a fake policy. No database, no network."""
 
 from __future__ import annotations
 

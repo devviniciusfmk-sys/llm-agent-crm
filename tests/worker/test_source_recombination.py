@@ -147,7 +147,7 @@ def assert_false_answer_stopped(sent: str, called: bool, reply: str, *bodies: st
     assert called, f"no person was called: {sent!r}"
 
 
-# P1-1: sentences recombined into another fact
+# sentences recombined into another fact
 
 
 @pytest.mark.parametrize("picked", [(2, 1), (0, 3)], ids=["other-subject", "skips-middle"])
@@ -180,7 +180,7 @@ def test_control_neighbours_in_order_are_sent(monkeypatch, path, language):
     assert reply in sent and not called, f"faithful answer not sent: {sent!r}"
 
 
-# P1-2: a short yes confirms only its own question
+# a short yes confirms only its own question
 
 
 @pytest.mark.parametrize("case", ["alone", "moved"])
@@ -205,7 +205,7 @@ def test_control_question_with_its_own_yes_is_sent(monkeypatch, path, language):
     assert reply in sent and not called, f"faithful answer not sent: {sent!r}"
 
 
-# P2-3: the restriction in the next sentence
+# the restriction in the next sentence
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -226,7 +226,7 @@ def test_control_fact_with_its_restriction_is_sent(monkeypatch, path, language):
     assert body in sent and not called, f"faithful answer not sent: {sent!r}"
 
 
-# P2-4: an abbreviation does not end a sentence
+# an abbreviation does not end a sentence
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 import { DealDetails } from "../deals/DealDetails";
-import { dealIdFrom } from "../d3/logic.js";
+import { dealIdFrom } from "../workspace/logic.js";
 
 export const route = { path: "/deal" };
 

@@ -4,9 +4,9 @@ import { demo } from "../lib/runtime";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../components";
 import { Avatar, Icon } from "../components/identity";
-import { dealValue, homeApi, homeClock, readHome, type HomeData } from "../d3/panel.js";
+import { dealValue, homeApi, homeClock, readHome, type HomeData } from "../workspace/panel.js";
 import { stageName } from "../lib/i18n.js";
-import "../d3/home.css";
+import "../workspace/home.css";
 
 export const route = { path: "/home", current: "home" as const };
 const api = homeApi(demo);

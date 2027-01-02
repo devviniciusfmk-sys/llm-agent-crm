@@ -1,7 +1,7 @@
-"""Block C3: replying, taking over, tasks, numbers and the SSE stream.
+"""Replies, human takeover, tasks, metrics and the event stream.
 
-The reads of conversations and messages belong to C1. Visibility comes from `app.db.visibility`:
-what a seller may not see answers 404, as if it did not exist.
+Conversation and message reads use the visibility rules in `app.db.visibility`.
+Requests for records outside the seller’s scope return 404.
 """
 from __future__ import annotations
 

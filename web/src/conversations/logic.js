@@ -1,4 +1,4 @@
-// Pure logic for the conversations screen (block D2). No DOM, no network.
+// Pure logic for the conversations screen. No DOM, no network.
 // Shapes follow contracts/openapi.yaml: Conversation, Message, Error.
 
 export const MODES = Object.freeze({ AGENT: 'agent', HUMAN: 'human' });

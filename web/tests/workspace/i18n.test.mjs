@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getLanguage, initLanguage, setLanguage, stageName } from "../../src/lib/i18n.js";
-import { quoteForEvent } from "../../src/d3/logic.js";
+import { quoteForEvent } from "../../src/workspace/logic.js";
 import { checkRecording, STEP_IDS } from "../../crm/check.js";
 
 test("the app stays in English after an old client requests Portuguese", () => {
@@ -87,7 +87,7 @@ function recording(extra = {}) {
   };
 }
 
-test("replay accepts eight recorded steps and refuses a fixture", () => {
+test("replay accepts a complete recording and refuses a fixture", () => {
   assert.equal(checkRecording(recording()).ok, true);
   assert.equal(checkRecording(recording({ test_fixture: true })).reason, "fixture");
   assert.equal(checkRecording(recording({ recorded_replies: false })).reason, "recorded");

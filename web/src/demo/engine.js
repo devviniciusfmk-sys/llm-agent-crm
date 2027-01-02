@@ -1,5 +1,5 @@
 import { ApiError } from "../board/api.js";
-import { describeSuggestion, lookup } from "../d3/logic.js";
+import { describeSuggestion, lookup } from "../workspace/logic.js";
 import { financing } from "./catalog.js";
 import { metricsFor } from "./metrics.js";
 import { DAY, iso, makeMessage } from "./seed.js";

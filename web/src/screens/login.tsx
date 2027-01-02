@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Brand } from "../components/identity";
-import { mountLogin } from "../d3/login.js";
-import { api } from "../d3/client";
+import { mountLogin } from "../workspace/login.js";
+import { api } from "../workspace/client";
 import "../styles/login.css";
 
 export const route = { path: "/sign-in" };

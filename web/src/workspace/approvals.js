@@ -100,7 +100,7 @@ export function mountApprovals(root, api) {
         render();
         (root.querySelector(`[data-key="pick-${id}"]`) ?? root.querySelector('[data-key="title"]'))?.focus();
       };
-      const tabs = h("div", { class: "cx-actions d3-tabs", role: "group", "aria-label": "Status" },
+      const tabs = h("div", { class: "cx-actions workspace-tabs", role: "group", "aria-label": "Status" },
         TABS.map(([id, title]) => button(title, {
           "data-key": `tab-${id}`, "aria-pressed": String(tab === id), disabled: busy,
           onclick: () => { tab = id; selectedId = null; pane = "list"; render(); refresh(); },
@@ -109,13 +109,13 @@ export function mountApprovals(root, api) {
       const row = (p) => {
         const name = contactName(p.deal.contact);
         return h("button", {
-          type: "button", class: "d3-pick", "data-key": `pick-${p.id}`,
+          type: "button", class: "workspace-pick", "data-key": `pick-${p.id}`,
           "aria-current": current && p.id === current.id ? "true" : "false",
           disabled: busy,
           onclick: () => openDetail(p.id),
-        }, avatar(name), h("span", { class: "d3-pick-copy" },
+        }, avatar(name), h("span", { class: "workspace-pick-copy" },
           h("strong", {}, name), h("span", {}, `${p.deal.title} · ${money(p.deal.value_cents, p.deal.currency)}`),
-          h("span", { class: "d3-change" }, queueChange(p.before, p.after, names, p.deal.currency)),
+          h("span", { class: "workspace-change" }, queueChange(p.before, p.after, names, p.deal.currency)),
           h("span", { class: "agent-preview" }, p.evidence?.body)));
       };
 
@@ -123,7 +123,7 @@ export function mountApprovals(root, api) {
         const back = narrow && pane === "detail"
           ? button("Back", { "data-key": "approval-back", onclick: backToList })
           : null;
-        if (!p) return h("div", { class: "d3-decision" }, back, h("p", { class: "cx-empty" }, EMPTY[status]));
+        if (!p) return h("div", { class: "workspace-decision" }, back, h("p", { class: "cx-empty" }, EMPTY[status]));
         const name = contactName(p.deal.contact);
         const { event, undone } = status === "approved" ? approvalEvent(history[p.deal.id] ?? [], p.id) : {};
         const stateLabel = undone ? badge("Undone")
@@ -137,8 +137,8 @@ export function mountApprovals(root, api) {
           const here = document.activeElement;
           if (here && here !== document.body && root.contains(here) && here.dataset.key && here.dataset.key !== "title") return;
           const next = root.querySelector('[data-key="approval-back"]')
-            ?? root.querySelector('.d3-pick[aria-current="true"]')
-            ?? root.querySelector(".d3-pick")
+            ?? root.querySelector('.workspace-pick[aria-current="true"]')
+            ?? root.querySelector(".workspace-pick")
             ?? root.querySelector(`[data-key="tab-${tab}"]`)
             ?? root.querySelector('[data-key="title"]');
           next?.focus();
@@ -159,34 +159,34 @@ export function mountApprovals(root, api) {
           returnFocus(key);
         };
         const talk = p.deal.conversation_id != null
-          ? h("a", { class: "d3-link", href: crmHref(`/conversations?id=${p.deal.conversation_id}`) }, "Open conversation")
+          ? h("a", { class: "workspace-link", href: crmHref(`/conversations?id=${p.deal.conversation_id}`) }, "Open conversation")
           : null;
         const dealName = p.deal.title || "Deal";
         const dealLabel = `Open deal: ${dealName}`;
-        const links = h("div", { class: "d3-links" },
-          h("a", { class: "d3-link", href: crmHref(`/deal?id=${p.deal.id}`), title: dealLabel, "aria-label": dealLabel }, dealName),
+        const links = h("div", { class: "workspace-links" },
+          h("a", { class: "workspace-link", href: crmHref(`/deal?id=${p.deal.id}`), title: dealLabel, "aria-label": dealLabel }, dealName),
           talk);
         const actions = p.status === "pending"
-          ? h("div", { class: "cx-actions d3-decide" },
+          ? h("div", { class: "cx-actions workspace-decide" },
             button("Approve", { "aria-keyshortcuts": "Alt+A", title: "Approve (Alt+A)", "data-key": `approve-${p.id}`, "data-variant": "primary", disabled: busy, onclick: decide("approve", `Proposal for ${name} approved.`) }),
             button("Reject", { "aria-keyshortcuts": "Alt+R", title: "Reject (Alt+R)", "data-key": `reject-${p.id}`, "data-variant": "danger", disabled: busy, onclick: decide("reject", `Proposal for ${name} rejected.`) }))
           : event?.can_undo
-            ? h("div", { class: "cx-actions d3-decide" },
+            ? h("div", { class: "cx-actions workspace-decide" },
               button("Undo", { "data-key": `undo-${p.id}`, disabled: busy, onclick: undo() }))
             : null;
-        return h("article", { class: "d3-decision", "data-status": p.status, "aria-label": `Proposal for ${name}` },
+        return h("article", { class: "workspace-decision", "data-status": p.status, "aria-label": `Proposal for ${name}` },
           back,
-          h("div", { class: "d3-who" },
+          h("div", { class: "workspace-who" },
             avatar(name),
             h("div", { class: "agent-identity" }, h("h2", {}, name, " ", stateLabel), links)),
           dealFacts(p.deal, names),
           h("time", { class: "agent-time", datetime: p.created_at }, `Suggested ${dateTime(p.created_at)}`),
-          h("p", { class: "d3-move" }, stageMove ? "Suggested stage change" : "Suggested change"),
+          h("p", { class: "workspace-move" }, stageMove ? "Suggested stage change" : "Suggested change"),
           h("div", { class: "cx-diff" },
             h("div", {}, stageBox(p.before, names, p.deal.currency)),
             h("span", { "aria-label": "changes to" }, "→"),
             h("div", {}, stageBox(p.after, names, p.deal.currency))),
-          h("div", { class: "d3-proof-block" },
+          h("div", { class: "workspace-proof-block" },
             proof(p.evidence),
             actions),
           p.status === "pending" && h("div", { class: "agent-shortcuts" },
@@ -200,8 +200,8 @@ export function mountApprovals(root, api) {
         status !== tab
           ? !state.alert && h("span", { class: "cx-skeleton", role: "status", "aria-label": "Loading" })
           : proposals.length
-            ? h("div", { class: "d3-split", "data-pane": narrow ? pane : "both" },
-                (!narrow || pane === "list") && h("div", { class: "d3-queue-list" }, proposals.map(row)),
+            ? h("div", { class: "workspace-split", "data-pane": narrow ? pane : "both" },
+                (!narrow || pane === "list") && h("div", { class: "workspace-queue-list" }, proposals.map(row)),
                 (!narrow || pane === "detail") && detail(current))
             : h("p", { class: "cx-empty" }, emptyCopy),
       ];
@@ -211,7 +211,7 @@ export function mountApprovals(root, api) {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing) return;
     const action = { a: "approve", r: "reject" }[e.key.toLowerCase()];
     if (!action) return;
-    const target = root.querySelector(`.d3-decision button[data-key^="${action}-"]:not(:disabled)`);
+    const target = root.querySelector(`.workspace-decision button[data-key^="${action}-"]:not(:disabled)`);
     if (target) { e.preventDefault(); target.click(); }
   }
   root.addEventListener("keydown", onShortcut);

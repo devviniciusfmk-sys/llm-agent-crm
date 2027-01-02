@@ -508,7 +508,7 @@ def test_a_missing_language_is_read_from_the_history():
     assert handoff_language(None, history) == "es"
 
 
-# Phrases from handoffs/R8-frases-e-padrao-coord2.md, plus ten written here before the run.
+# Regression phrases plus ten examples written before the run.
 _FILE_STOP = (
     "Registrei sua proposta para a equipe avaliar.",
     "Anotei seu pedido.",
@@ -737,7 +737,7 @@ def test_a_question_or_an_explanation_is_not_a_confirmation(reply):
     assert outcome.result.reply == reply
 
 
-# Phrases from handoffs/R8-regra-v31-coord2.md. Written after the shape, not used to tune it.
+# Held-out phrases written after defining the rule.
 _V31_STOP = (
     "Não se preocupe, seu pedido foi registrado.",
     "Não se preocupe que já registrei seu pedido.",

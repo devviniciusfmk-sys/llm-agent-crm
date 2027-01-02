@@ -40,7 +40,7 @@ async function checkComposer(page, width, height, { scroll = false } = {}) {
 async function checkDecisions(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(new URL("agent/", process.argv[2]).href);
-  const queue = page.locator(".d3-queue-list .d3-pick");
+  const queue = page.locator(".workspace-queue-list .workspace-pick");
   const empty = page.getByText("Nothing to approve right now.", { exact: true });
   await queue.nth(2).waitFor();
   const names = await queue.locator("strong").allTextContents();

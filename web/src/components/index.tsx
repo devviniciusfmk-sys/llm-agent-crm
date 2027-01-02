@@ -32,14 +32,14 @@ function keepOffCard(e: { stopPropagation: () => void }) {
   e.stopPropagation();
 }
 
-/** One deal card. D1 passes the whole move control; it is not spread onto the row. */
+/** A deal card receives the complete move control from the board. */
 export function DealCard({
   deal, ownerName, age, dragging, onOpen, moveControl, lastMessage,
   stages: _stages, onMove: _onMove, ...rest
 }: {
   deal: Deal; ownerName?: string; age?: string; dragging?: boolean; onOpen?: (d: Deal) => void;
   moveControl?: ReactNode; lastMessage?: string;
-  /** Ignored. D1 supplies `moveControl` instead of a permanent menu. */
+  /** Ignored. The board supplies `moveControl` instead of a permanent menu. */
   stages?: { id: number; name: string }[];
   onMove?: (d: Deal, stageId: number) => void;
 } & Record<string, unknown>) {
@@ -73,7 +73,7 @@ export function DealCard({
   );
 }
 
-/** A stage column. `renderDeal` lets D1 swap in the draggable wrapper. */
+/** A stage column. `renderDeal` lets the board supply the draggable wrapper. */
 export function Column({ stage, renderDeal }: { stage: StageColumn; renderDeal?: (d: Deal) => ReactNode }) {
   return (
     <section className="cx-col" data-kind={stage.kind} data-stage={stage.key} aria-labelledby={`st-${stage.id}`}>

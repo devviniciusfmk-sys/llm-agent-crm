@@ -1,4 +1,4 @@
-// Client for the D3 operations of contracts/openapi.yaml. fake.js has the same shape.
+// Client for the workspace endpoints in contracts/openapi.yaml. fake.js has the same shape.
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message || code);

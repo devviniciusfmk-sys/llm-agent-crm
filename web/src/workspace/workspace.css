@@ -1,0 +1,57 @@
+/* Shared styles for deal details, home, sign-in and tabs. */
+.workspace-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);min-width:0;display:grid;gap:var(--s3);align-content:start;overflow-wrap:anywhere}
+.workspace-panel h2{font-size:18px}
+.workspace-panel p{margin:0}
+.workspace-panel small{color:var(--ink-2);display:block}
+.workspace-panel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s1) var(--s3);margin:0}
+.workspace-panel dt{color:var(--ink-2)}
+.workspace-panel dd{margin:0}
+.workspace-deal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);align-items:start}
+.workspace-deal>div{display:grid;gap:var(--s4);min-width:0}
+.workspace-items{list-style:none;margin:0;padding:0;display:grid}
+.workspace-items li{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:space-between;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.workspace-items li>div{min-width:0;flex:1 1 200px}
+.workspace-form{display:grid;gap:var(--s3)}
+.workspace-form label{display:grid;gap:var(--s1);font-weight:600}
+.workspace-form input{min-height:44px;width:100%;min-width:0;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:0 var(--s2);background:var(--card);color:var(--ink);font-weight:400}
+.workspace-login{max-width:400px}
+.workspace-tabs{margin:0 0 var(--s4);border-bottom:1px solid var(--line)}
+.workspace-tabs .cx-btn{background:transparent;border:0;border-radius:0;box-shadow:none}
+.workspace-tabs .cx-btn[aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--pine);color:var(--pine)}
+.workspace-split{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.workspace-queue-list{border-right:1px solid var(--line);display:grid;align-content:start}
+.workspace-pick{display:grid;gap:2px;width:100%;text-align:left;min-height:44px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font:inherit;padding:12px;cursor:pointer}
+.workspace-pick[aria-current="true"]{background:var(--pine-wash);box-shadow:inset 3px 0 0 var(--pine)}
+.workspace-decision{padding:var(--s4);display:grid;gap:8px;align-content:start}
+.workspace-who{display:grid;gap:0;justify-items:start}
+.workspace-who h2{margin:0;font-size:18px}
+.workspace-move{margin:0}
+.workspace-change{color:var(--ink-2)}
+.workspace-proof-block{display:grid;gap:8px}
+.workspace-decide{align-items:center}
+.workspace-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-width:0;width:100%}
+.workspace-links .workspace-link{margin-right:0}
+@media (max-width:760px){
+  .workspace-split{grid-template-columns:minmax(0,1fr)}
+  .workspace-split[data-pane="list"]>.workspace-decision,.workspace-split[data-pane="detail"]>.workspace-queue-list{display:none}
+  .workspace-tabs.cx-actions{flex-wrap:nowrap;gap:0;overflow:hidden}
+  .workspace-tabs .cx-btn{flex:1 1 0;min-width:0;max-width:100%;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .workspace-decision .workspace-link{font-size:14px}
+  /* The deal link and the conversation stay on one line. Reject and Approve share the next. */
+  .workspace-links{flex-wrap:nowrap}
+  .workspace-links .workspace-link{white-space:nowrap}
+  .workspace-links .workspace-link:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .workspace-links .workspace-link:not(:first-child){flex:none}
+  .workspace-decision .workspace-decide{flex-wrap:nowrap}
+  .workspace-decision .workspace-decide .cx-btn{flex:1 1 0;min-width:0}
+}
+.workspace-link{color:var(--pine);display:inline-flex;align-items:center;min-height:44px}
+.cx-proposal h2{font-size:18px}
+a.cx-btn{color:inherit;text-decoration:none}
+a.cx-btn[data-variant="primary"]{color:var(--on-pine)}
+.workspace-list .workspace-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s2)}
+.workspace-big{font-size:36px;font-weight:700}
+.workspace-bars{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.workspace-bars li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:var(--s2);align-items:center}
+.workspace-bars progress{width:100%;height:12px;accent-color:var(--pine)}
+@media (max-width:760px){.workspace-deal{grid-template-columns:minmax(0,1fr)}}

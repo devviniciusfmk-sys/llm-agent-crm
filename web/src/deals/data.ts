@@ -2,7 +2,7 @@ import { demo } from "../lib/runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createApi as boardClient } from "../board/api.js";
 import { createHttpApi } from "../conversations/httpApi.js";
-import { createApi as dealClient } from "../d3/api.js";
+import { createApi as dealClient } from "../workspace/api.js";
 import { DEMO_NOW, getDemoApi, type DemoApi } from "../demo/api.js";
 
 type DetailApi = Pick<DemoApi, "board" | "dealDetail" | "listProposals" | "listMessages" | "subscribe" |

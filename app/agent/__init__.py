@@ -1,4 +1,4 @@
-"""Block B: the agent. It has no database and no write tool, it only returns a result."""
+"""The agent returns a result without database access or write tools."""
 
 from __future__ import annotations
 
