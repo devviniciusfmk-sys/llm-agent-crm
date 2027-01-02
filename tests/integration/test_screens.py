@@ -13,7 +13,7 @@ def test_screen_paths_serve_the_app_and_unknown_paths_stay_404(tmp_path, monkeyp
     monkeypatch.setattr(main, "WEB_DIST", tmp_path)
     client = TestClient(main.create_app())
 
-    for path in ("/", *main.SCREEN_PATHS, *main.LEGACY_PATHS, "/ficha?id=3", "/deal?id=3"):
+    for path in ("/", *main.SCREEN_PATHS, *(path + "/" for path in main.SCREEN_PATHS), "/deal?tab=tasks&id=3", "/deal?id=3"):
         response = client.get(path)
         assert response.status_code == 200 and "id=root" in response.text, path
     for path in ("/nope", "/api/nope"):

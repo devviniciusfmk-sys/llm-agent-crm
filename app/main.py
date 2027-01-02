@@ -17,8 +17,6 @@ CRM_DIR = WEB / "crm"
 FONT_DIR = WEB / "public" / "fonts"
 # Paths of the screens in web/src/screens. Each gets index.html; any other unknown path stays 404.
 SCREEN_PATHS = ("/pipeline", "/home", "/conversations", "/agent", "/deal", "/sign-in")
-# The browser normalizes legacy links, preserving their query and fragment.
-LEGACY_PATHS = ("/conversas", "/aprovacoes", "/ficha", "/painel", "/entrar")
 
 
 def database_ready() -> bool:
@@ -48,7 +46,7 @@ def create_app() -> FastAPI:
             status_code=200 if ready else 503,
         )
 
-    # Static replay and the local Inter files, before the app catch-all.
+    # Browser demo and the local Inter files, before the app catch-all.
     if FONT_DIR.is_dir():
         app.mount("/fonts", StaticFiles(directory=FONT_DIR), name="fonts")
     if CRM_DIR.is_dir():
@@ -61,7 +59,7 @@ def create_app() -> FastAPI:
         def screen() -> FileResponse:
             return FileResponse(index)
 
-        for path in (*SCREEN_PATHS, *LEGACY_PATHS):
+        for path in SCREEN_PATHS:
             app.add_api_route(path, screen, methods=["GET"], include_in_schema=False)
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
     return app

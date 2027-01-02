@@ -1,20 +1,14 @@
 import { dealIdFrom } from "./workspace/logic.js";
 
-const previous = new Map([
-  ["/painel", "/home"], ["/ficha", "/deal"], ["/aprovacoes", "/agent"],
-  ["/conversas", "/conversations"], ["/entrar", "/sign-in"],
-]);
-
-function canonical(path, search) {
-  const route = previous.get(path) ?? path;
+function canonical(route, search) {
   return route === "/deal" && dealIdFrom(search) == null ? "/pipeline" : route;
 }
 
-// Keep old bookmarks and deep links working without a reload or a back-button loop.
+// Keep bookmarks and deep links working without a reload or a back-button loop.
 export function normalizeLocation() {
   const path = routePath();
   const route = canonical(path, location.search);
-  if (route !== path) {
+  if (ROUTES.has(route) && location.pathname !== appBase() + route) {
     history.replaceState(history.state, "", appBase() + route + location.search + location.hash);
   }
 }
