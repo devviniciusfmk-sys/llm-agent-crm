@@ -1,4 +1,4 @@
-"""The recorder against a stand-in transport. It proves the recorder, not the CRM."""
+"""Public fields and approval history over an in-memory mock transport."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 import httpx
 import pytest
 
-from demo.recorder import record as rec
+from . import walkthrough as rec
 
 PASSWORD, TOKEN, CSRF = "pw-for-test", "session-for-test", "csrf-for-test"
 PROPOSAL_STAGE, QUALIFYING = 3, 2
@@ -19,7 +19,7 @@ class StandIn:
     def __init__(self) -> None:
         self.reset()
         self.contact_name = rec.SCRIPT_NAME
-        self.card_title = "Sistema residencial"
+        self.card_title = "Farm solar"
         self.fake_parts: list[str] = []
         self.writes: list[str] = []
 
@@ -29,14 +29,14 @@ class StandIn:
 
     def event(self, id, action, before, after, proposal_id=None, undoes=None) -> dict:
         return {
-            "id": id, "actor": "user", "user_name": "Marta", "action": action,
+            "id": id, "actor": "user", "user_name": "Morgan Ellis", "action": action,
             "before": before, "after": after, "proposal_id": proposal_id,
             "undoes_event_id": undoes, "can_undo": True, "created_at": AT,
         }
 
     def deal(self) -> dict:
         return {
-            "id": 1, "title": self.card_title, "value_cents": 100, "currency": "BRL",
+            "id": 1, "title": self.card_title, "value_cents": 100, "currency": "USD",
             "stage_id": self.stage, "version": len(self.events), "stage_entered_at": AT,
             "owner_id": 2, "conversation_id": 7 if self.messages else None,
             "pending_proposals": sum(p["status"] == "pending" for p in self.proposals),
@@ -70,8 +70,8 @@ class StandIn:
             body = json.loads(request.content)["body"]
             self.say("customer", body)
             if body == rec.QUESTION:
-                source = {"chunk_id": 9, "document_title": "Garantia (DEMO)", "quote": "25 anos"}
-                self.say("agent", "25 anos", [source])
+                source = {"chunk_id": 9, "document_title": "Warranty (DEMO)", "quote": "25 years"}
+                self.say("agent", "25 years", [source])
             else:
                 self.proposals.append({
                     "id": 5, "action": "move_stage", "status": "pending", "created_at": AT,
@@ -100,7 +100,7 @@ class StandIn:
             "/api/board": {
                 "stages": [{"id": self.stage, "key": "k", "name": "n", "kind": "open",
                             "total_cents": 100, "deals": [self.deal()]}],
-                "users": [{"id": 2, "name": "Ana", "role": "seller",
+                "users": [{"id": 2, "name": "Avery Reed", "role": "seller",
                            "email": "never@kept.test"}],
             },
             "/api/conversations": [chat] if self.messages else [],
@@ -115,9 +115,22 @@ class StandIn:
 
 
 def run(stand_in: StandIn, reset=None) -> dict:
-    http = httpx.Client(base_url="http://127.0.0.1:8000", transport=httpx.MockTransport(stand_in))
-    api = rec.Api(http, wait_seconds=0, pause=0)
-    return rec.record(api, "http://127.0.0.1:8000", PASSWORD, reset)
+    api = rec.Api(stand_in)
+    with api.http:
+        assert api.sign_in(PASSWORD)
+        steps = rec.walkthrough(api, reset)
+        fixture = {
+            "format": rec.FORMAT,
+            "version": rec.VERSION,
+            "steps": steps,
+            "provenance": {
+                "origin": str(api.http.base_url),
+                "restart": "observed" if reset else "replay",
+                "payload_sha256": rec.digest(steps),
+            },
+        }
+        rec.verify(fixture)
+        return fixture
 
 
 @pytest.mark.parametrize("observed", [False, True])
@@ -158,13 +171,13 @@ def test_nothing_is_written_to_an_api_that_is_not_the_fresh_demo(problem: str) -
 
 def test_a_title_outside_the_seed_is_refused() -> None:
     stand_in = StandIn()
-    stand_in.card_title = "Contrato real"
+    stand_in.card_title = "Real contract"
     with pytest.raises(rec.Refused, match="a card is not from the DEMO seed"):
         run(stand_in)
     assert [path for path in stand_in.writes if path != "/api/login"] == []
 
 
-def test_a_changed_file_does_not_verify() -> None:
+def test_a_changed_fixture_does_not_verify() -> None:
     recording = run(StandIn())
     edited = copy.deepcopy(recording)
     edited["steps"][2]["state"]["messages"][-1]["body"] = "typed by hand"

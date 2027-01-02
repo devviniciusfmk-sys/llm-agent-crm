@@ -1,31 +1,17 @@
-"""Records the walkthrough of the DEMO against a running local API, for a static replay.
+"""In-memory, mock-only contract checks for the original eight-step walkthrough."""
 
-DEMO_PASSWORD=... python -m demo.recorder.record OUTPUT.json [--base-url http://127.0.0.1:8000]
-python -m demo.recorder.record --verify OUTPUT.json
-
-Every answer in the file came from the API. Nothing is typed in by hand, and only the fields
-listed here are kept: no cookie, password, header or token. See demo/recorder/README.md.
-"""
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
-import os
-import re
-import shlex
-import subprocess
-import sys
-import time
 from collections.abc import Callable
-from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
-from demo.seed.seed import (
+from demo.seed.smoke import QUESTION, REQUEST, Refused, local_origin
+from demo.seed.workspace import (
+    PHONES,
     SCRIPT_NAME,
     SCRIPT_PHONE,
     USERS,
@@ -45,24 +31,11 @@ STEPS = (
     "undo",
     "restart",
 )
-# The two ready messages of the walkthrough, the same as demo/seed/smoke.py.
-QUESTION = "Qual é a garantia dos painéis?"
-REQUEST = "Pode mandar a proposta, minha conta é 600 reais."
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
-DEMO_PHONE = re.compile(r"\+55539(000\d{5}|99990000)")
 SENT = {"sent", "delivered", "read"}
-ROOT = Path(__file__).resolve().parents[2]
-
-
-class Refused(SystemExit):
-    """The recording stops. No file is written."""
-
-
-# ---- public fields -------------------------------------------------------------------------
 
 
 def pick(row: dict, names: str, **nested: Callable[[Any], Any]) -> dict:
-    """The listed fields only. A missing one stops the recording; an extra one is dropped."""
+    """Require every listed field and drop extra fields."""
     out = {name: row[name] for name in names.split()}
     for name, shape in nested.items():
         out[name] = None if row[name] is None else shape(row[name])
@@ -80,7 +53,7 @@ def demo_name(name: str) -> None:
 
 def contact(row: dict) -> dict:
     demo_name(row["name"])
-    if row["phone"] is None or not DEMO_PHONE.fullmatch(row["phone"]):
+    if row["phone"] not in PHONES.values():
         raise Refused("refused: a phone is not from the DEMO seed")
     return pick(row, "id name phone opted_out")
 
@@ -165,24 +138,11 @@ def detail(row: dict) -> dict:
 # ---- the API -------------------------------------------------------------------------------
 
 
-def local_origin(url: str) -> str:
-    parts = urlsplit(url)
-    if (
-        parts.scheme not in ("http", "https")
-        or parts.hostname not in LOCAL_HOSTS
-        or parts.username is not None
-        or parts.password is not None
-        or parts.path not in ("", "/")
-        or parts.query
-        or parts.fragment
-    ):
-        raise Refused("refused: the API must be a plain local origin, like http://127.0.0.1:8000")
-    return f"{parts.scheme}://{parts.netloc}"
-
-
 class Api:
-    def __init__(self, http: httpx.Client, wait_seconds: float = 60, pause: float = 1) -> None:
-        self.http, self.wait_seconds, self.pause = http, wait_seconds, pause
+    def __init__(self, stand_in: Callable) -> None:
+        self.http = httpx.Client(
+            base_url="http://127.0.0.1:8000", transport=httpx.MockTransport(stand_in)
+        )
 
     def call(self, method: str, path: str, **kwargs: Any) -> Any:
         response = self.http.request(method, path, **kwargs)
@@ -194,15 +154,9 @@ class Api:
     def get(self, path: str) -> Any:
         return self.call("GET", path)
 
-    def wait(self, what: str, check: Callable[[], Any]) -> Any:
-        deadline = time.monotonic() + self.wait_seconds
-        while True:
-            found = check()
-            if found:
-                return found
-            if time.monotonic() >= deadline:
-                raise Refused(f"refused: timed out waiting for {what}")
-            time.sleep(self.pause)
+    def wait(self, what: str, check: Callable[[], Any]) -> None:
+        if not check():
+            raise Refused(f"missing mock response for {what}")
 
     def sign_in(self, password: str) -> bool:
         """Returns recorded_replies. The session stays in the client and is never stored."""
@@ -326,22 +280,13 @@ def walkthrough(api: Api, reset: Callable[[], None] | None = None) -> list[dict]
     return steps
 
 
-# ---- the file ------------------------------------------------------------------------------
-
-
 def digest(steps: list[dict]) -> str:
     text = json.dumps(steps, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _git(*args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
-    ).stdout.strip()
-
-
 def verify(recording: dict) -> None:
-    """Checks a file without the API: shape, hash, DEMO data and the story it tells."""
+    """Check the in-memory fixture for shape, hash, DEMO data and the story it tells."""
 
     def need(ok: bool, what: str) -> None:
         if not ok:
@@ -379,65 +324,3 @@ def verify(recording: dict) -> None:
     need(stage_of["undo"] == stage_of["suggestion"], "undo")
     need(stage_of["restart"] == stage_of["initial"], "restart")
     need(by_id["restart"]["state"]["messages"] == [], "restart messages")
-
-
-def record(api: Api, origin: str, password: str, reset: Callable[[], None] | None) -> dict:
-    recorded_replies = api.sign_in(password)
-    steps = walkthrough(api, reset)
-    recording = {
-        "format": FORMAT,
-        "version": VERSION,
-        "provenance": {
-            "origin": origin,
-            "recorder_commit": _git("rev-parse", "HEAD"),
-            "recorder_dirty": bool(_git("status", "--porcelain")),
-            "api_version": api.get("/openapi.json")["info"]["version"],
-            # True: the server says a scripted stand-in wrote the replies, not an AI.
-            "recorded_replies": recorded_replies,
-            "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "restart": "replay" if reset is None else "observed",
-            "payload_sha256": digest(steps),
-        },
-        "steps": steps,
-    }
-    verify(recording)
-    text = json.dumps(recording, ensure_ascii=False)
-    secrets = [password, api.http.headers.get("X-CSRF-Token")]
-    secrets.append(api.http.headers.get("Cookie", "").removeprefix("crm_session="))
-    if any(secret and secret in text for secret in secrets):
-        raise Refused("refused: a secret would be written")
-    return recording
-
-
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="python -m demo.recorder.record")
-    parser.add_argument("file", type=Path)
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
-    parser.add_argument("--reset-command", help="run without a shell, to observe a real restart")
-    parser.add_argument("--verify", action="store_true", help="check an existing file")
-    args = parser.parse_args(argv)
-    if args.verify:
-        verify(json.loads(args.file.read_text("utf-8")))
-        print("recording ok")
-        return
-    origin = local_origin(args.base_url)
-    password = os.environ.get("DEMO_PASSWORD")
-    if not password:
-        raise Refused("DEMO_PASSWORD is required")
-    reset = None
-    if args.reset_command:
-        command = shlex.split(args.reset_command)
-
-        def reset() -> None:
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
-
-    # trust_env=False: no proxy from the environment may stand between here and the local API.
-    with httpx.Client(base_url=origin, timeout=10, trust_env=False) as http:
-        recording = record(Api(http), origin, password, reset)
-    args.file.parent.mkdir(parents=True, exist_ok=True)
-    args.file.write_text(json.dumps(recording, ensure_ascii=False, indent=1) + "\n", "utf-8")
-    print(f"recorded {len(recording['steps'])} steps in {args.file}")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
