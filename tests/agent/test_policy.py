@@ -379,10 +379,11 @@ def test_proposal_expires_only_when_its_field_changed():
         ("hola", "es"),
         ("Thanks", "en"),
         ("obrigado", "pt"),
-        # In doubt, Portuguese.
-        ("casa de campo", "pt"),
-        ("ok 123", "pt"),
-        ("", "pt"),
+        # No distinguishing language cues.
+        ("casa de campo", "en"),
+        ("ok 123", "en"),
+        ("", "en"),
+        (None, "en"),
     ],
 )
 def test_the_whole_message_decides_the_language(text, expected):

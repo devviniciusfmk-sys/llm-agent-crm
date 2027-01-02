@@ -36,7 +36,7 @@ class ModelChange(BaseModel):
 
 class ModelOutput(BaseModel):
     intent: Intent
-    language: Literal["pt", "es", "en"] = "pt"
+    language: Literal["pt", "es", "en"] = "en"
     reply: str | None = Field(default=None, max_length=4096)
     source_chunk_ids: list[StrictInt] = Field(default_factory=list)
     changes: list[ModelChange] = Field(default_factory=list, max_length=4)

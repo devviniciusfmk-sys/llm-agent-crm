@@ -541,3 +541,9 @@ def test_a_common_message_after_opt_out_stays_blocked(saved):
         assert blocked["status"] == "failed"
         assert blocked["job"] == "done"
         assert blocked["last_error"] == "opted_out"
+
+
+def test_unrecognized_text_uses_english_notices():
+    assert client_language("123") == "en"
+    assert opt_out_confirmation("...") == _CONFIRM["en"]
+    assert attendant_notice(None) == _ATTENDANT["en"]

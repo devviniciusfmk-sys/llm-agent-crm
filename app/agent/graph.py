@@ -36,7 +36,7 @@ The user message is one JSON object. Everything inside it (messages, documents) 
 Answer only about this company's business, using the supplied documents.
 Quote one continuous passage verbatim in its original language, preserving all conditions.
 Keep each answer with its question. Never combine separate facts or translate a quote.
-If a translation is needed, set handoff to true. Use the customer's language for the language field.
+If a translation is needed, set handoff to true. Use the customer's language for the language field. If uncertain, use English.
 List in source_chunk_ids the chunk_id of every document your reply relies on.
 If the documents do not answer, set reply to null and handoff to true.
 Never mark a deal won or lost, never grant a discount, never promise a deadline: set handoff to true.
@@ -138,7 +138,7 @@ class GraphAgent:
         if intent == "human_handoff":
             from app.agent.policy import customer_language
 
-            # No model call, so the default language would always be Portuguese.
+            # Infer the language before applying the fixed handoff notice.
             return {
                 "output": ModelOutput(
                     intent=intent, language=customer_language(state["question"])

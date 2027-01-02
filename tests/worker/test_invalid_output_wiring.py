@@ -359,7 +359,7 @@ def test_an_earlier_ambiguous_turn_is_passed_over(monkeypatch, language):
 def test_without_an_earlier_customer_turn_others_do_not_set_the_language(
     monkeypatch, language, current
 ):
-    """Model, seller and later turns are ignored, so the default Portuguese stays."""
+    """Model, seller and later turns are ignored, so the English default applies."""
     text = QUESTION[language]
     db = Db(
         "pt",
@@ -367,7 +367,7 @@ def test_without_an_earlier_customer_turn_others_do_not_set_the_language(
         before=[("agent", text), ("user", text)],
         after=[("customer", text)],
     )
-    assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+    assert notice_for(monkeypatch, db) == [NOTICE["en"]]
 
 
 @pytest.mark.parametrize(("language", "earlier"), [("pt", "es"), ("es", "en"), ("en", "pt")])
