@@ -1,5 +1,4 @@
-// Board logic: no DOM, no network. The stage age reads the page language. Tested in web/tests.
-import { getLanguage } from "../lib/i18n.js";
+// Board logic: no DOM, no network. Tested in web/tests.
 export function findDeal(stages, dealId) {
   for (const s of stages) {
     const i = s.deals.findIndex((d) => d.id === dealId);
@@ -56,18 +55,17 @@ export function localizeStages(stages, names) {
 
 // What a card shows. The API name is "" when the customer never sent one.
 export function cardDeal(deal) {
-  const name = deal.contact.name.trim() || deal.contact.phone || "Sem nome";
+  const name = deal.contact.name.trim() || deal.contact.phone || "Unnamed contact";
   return { ...deal, contact: { ...deal.contact, name } };
 }
 
 export function stageAge(enteredAt, now = Date.now()) {
   const h = Math.floor((now - new Date(enteredAt).getTime()) / 3.6e6);
   if (Number.isNaN(h)) return "";
-  const en = getLanguage() === "en";
-  if (h < 1) return en ? "in stage for less than 1 h" : "na etapa há menos de 1 h";
+  if (h < 1) return "in stage for less than 1 h";
   const amount = h < 24 ? h : Math.floor(h / 24);
   const unit = h < 24 ? "h" : "d";
-  return en ? `in stage for ${amount} ${unit}` : `na etapa há ${amount} ${unit}`;
+  return `in stage for ${amount} ${unit}`;
 }
 
 // Keyboard: Space lifts, arrows move, Space/Enter drop, Escape or Tab cancel.
@@ -82,7 +80,7 @@ export function keyboard(state, key, stages, dealId) {
     return {
       state: { mode: "lifted", dealId, stageId: f.stage.id, index: f.index },
       action: null,
-      say: `${f.deal.title} levantado. Setas movem, espaço solta, Esc cancela.`,
+      say: `${f.deal.title} lifted. Use the arrow keys to move, Space to drop or Escape to cancel.`,
     };
   }
   const { stageId, index } = state;
@@ -95,9 +93,9 @@ export function keyboard(state, key, stages, dealId) {
   else if (key === "ArrowRight" && col < stages.length - 1) next = { stageId: stages[col + 1].id, index: Math.min(index, size(col + 1)) };
   if (next) {
     const name = stages.find((s) => s.id === next.stageId).name;
-    return { state: { ...state, ...next }, action: null, say: `${name}, posição ${next.index + 1}.` };
+    return { state: { ...state, ...next }, action: null, say: `${name}, position ${next.index + 1}.` };
   }
-  if (key === "Escape" || key === "Tab") return { state: idle, action: { type: "cancel" }, say: "Movimento cancelado." };
+  if (key === "Escape" || key === "Tab") return { state: idle, action: { type: "cancel" }, say: "Move canceled." };
   if (key === " " || key === "Enter") {
     return { state: idle, action: { type: "drop", dealId: state.dealId, stageId, index }, say: "" };
   }
@@ -120,10 +118,10 @@ export function columnFromX(rects, x) {
 }
 
 export function explain(err) {
-  if (err && err.status === 409) return { refresh: true, text: "Outra pessoa mexeu neste cartão. O quadro foi atualizado." };
-  if (err && err.status === 401) return { refresh: false, text: "Sessão expirada. Entre de novo." };
-  if (err && err.status === 403) return { refresh: false, text: "Você não pode mover este cartão." };
-  return { refresh: false, text: "Não deu para mover agora. O cartão voltou ao lugar." };
+  if (err && err.status === 409) return { refresh: true, text: "Someone else changed this deal. Refreshing the pipeline." };
+  if (err && err.status === 401) return { refresh: false, text: "Your session expired. Sign in again." };
+  if (err && err.status === 403) return { refresh: false, text: "You do not have permission to move this deal." };
+  return { refresh: false, text: "Unable to move this deal. Its previous position was restored." };
 }
 
 /** Local view only. "open" is every stage still in play; won and lost are the other two filters. */
@@ -141,4 +139,39 @@ export function dealsIn(stages) {
 export function shownDeals(deals, limit, expanded) {
   if (expanded || deals.length <= limit) return { deals, hidden: 0 };
   return { deals: deals.slice(0, limit), hidden: deals.length - limit };
+}
+
+export function normalizeSearch(value) {
+  return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** Pending suggestion, overdue task, or a customer reply inside the last hour of the window. */
+export function needsAttention(deal, chat, now = Date.now()) {
+  const due = Date.parse(deal.next_task_due_at);
+  const remaining = Date.parse(chat?.window_open_until) - now;
+  return deal.pending_proposals > 0
+    || (!Number.isNaN(due) && due < now)
+    || (chat?.last_message?.direction === "in" && remaining > 0 && remaining <= 3600000);
+}
+
+export function matchDeal(deal, { query = "", ownerId = null, attention = false, chat = null, now = Date.now() } = {}) {
+  if (ownerId != null && deal.owner_id !== ownerId) return false;
+  const text = normalizeSearch(query).trim();
+  if (text) {
+    const hay = [deal.contact?.name, deal.contact?.phone, deal.title].map(normalizeSearch);
+    if (!hay.some((part) => part.includes(text))) return false;
+  }
+  if (attention && !needsAttention(deal, chat, now)) return false;
+  return true;
+}
+
+/** Local view. Totals follow the deals that remain on screen. */
+export function filterStages(stages, options = {}, chatsById = new Map()) {
+  return stages.map((stage) => {
+    const deals = stage.deals.filter((deal) => matchDeal(deal, {
+      ...options,
+      chat: chatsById.get(deal.conversation_id) ?? null,
+    }));
+    return { ...stage, deals, total_cents: deals.reduce((sum, deal) => sum + deal.value_cents, 0) };
+  });
 }

@@ -1,4 +1,4 @@
-"""Contract v1.1: the seams between the worker, the agent and the search. Freeze before the blocks start."""
+"""Shared types for the worker, agent and search service (v1.1)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ class Passage:
 
 
 class Search(Protocol):
-    """Block E implements it. The API, the worker and the evals must all use the same instance."""
+    """The API, the worker and the evals must all use the same instance."""
 
     def find(self, question: str, *, limit: int = 5) -> list[Passage]:
         """Empty list when nothing is relevant enough."""
@@ -64,7 +64,7 @@ class AgentResult:
 
 
 class Agent(Protocol):
-    """Block B implements it. It has no database and no write tool: it only returns a result.
+    """The agent returns a result without database access or write tools.
 
     Raises AgentUnavailable on timeout or quota, so the job is retried and then handed to a person.
     """
@@ -77,5 +77,5 @@ class AgentUnavailable(Exception):
 
 
 def fixed_rule(text: str) -> Literal["opt_out", "human_handoff"] | None:
-    """Block A implements it. Runs before the agent, with no LLM."""
+    """Fixed rules run before the agent without a model call."""
     raise NotImplementedError

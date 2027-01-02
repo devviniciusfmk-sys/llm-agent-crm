@@ -1,53 +1,103 @@
-# LLM Agent CRM
+# Ambern CRM
 
 [![CI](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/devviniciusfmk-sys/llm-agent-crm/actions/workflows/ci.yml)
 
-I built this CRM so a seller can see why a deal is about to move. When a customer
-asks for a proposal on WhatsApp, the seller sees the exact message beside the
-suggested change. The card stays put until someone approves it.
+A customer asks for a quote on WhatsApp. The seller answers, but the deal stays
+in **Qualifying** because updating the pipeline is a separate task.
 
-For questions about the product, the agent looks up a passage in the company
-documents. The seller can read the source in the conversation.
+I built Ambern CRM to put that decision next to the message. The agent suggests
+moving the deal to **Proposal** and highlights the customer's exact words.
+A person checks the evidence and approves or rejects the move.
 
-Sol do Pampa is a fictional solar company. All the people and deals in this demo
-are made up.
+**[Try Ambern CRM](https://ambern.dev/crm/)** · [Watch the MP4](docs/images/approve-undo.mp4)
 
-**[Open the live demo](https://ambern.dev/crm/)**: eight recorded steps in the browser, in
-English and Portuguese. It runs no model and needs no sign-in.
+Example Solar, its customers and their deals are fictional. The browser demo
+uses recorded replies. It needs no sign-in, calls no live model and sends no
+WhatsApp messages. Reload the page to reset your changes.
 
-![A customer asks a question, the agent answers with a source, and a seller approves the move and then undoes it](docs/images/walkthrough.gif)
+## Try a decision
 
-## Screens
+1. Open Maya Brooks's deal in **Pipeline**. Find the highlighted question
+   “Can you send me a quote?”
+2. Choose **Approve**. Maya's card moves from **Qualifying** to **Proposal**.
+3. In **Activity**, choose **Undo** on the latest change to move it back.
 
-The screens are in English and Portuguese. The sample customers write in Portuguese.
+![Maya's highlighted request, approval, the move to Proposal and Undo](docs/images/approve-undo.gif)
 
-**Board.** A tag shows which deals have a change waiting for approval.
+## Inside the workspace
 
-![Board with four sales stages and the value of each stage](docs/images/board.png)
+**Home** shows the value in each stage, recent agent activity and follow-ups due today.
 
-**Conversation.** The answer shows its source. The suggested move stays below the
-chat until someone reviews it.
+![Home with pipeline totals and work due today](docs/images/home.png)
 
-![Conversation with a cited answer and a suggested stage change](docs/images/conversation.png)
+**Pipeline** keeps the deal, the customer's message and the proposed change together.
 
-**Approval.** The seller reads the customer's words before deciding.
+![Pipeline with Maya Brooks's deal open beside the cards](docs/images/pipeline.png)
 
-![Approval with the customer's message highlighted](docs/images/approval.png)
+**Conversations** shows where the answer came from. Open the source on Maya's
+financing reply to check the minimum down payment and repayment period.
 
-**On a phone.** The same three screens at 360 pixels wide.
+![Maya's conversation about financing a residential solar system](docs/images/conversations.png)
 
-![Board, conversation and approval on a phone](docs/images/phone.png)
+**Agent** collects pending decisions. I can check the quote, approve or reject
+a suggestion, and look up earlier decisions.
 
-## How a message reaches the board
+![Agent queue with the customer's words beside the proposed move](docs/images/agent.png)
+
+**Pipeline on a phone**
+
+<img src="docs/images/pipeline-mobile.png" width="360" alt="Pipeline at a phone width of 360 pixels">
+
+## Run it locally
+
+### Try the sample workspace
+
+I use Node.js 24 for the web app. From the repository root, run the following
+commands in a shell that supports inline environment variables.
+
+```sh
+cd web
+npm install
+VITE_FAKE_API=1 npm run dev
+```
+
+Open the local URL printed by Vite and choose **Pipeline**. Select Maya Brooks
+to try the decision above. The sample workspace keeps changes in memory while
+you navigate between screens.
+
+### Run the API, worker and database
+
+For the full application, run Docker with the Compose plugin from the repository root.
+
+```sh
+docker compose up --build
+```
+
+Open [the local sign-in page](http://localhost:8000/sign-in). The local database
+has its own sample accounts and deals. Sign in as `ana@demo.test` for a seller's
+view or `marta@demo.test` for a manager's view. In a second terminal, run
+`docker compose logs seed` to find the password generated on the first run.
+You can also set `DEMO_PASSWORD` before the first start.
+
+By default, Compose runs a scripted model and a WhatsApp simulator. It needs
+no API key. The sample database resets daily. To connect an OpenAI-compatible
+model, configure `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` together.
+
+## How I handle incoming messages
+
+The worker checks opt-outs and requests for a person before calling the model.
+For product questions, it looks up passages in the company's documents. For a
+proposed change, it checks the agent's quote against the customer's message
+character for character.
 
 ```mermaid
 flowchart TD
-    A[Customer message] --> B{Check fixed rules}
+    A[Customer message] --> B{Fixed rule}
     B -->|Opt out| C[Stop automatic messages]
     B -->|Needs a person| D[Hand off to a seller]
     B -->|No match| R[Search company documents]
     R --> M[Ask the model with the retrieved passages]
-    M --> V{Does the response match the schema?}
+    M --> V{Valid response?}
     V -->|No| D
     V -->|Yes| T{What did the model suggest?}
     T -->|Product answer| E{Can the app verify the passage?}
@@ -60,126 +110,78 @@ flowchart TD
     H -->|Reject| J[Keep the current stage]
 ```
 
-## Run the demo
+The agent leaves won and lost decisions, discounts and deadlines to people.
+Sellers cannot see another seller's deals. Only the most recent reversible
+change on a card can be undone.
 
-You need Docker with Compose.
+## What I measured
 
-```bash
-docker compose up --build
-```
+**Search found the right passage for about half of the new questions.**
+In two PostgreSQL runs, I measured **7 of 16** on the first set and **8 of 16**
+on a fresh set. Search combines PostgreSQL text search with vectors built by
+hashing words. A different choice of words can send it to the wrong document.
+A question about renting panels brought back warranty information.
 
-Open <http://localhost:8000/entrar>. Sign in as `ana@demo.test` for the
-walkthrough. The other accounts are `bruno@demo.test` (seller) and
-`marta@demo.test` (manager). The seed log shows the password generated on the
-first run.
-
-```bash
-docker compose logs seed
-```
-
-To choose the password yourself, set `DEMO_PASSWORD` before the first run.
-
-```bash
-DEMO_PASSWORD="sol-do-pampa-demo" docker compose up --build
-```
-
-The default demo needs no API key. It uses a scripted model and a WhatsApp
-simulator. Replies stay on your machine. The sample data resets daily.
-
-For a real OpenAI-compatible model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` together.
-
-## Walkthrough
-
-Send this question from the demo customer through the local simulator.
-
-```bash
-curl -X POST http://localhost:8000/simulator/messages \
-  -H "Content-Type: application/json" \
-  -d '{"phone": "+5553999990000", "name": "Cliente DEMO", "body": "Qual é a garantia dos painéis?"}'
-```
-
-1. Open **Conversations** and select **Cliente DEMO**. Check the answer about the
-   panel warranty against its source.
-2. Send `Pode mandar a proposta, minha conta é 600 reais.` from the same number.
-   The agent suggests moving the deal and quotes the customer's message.
-3. Open **Approvals**, check the quote and approve the change. Find the
-   card in **Board**.
-4. Send `quero falar com um atendente` to hand the chat to a person.
-5. Open the card history to see who moved the deal. You can undo only the
-   last change to that card.
-
-To test the first two steps without a browser, run this on fresh demo data
-instead of the walkthrough. Use the password from the seed log if you let the
-app generate it.
-
-```bash
-docker compose exec -e DEMO_PASSWORD="sol-do-pampa-demo" api python -m demo.seed.smoke
-```
-
-## Rules the code enforces
-
-- The app checks for known opt-out commands and requests for a person before calling the model.
-- The model can return a JSON object alone or in one triple-backtick block with
-  an optional `json` label. The same schema applies to the entire body. Extra
-  prose and multiple blocks fail validation.
-- When a model reply fails schema validation, the worker hands the chat to a person
-  and queues one fixed notice without retrying the model. It discards the model text.
-  The notice uses language cues in the current customer message, then earlier customer
-  messages in that chat. Ambiguous text can be misclassified. The default is Portuguese.
-  Timeouts and quota errors still follow the retry policy.
-- The agent suggests a change. The app checks it before a seller can approve it.
-- A proposal is dropped unless its quote is in that customer's message, character for character.
-- Won, lost, discounts and deadlines are left to a person.
-- Sellers do not see the deals of other sellers.
-
-## Develop
-
-```bash
-pip install -r requirements.txt -r requirements-dev.txt
-TEST_DATABASE_URL=postgresql://... pytest -q -rs
-```
-
-`scripts/integration-test.sh` starts a throwaway database by itself. Screens are in `web/`.
-The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the API in
-[contracts/openapi.yaml](contracts/openapi.yaml).
+In a separate test with a live model (`particle-ai/particle-1:free`), the CRM
+answered **11 of 12** questions correctly with a source and passed one to a
+person. I used questions worded much like the documents and ran the worker and
+search in memory. This test measured complete answers. The PostgreSQL runs
+measured passage retrieval.
 
 ## Limits
 
-- **Opt-out.** Use an exact command like `parar` or `sair`. The rules also match
-  some longer phrases. The fixed rules do not stop automatic messages for
-  `não me procure mais`, `no more messages` or `darme de baja`. They also
-  stop messages by mistake for `não sei se quero parar`.
-- **Document search.** The app combines PostgreSQL text search with vectors
-  built by hashing words. It can miss a passage when a customer uses different
-  words from the document. In two tests on PostgreSQL, search found the right
-  passage for **7 of 16** questions in the first set and **8 of 16** in a new
-  set. A question about renting panels brought back warranty information.
-- **Live model test.** I tried a free model (`particle-ai/particle-1:free`) on
-  12 questions worded much like the documents. The CRM answered **11 of 12**
-  correctly with a source and passed one to a person. This test measured
-  answers with the worker and document search running in memory. The separate
-  PostgreSQL tests above measured which passages the search returned.
-- **Sources.** The worker checks a direct quote against one stored passage and
-  sends the full passage in its original language to keep the conditions intact.
-  A title alone, a translation or a correct paraphrase can still go to a person.
-  Even an exact quote can come from an outdated or irrelevant document.
-  For some price and contact questions the app uses the source wording. If the
-  model adds a claim after a complete quote, the app can send just the passage
-  and ask a person to take over.
-- **Saved changes.** The app confirms only what it saved. If one of two requests
-  succeeds, the reply names it and passes the rest to a person. A follow-up
-  needs a deal card. A rollback leaves no confirmation. The model can still
-  miss a request.
-- **Missing details.** If the model omits `customer_request` or returns `null`,
-  the worker withholds the model's text and calls a person. An explicit `none`
-  means the model saw no request. The worker checks changes and follow-ups
-  separately. A title or a delay alone can signal a follow-up.
+- **Sources.** The worker checks a direct quote against a stored passage and
+  sends the full passage in its original language. A correct paraphrase,
+  translation or title alone can still trigger a handoff. Even an exact quote
+  can come from an outdated or irrelevant document. For some price and contact
+  questions the app uses the source wording. If the model adds a claim after a
+  complete quote, the app can send just the passage and request human review.
+- **Opt-outs.** Fixed rules recognize exact commands such as `parar` and
+  `sair` and some longer phrases. They miss requests such as `no more messages`,
+  `não me procure mais` and `darme de baja`. They can also stop messages by
+  mistake for `não sei se quero parar`.
+- **Model output.** The worker accepts a single JSON object, optionally inside
+  one fenced code block labeled `json` or left unlabeled. Extra prose or
+  multiple blocks fail validation. On invalid output the worker discards the
+  reply, queues a fixed notice and hands the chat to a person without retrying
+  the model. It infers the notice language from current and earlier messages.
+  It defaults to Portuguese when it cannot tell. Ambiguous text can be
+  misclassified. Timeouts and quota errors follow the retry policy.
+- **Saved changes.** The app confirms only what it saved. If one of two
+  requests succeeds, the reply identifies it and sends the rest to a person.
+  A follow-up needs a deal card. A rollback leaves no confirmation. The model
+  can still miss a request.
+- **Missing details.** If `customer_request` is missing or `null`, the worker
+  withholds the reply and requests human help. An explicit `none` means the
+  model saw no request. The worker checks changes and follow-ups separately.
+  A title or delay alone can signal a follow-up.
 - **Deployment.** Each installation serves one company. The demo never sends
-  messages through Meta. Keep the Compose setup off the public internet. Each
-  API process tracks sign-in attempts in memory. Behind a proxy, configure
-  `--forwarded-allow-ips` in Uvicorn.
+  messages through Meta. Keep the Compose setup off the public internet.
+  Each API process tracks sign-in attempts in memory. Behind a proxy,
+  configure `--forwarded-allow-ips` in Uvicorn.
 
-## How I organized the work
+## Development
 
-I fixed the API contract before implementation so each part could be built and
-reviewed separately. The contract and database schema are in [contracts/](contracts/).
+I keep the [architecture](docs/ARCHITECTURE.md), [API contract](contracts/openapi.yaml)
+and [database schema](contracts/001_init.sql) alongside the code.
+
+With Python 3.11 and a disposable PostgreSQL instance with pgvector, set
+`TEST_DATABASE_URL` and run the following commands from the repository root.
+
+```sh
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q -rs
+```
+
+Alternatively, `scripts/integration-test.sh` starts a disposable database.
+For the web tests and TypeScript build, run the following from the repository root.
+
+```sh
+cd web
+npm install
+node --test tests/*.test.mjs tests/*/*.test.mjs tests/replay.test.js
+npm run build
+```
+
+[CI](.github/workflows/ci.yml) also runs the board and conversation checks in
+Chromium and exercises the compiled demo under `/crm/`.

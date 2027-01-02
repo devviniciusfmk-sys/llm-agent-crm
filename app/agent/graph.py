@@ -57,13 +57,13 @@ Guard = Callable[[ModelOutput, list[Turn], DealView | None], AgentResult]
 
 
 def _policy_label(text: str) -> Intent:
-    from app.agent.intent import evaluate_intent  # block B2
+    from app.agent.intent import evaluate_intent
 
     return evaluate_intent(text)
 
 
 def _policy_guard(output: ModelOutput, history: list[Turn], deal: DealView | None) -> AgentResult:
-    from app.agent.policy import ChangeDraft, apply_policy  # block B2
+    from app.agent.policy import ChangeDraft, apply_policy
 
     drafts = [ChangeDraft(**change.model_dump()) for change in output.changes]
     return apply_policy(
@@ -131,12 +131,12 @@ class GraphAgent:
     def _rules(self, state: _State) -> _State:
         """An attendant request is settled in code, with no model call.
 
-        A stop request is block A's fixed_rule, which runs before the agent. The keyword label
+        The fixed rule handles stop requests before the agent runs. The keyword label
         also matches ordinary questions ("sair para instalar"), so it must not silence them here.
         """
         intent = self._label(state["question"])
         if intent == "human_handoff":
-            from app.agent.policy import customer_language  # block B2
+            from app.agent.policy import customer_language
 
             # No model call, so the default language would always be Portuguese.
             return {
@@ -183,7 +183,7 @@ class GraphAgent:
         output = state["output"]
         # A language the model gave is kept. The words of the message only fill a missing one.
         if "language" not in output.model_fields_set:
-            from app.agent.policy import customer_language  # block B2
+            from app.agent.policy import customer_language
 
             output = output.model_copy(update={"language": customer_language(state["question"])})
         output = _grounded(output, state["passages"])

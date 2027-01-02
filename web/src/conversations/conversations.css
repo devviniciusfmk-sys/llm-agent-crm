@@ -1,4 +1,4 @@
-/* D2 additions on top of D0 base.css. */
+/* Conversation styles extend base.css. */
 .cx-side{display:flex;flex-direction:column;gap:var(--s2);min-height:0}
 .cx-side .cx-list{flex:1}
 .cx-side input,.cx-simulator input,.cx-simulator textarea{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:10px;background:var(--card)}
@@ -23,6 +23,7 @@
 .cx-thread>.cx-pending{grid-area:pending}
 .cx-thread>.cx-banner{grid-area:banner}
 .cx-thread>.cx-composer{grid-area:compose}
+.cx-thread>.cx-composer textarea{min-width:0}
 .cx-thread>[data-key="mode"]{grid-area:mode;align-self:center;margin:12px 16px 12px 0;min-height:44px}
 .cx-chat[data-narrow] .cx-thread{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "msgs" "err" "pending" "banner" "mode" "compose"}
 .cx-chat[data-narrow] .cx-thread-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}

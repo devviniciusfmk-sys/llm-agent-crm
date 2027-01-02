@@ -1,19 +1,22 @@
-// DOM view for the conversations screen (D2), using the D0 classes plus conversations.css.
+import { crmHref } from "../nav.js";
+// DOM view for the conversations screen, using shared classes plus conversations.css.
 // Framework-free: mount it from React with a ref and call destroy() on unmount.
+import { stageName } from "../lib/i18n.js";
+import { timeShort } from "../lib/display-format.js";
 import {
   authorLabel, canSend, contactName, errorText, filterConversations, formatPhone, formatRemaining, mergeMessages, modeAction,
   olderCursor, pendingNotice, phoneForApi, preview, samePhone, sendBlock, sortConversations, statusLabel, upsertConversation, windowState,
 } from './logic.js';
 
-// Walkthrough contact in demo/seed/seed.py. The screen shows the number with spaces; the API receives it compact.
-const DEMO_PHONE = '+5553999990000';
-const DEMO_NAME = 'Cliente DEMO';
+// Display the demo destination with spaces and send its compact number to the API.
+const DEMO_PHONE = '+16085550199';
+const DEMO_NAME = 'Demo Customer';
 // The three lines of the README walkthrough, the same ones drawn on the simulator.
 // They appear only while no conversation is open and the destination is still this number.
 const WALKTHROUGH_LINES = [
-  'Qual é a garantia dos painéis?',
-  'Pode mandar a proposta, minha conta é 600 reais.',
-  'quero falar com um atendente',
+  'What warranty do the panels have?',
+  'Please send the proposal, my electric bill is $180 a month.',
+  'I want to talk to a person',
 ];
 
 function el(doc, tag, attrs = {}, ...kids) {
@@ -29,10 +32,9 @@ function el(doc, tag, attrs = {}, ...kids) {
   return n;
 }
 
-// Same output as initials() and timeShort() in lib/format.ts, which plain JS cannot import.
+// Same initials as the shared React avatar.
 export const initials = (name) =>
   name.normalize('NFC').replace(/\([^()]*\)/g, ' ').split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join('');
-const timeShort = (iso) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 
 /**
  * Mount the screen. `api` is createFakeApi() or createHttpApi().
@@ -42,31 +44,13 @@ export async function mountConversations(root, api, { simulator = false, recorde
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const narrow = win.matchMedia('(max-width: 760px)'); // the only place with this width
-  let getLanguage = null;
-  const pageLanguage = () => {
-    if (typeof getLanguage === 'function') {
-      try {
-        const value = getLanguage();
-        if (value === 'en' || value === 'pt') return value;
-      } catch { /* the page language below still decides */ }
-    }
-    return (doc.documentElement?.lang || '').toLowerCase().startsWith('en') ? 'en' : 'pt';
-  };
-  let text = (pt, en) => (pageLanguage() === 'en' ? en : pt);
-  let stageName = (_key, fallback) => (fallback == null ? '' : String(fallback));
-  try {
-    const mod = await import('../lib/i18n.js');
-    if (typeof mod.text === 'function') text = mod.text;
-    if (typeof mod.getLanguage === 'function') getLanguage = mod.getLanguage;
-    if (typeof mod.stageName === 'function') stageName = mod.stageName;
-  } catch { /* D0 ships lib/i18n.js. Until then the html lang and crm:languagechange still switch labels. */ }
   const state = {
-    list: [], messages: [], selected: null, older: null, error: '', errorCode: '', query: '', busy: false,
+    list: [], messages: [], selected: null, older: null, error: '', query: '', busy: false,
     loadingList: true, listLoaded: false, loadingThread: false, restoreOlder: false, shown: null,
     pane: 'list', // narrow screens show one of 'list', 'thread' or 'sim'
     narrow: narrow.matches, // updated only by onBreakpoint
     drafts: new Map(), // one draft per conversation, so text never reaches the wrong contact
-    openSources: new Set(), // which citations are open; a language change must not close them
+    openSources: new Set(), // expanded citations
     proposals: [], stages: [],
     sim: { phone: DEMO_PHONE, body: '' },
   };
@@ -75,31 +59,10 @@ export async function mountConversations(root, api, { simulator = false, recorde
     try {
       await task();
       state.error = '';
-      state.errorCode = '';
     } catch (e) {
-      state.errorCode = e.code || '';
       state.error = errorText(e.code);
     }
     render();
-  }
-
-  function shownError() {
-    if (!state.error) return '';
-    const en = {
-      window_closed: 'The 24 h window closed.',
-      opted_out: 'The contact asked to stop.',
-      agent_mode: 'The conversation is with the agent. Take over before writing.',
-    }[state.errorCode] || 'Could not finish. Try again.';
-    return text(state.error, en);
-  }
-
-  function blockLabel(block) {
-    const en = {
-      opted_out: 'This contact asked to stop. Sending is not possible.',
-      agent_mode: 'The agent is replying. Take over the conversation to write.',
-      window_closed: 'The 24 h window closed. Only the customer can reopen the conversation.',
-    }[block.code];
-    return text(block.text, en || block.text);
   }
 
   async function loadNotice() {
@@ -153,7 +116,6 @@ export async function mountConversations(root, api, { simulator = false, recorde
     state.messages = [];
     state.older = null;
     state.error = '';
-    state.errorCode = '';
     state.loadingThread = true;
     show('thread', 'back');
     return run(async () => {
@@ -239,32 +201,30 @@ export async function mountConversations(root, api, { simulator = false, recorde
 
   const skeletons = (tag) => [0, 1, 2].map(() => el(doc, tag, { class: 'cx-skeleton', 'aria-hidden': 'true' }));
 
-  const modeName = (mode) => text(mode === 'human' ? 'Atendente' : 'Agente', mode === 'human' ? 'Teammate' : 'Agent');
-  const authorEn = (author) => (author === 'customer' ? 'Customer' : author === 'agent' ? 'Agent' : 'Teammate');
-  const listPreview = (c) => preview(c, 60, (m) => text(authorLabel(m), authorEn(m.author)));
+  const modeName = (mode) => mode === 'human' ? 'Teammate' : 'Agent';
 
   function listItems() {
-    if (state.loadingList) return [el(doc, 'li', { class: 'cx-sr', role: 'status' }, text('Carregando conversas', 'Loading conversations')), ...skeletons('li')];
+    if (state.loadingList) return [el(doc, 'li', { class: 'cx-sr', role: 'status' }, 'Loading conversations'), ...skeletons('li')];
     const items = filterConversations(state.list, { text: state.query });
     // "No conversations" is only true after the server has answered.
-    if (!state.listLoaded) return [el(doc, 'li', { class: 'cx-empty' }, text('Não foi possível carregar as conversas.', 'The conversations could not be loaded.'))];
-    if (!items.length) return [el(doc, 'li', { class: 'cx-empty' }, text('Nenhuma conversa.', 'No conversations.'))];
+    if (!state.listLoaded) return [el(doc, 'li', { class: 'cx-empty' }, 'The conversations could not be loaded.')];
+    if (!items.length) return [el(doc, 'li', { class: 'cx-empty' }, 'No conversations.')];
     return items.map((c) => el(doc, 'li', { 'aria-current': c.id === state.selected ? 'true' : 'false' },
-      el(doc, 'a', { href: `#conversa-${c.id}`, 'data-key': `conv-${c.id}`, onclick: (ev) => { ev.preventDefault(); select(c.id); } },
+      el(doc, 'a', { href: `#conversation-${c.id}`, 'data-key': `conv-${c.id}`, onclick: (ev) => { ev.preventDefault(); select(c.id); } },
         el(doc, 'span', { class: 'cx-avatar', 'aria-hidden': 'true' }, initials(contactName(c.contact))),
-        el(doc, 'div', {}, el(doc, 'strong', {}, contactName(c.contact)), el(doc, 'p', {}, listPreview(c))),
+        el(doc, 'div', {}, el(doc, 'strong', {}, contactName(c.contact)), el(doc, 'p', {}, preview(c))),
         el(doc, 'span', { class: 'cx-tags' },
           el(doc, 'span', { class: 'cx-badge', 'data-tone': c.mode === 'human' ? 'human' : 'agent' }, modeName(c.mode)),
-          c.contact.opted_out ? el(doc, 'span', { class: 'cx-badge', 'data-tone': 'risk' }, text('Pediu para sair', 'Asked to stop')) : null))));
+          c.contact.opted_out ? el(doc, 'span', { class: 'cx-badge', 'data-tone': 'risk' }, 'Asked to stop') : null))));
   }
 
   function listView() {
-    const list = el(doc, 'ul', { class: 'cx-list', 'aria-label': text('Conversas', 'Conversations') }, listItems());
+    const list = el(doc, 'ul', { class: 'cx-list', 'aria-label': 'Conversations' }, listItems());
     return el(doc, 'div', { class: 'cx-side' },
       simulator ? el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'open-sim',
-        onclick: () => show('sim', 'sim-back') }, text('Abrir simulador', 'Open simulator')) : null,
+        onclick: () => show('sim', 'sim-back') }, 'Open simulator') : null,
       narrowError('retry-list'),
-      el(doc, 'input', { type: 'search', 'data-key': 'search', 'aria-label': text('Buscar por nome ou telefone', 'Search by name or phone'), placeholder: text('Buscar', 'Search'), value: state.query,
+      el(doc, 'input', { type: 'search', 'data-key': 'search', 'aria-label': 'Search by name or phone', placeholder: 'Search', value: state.query,
         oninput: (ev) => { state.query = ev.target.value; list.replaceChildren(...listItems()); } }),
       list);
   }
@@ -329,7 +289,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
         },
       },
         glyph(['M7 3.5h7.5L19 8v12.5H7z', 'M14.5 3.8V8H19'], 'cx-source-ico'),
-        el(doc, 'span', { class: 'cx-source-label' }, text('Fontes', 'Sources')),
+        el(doc, 'span', { class: 'cx-source-label' }, 'Sources'),
         el(doc, 'span', { class: 'cx-source-rule', 'aria-hidden': 'true' }),
         el(doc, 'span', { class: 'cx-source-name' }, s.document_title),
         glyph(['M6 9.5l6 6 6-6'], 'cx-source-chev')),
@@ -340,71 +300,64 @@ export async function mountConversations(root, api, { simulator = false, recorde
     return el(doc, 'div', { class: 'cx-bubble', 'data-author': m.author, 'data-status': m.status },
       m.author === 'agent' ? el(doc, 'span', { class: 'cx-badge cx-agent-mark', 'data-tone': 'agent' },
         glyph(['M12 3l1.1 4.4L17.5 8.5 13.1 9.6 12 14 10.9 9.6 6.5 8.5 10.9 7.4z']),
-        text(authorLabel(m), 'Agent')) : null,
+        'Agent') : null,
       el(doc, 'div', {}, m.body),
       m.sources.length ? el(doc, 'div', { class: 'cx-sources' }, m.sources.map((s, index) => sourceSeal(m, s, index))) : null,
-      m.status === 'failed' ? el(doc, 'span', { class: 'cx-bubble-error' }, text('Não enviada', 'Not sent')) : null,
-      el(doc, 'time', { datetime: m.created_at }, `${timeShort(m.created_at)} · ${text(authorLabel(m), authorEn(m.author))} · ${text(statusLabel(m), statusEn(m.status))}`));
-  }
-
-  function statusEn(status) {
-    return {
-      queued: 'Queued', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed', received: 'Received',
-    }[status] || status;
+      m.status === 'failed' ? el(doc, 'span', { class: 'cx-bubble-error' }, 'Not sent') : null,
+      el(doc, 'time', { datetime: m.created_at }, `${timeShort(m.created_at)} · ${authorLabel(m)} · ${statusLabel(m)}`));
   }
 
   // On a narrow screen the thread is hidden, so the other panes repeat the error.
   const narrowError = (key) => (state.error ? el(doc, 'div', { class: 'cx-narrow' }, errorView(key)) : null);
 
   function errorView(key = 'retry') {
-    return state.error ? el(doc, 'p', { class: 'cx-notice', 'data-tone': 'risk', role: 'alert' }, shownError(),
-      el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': key, onclick: refresh }, text('Atualizar', 'Refresh'))) : null;
+    return state.error ? el(doc, 'p', { class: 'cx-notice', 'data-tone': 'risk', role: 'alert' }, state.error,
+      el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': key, onclick: refresh }, 'Refresh')) : null;
   }
 
   function threadView() {
     const c = state.list.find((x) => x.id === state.selected);
-    if (!c) return el(doc, 'section', { class: 'cx-thread' }, errorView(), el(doc, 'p', { class: 'cx-empty' }, text('Escolha uma conversa.', 'Choose a conversation.')));
+    if (!c) return el(doc, 'section', { class: 'cx-thread' }, errorView(), el(doc, 'p', { class: 'cx-empty' }, 'Choose a conversation.'));
     const block = sendBlock(c, now());
     const windowInfo = windowState(c, now());
     let button;
     const syncButton = () => { button.disabled = state.busy || !canSend(c, state.drafts.get(c.id), now()); };
-    button = el(doc, 'button', { type: 'submit', class: 'cx-btn', 'data-variant': 'primary', 'data-key': 'send' }, text('Enviar', 'Send'));
+    button = el(doc, 'button', { type: 'submit', class: 'cx-btn', 'data-variant': 'primary', 'data-key': 'send' }, 'Send');
     syncButton();
     const action = modeAction(c);
-    const actionLabel = text(action.label, action.next === 'human' ? 'Take over conversation' : 'Return to the agent');
     const modeButton = el(doc, 'button', {
       type: 'button', class: 'cx-btn', 'data-variant': 'primary', 'data-key': 'mode', disabled: state.busy,
       onclick: () => toggleMode(c),
-    }, actionLabel);
-    return el(doc, 'section', { class: 'cx-thread', 'aria-label': `${text('Conversa com', 'Conversation with')} ${contactName(c.contact)}` },
+    }, action.label);
+    return el(doc, 'section', { class: 'cx-thread', 'aria-label': `Conversation with ${contactName(c.contact)}` },
       el(doc, 'header', { class: 'cx-thread-head' },
         el(doc, 'button', {
           type: 'button', class: 'cx-btn cx-icon-btn cx-narrow', 'data-key': 'back',
-          'aria-label': text('Voltar', 'Back'),
+          'aria-label': 'Back',
           onclick: () => show('list', `conv-${c.id}`),
         }, glyph(['M15 6l-6 6 6 6'])),
         el(doc, 'div', { class: 'cx-thread-who' },
           el(doc, 'div', { class: 'cx-thread-title' },
             el(doc, 'strong', {}, contactName(c.contact))),
           el(doc, 'div', { class: 'cx-sub' }, windowInfo.open
-            ? `${text('Janela aberta', 'Window open')}: ${formatRemaining(windowInfo.remainingMs)}`
-            : text('Janela fechada', 'Window closed'))),
+            ? `Window open: ${formatRemaining(windowInfo.remainingMs)}`
+            : 'Window closed')),
         simulator ? el(doc, 'button', {
           type: 'button', class: 'cx-btn cx-icon-btn cx-narrow', 'data-key': 'open-sim-thread',
-          'aria-label': text('Abrir simulador', 'Open simulator'),
+          'aria-label': 'Open simulator',
           onclick: () => show('sim', 'sim-back'),
         }, phoneIcon()) : null),
       el(doc, 'div', { class: 'cx-msgs', role: 'log', 'aria-live': 'polite' },
-        state.older != null ? el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'older', onclick: loadOlder }, text('Ver anteriores', 'See earlier')) : null,
+        state.older != null ? el(doc, 'button', { type: 'button', class: 'cx-btn', 'data-size': 'sm', 'data-key': 'older', onclick: loadOlder }, 'See earlier') : null,
         state.loadingThread
-          ? [el(doc, 'p', { class: 'cx-sr', role: 'status' }, text('Carregando mensagens', 'Loading messages')), ...skeletons('div')]
+          ? [el(doc, 'p', { class: 'cx-sr', role: 'status' }, 'Loading messages'), ...skeletons('div')]
           : state.messages.map(bubble)),
       errorView(),
       approvalNotice(c),
-      block ? el(doc, 'p', { class: 'cx-banner', 'data-block': block.code, 'data-tone': block.code === 'agent_mode' ? null : 'risk' }, blockLabel(block)) : null,
+      block ? el(doc, 'p', { class: 'cx-banner', 'data-block': block.code, 'data-tone': block.code === 'agent_mode' ? null : 'risk' }, block.text) : null,
       modeButton,
       el(doc, 'form', { class: 'cx-composer', onsubmit: (ev) => { ev.preventDefault(); send(c); } },
-        el(doc, 'textarea', { 'aria-label': text('Mensagem', 'Message'), 'data-key': `draft-${c.id}`, disabled: block !== null || state.busy, maxlength: 4096, rows: 1,
+        el(doc, 'textarea', { 'aria-label': 'Message', 'data-key': `draft-${c.id}`, disabled: block !== null || state.busy, maxlength: 4096, rows: 1,
           value: state.drafts.get(c.id) ?? '',
           oninput: (ev) => { state.drafts.set(c.id, ev.target.value); syncButton(); } }),
         button));
@@ -416,9 +369,9 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const from = notice.fromKey ? stageName(notice.fromKey, notice.fromName) : '';
     const to = notice.toKey ? stageName(notice.toKey, notice.toName) : '';
     const countLabel = notice.count === 1
-      ? text('1 para aprovar', '1 to approve')
-      : text(`${notice.count} para aprovar`, `${notice.count} to approve`);
-    return el(doc, 'a', { class: 'cx-pending', href: notice.href, 'data-key': 'pending' },
+      ? '1 to approve'
+      : `${notice.count} to approve`;
+    return el(doc, 'a', { class: 'cx-pending', href: crmHref(notice.href), 'data-key': 'pending' },
       glyph(['M5 12.5l4.2 4.2L19 7.5'], 'cx-pending-check'),
       el(doc, 'span', { class: 'cx-pending-count' }, countLabel),
       from && to ? el(doc, 'span', { class: 'cx-pending-move' },
@@ -426,7 +379,7 @@ export async function mountConversations(root, api, { simulator = false, recorde
         el(doc, 'span', { 'aria-hidden': 'true' }, '→'),
         el(doc, 'strong', {}, to)) : null,
       el(doc, 'span', { class: 'cx-pending-go' },
-        el(doc, 'span', { class: 'cx-pending-go-label' }, text('Aprovações', 'Approvals')),
+        el(doc, 'span', { class: 'cx-pending-go-label' }, 'Approvals'),
         glyph(['M9 6l6 6-6 6'], 'cx-pending-chev')));
   }
 
@@ -446,20 +399,22 @@ export async function mountConversations(root, api, { simulator = false, recorde
       }
       return lines;
     }
-    // No conversation is open. The desktop simulator still offers the walkthrough on Cliente DEMO.
+    // No conversation is open. The desktop simulator still offers the walkthrough on Demo Customer.
     if (phoneForApi(state.sim.phone) !== DEMO_PHONE) return [];
     return WALKTHROUGH_LINES.slice();
   }
 
   function tapsView() {
+    const destination = phoneForApi(state.sim.phone);
+    const conversationId = state.selected;
     const taps = oneTouchLines();
     if (!taps.length) return el(doc, 'div', { 'data-key': 'taps' });
     return el(doc, 'div', { class: 'cx-taps', 'data-key': 'taps' },
-      el(doc, 'p', { class: 'cx-taps-title' }, text('Enviar com um toque', 'Send with one tap')),
+      el(doc, 'p', { class: 'cx-taps-title' }, 'Send with one tap'),
       ...taps.map((line, index) => el(doc, 'button', {
         type: 'button', class: 'cx-btn cx-tap', 'data-key': `tap-${index}`, disabled: state.busy,
         onclick: () => {
-          if (!shortcutAllowed(line)) {
+          if (destination !== phoneForApi(state.sim.phone) || conversationId !== state.selected || !shortcutAllowed(line)) {
             refreshTaps();
             return undefined;
           }
@@ -480,24 +435,24 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const knownDemo = phoneForApi(state.sim.phone) === DEMO_PHONE;
     const button = el(doc, 'button', {
       type: 'submit', class: 'cx-btn', 'data-key': 'sim-send', disabled: state.busy || !state.sim.body.trim(),
-    }, text('Enviar como cliente', 'Send as customer'));
-    return el(doc, 'aside', { class: 'cx-simulator', 'aria-label': text('Simulador de WhatsApp', 'WhatsApp simulator') },
+    }, 'Send as customer');
+    return el(doc, 'aside', { class: 'cx-simulator', 'aria-label': 'WhatsApp simulator' },
       el(doc, 'button', { type: 'button', class: 'cx-btn cx-narrow', 'data-size': 'sm', 'data-key': 'sim-back',
-        onclick: () => show('list', 'open-sim') }, text('Voltar', 'Back')),
+        onclick: () => show('list', 'open-sim') }, 'Back'),
       narrowError('retry-sim'),
       el(doc, 'div', { class: 'cx-phone' },
         el(doc, 'div', { class: 'cx-phone-top' },
-          el(doc, 'strong', {}, knownDemo ? DEMO_NAME : text('Telefone do cliente', 'Customer phone')),
+          el(doc, 'strong', {}, knownDemo ? DEMO_NAME : 'Customer phone'),
           el(doc, 'span', {}, shownPhone),
           el(doc, 'span', { class: 'cx-demo' }, 'DEMO')),
         tapsView(),
         el(doc, 'form', { onsubmit: (ev) => { ev.preventDefault(); return simulate(); } },
-          el(doc, 'label', {}, text('Telefone do cliente', 'Customer phone'),
+          el(doc, 'label', {}, 'Customer phone',
             el(doc, 'input', {
               'data-key': 'sim-phone', inputmode: 'tel', value: shownPhone,
               oninput: (ev) => { state.sim.phone = ev.target.value; refreshTaps(); },
             })),
-          el(doc, 'label', {}, text('Mensagem do cliente', 'Customer message'),
+          el(doc, 'label', {}, 'Customer message',
             el(doc, 'textarea', {
               'data-key': 'sim-body', maxlength: 4096, value: state.sim.body,
               disabled: state.busy,
@@ -519,8 +474,8 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const listTop = root.querySelector('.cx-list')?.scrollTop ?? 0;
     root.replaceChildren(
       // Outside the panes, so a narrow screen shows it on every one of them.
-      el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, text('Conversas', 'Conversations')),
-        recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, text('Resposta gravada, sem IA', 'Recorded reply, no AI')) : null),
+      el(doc, 'div', { class: 'cx-head' }, el(doc, 'h1', {}, 'Conversations'),
+        recordedReplies ? el(doc, 'div', { class: 'cx-notice', 'data-tone': 'warn', role: 'status', 'data-key': 'recorded' }, 'Recorded reply, no AI') : null),
       el(doc, 'div', { class: 'cx-chat', 'data-sim': simulator, 'data-pane': state.pane, 'data-narrow': state.narrow }, listView(), threadView(), simulator ? simulatorView() : null));
     root.querySelector('.cx-list').scrollTop = listTop;
     const next = key ? root.querySelector(`[data-key="${key}"]`) : null;
@@ -556,16 +511,13 @@ export async function mountConversations(root, api, { simulator = false, recorde
     const target = byKey(next);
     (target?.getClientRects().length > 0 ? target : byKey('search'))?.focus();
   }
-  function onLanguage() { render(); }
   narrow.addEventListener('change', onBreakpoint);
-  win.addEventListener('crm:languagechange', onLanguage);
 
   const unsubscribe = api.subscribe?.(refresh);
   render();
   await refresh();
   const destroy = () => {
     narrow.removeEventListener('change', onBreakpoint);
-    win.removeEventListener('crm:languagechange', onLanguage);
     unsubscribe?.();
   };
   return { state, refresh, select, render, destroy };

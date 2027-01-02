@@ -1,4 +1,4 @@
-"""C3 over a real PostgreSQL: reply, take over, tasks, numbers."""
+"""Live API tests with PostgreSQL for replies, takeover, tasks and metrics."""
 from __future__ import annotations
 
 from contextlib import nullcontext

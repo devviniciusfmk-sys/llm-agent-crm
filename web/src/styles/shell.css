@@ -1,0 +1,217 @@
+.cx-shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-rows: 76px auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand main"
+    "workspace main"
+    "nav main"
+    "footer main";
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  color: var(--rail-text);
+  background: var(--bar);
+}
+.cx-shell :is(.cx-rail-head, .cx-nav, .cx-settings) :focus-visible {
+  outline-color: var(--amber);
+}
+.cx-skip {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  z-index: 15;
+  transform: translateY(-170%);
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  color: var(--ink);
+  background: var(--card);
+}
+.cx-skip:focus { transform: none; }
+.cx-rail-head {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+}
+.cx-rail-head a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.cx-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 20px/1.1 var(--font-display);
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+.cx-brand img { flex: none; object-fit: contain; }
+.cx-mobile-settings { display: none; }
+.cx-settings { display: contents; }
+.cx-workspace {
+  grid-area: workspace;
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 14px 28px;
+  padding: 12px 10px;
+  border: 1px solid var(--rail-line);
+  border-radius: 10px;
+  background: var(--rail-panel);
+}
+.cx-workspace:focus-within { outline: 2px solid var(--amber); outline-offset: 2px; }
+.cx-workspace-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.cx-workspace-copy { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+.cx-workspace-copy small, .cx-account-link small {
+  display: block;
+  color: var(--rail-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.cx-workspace select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.cx-nav {
+  grid-area: nav;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 14px;
+}
+.cx-nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--rail-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cx-nav svg, .cx-sidefoot svg { flex-shrink: 0; }
+.cx-nav a:hover, .cx-account-link:hover { background: var(--rail-panel); color: var(--rail-text); }
+.cx-nav a[aria-current="page"] { background: var(--rail-current); color: var(--rail-text); }
+.cx-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 19px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #343943;
+  color: var(--rail-text);
+  font: 600 11px/1 var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.cx-count[data-attention="true"] { background: var(--amber); color: var(--on-amber); }
+.cx-sidefoot { grid-area: footer; display: grid; gap: 8px; padding: 12px 14px 18px; }
+.cx-account-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 12px 7px;
+  border-top: 1px solid var(--rail-line);
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cx-account-link > span:not(.cx-avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cx-data-note { display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--rail-muted); font-size: 11px; }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .cx-shell { grid-template-columns: 192px minmax(0, 1fr); }
+  .cx-nav { padding-inline: 8px; }
+  .cx-nav a { gap: 8px; }
+  .cx-brand { font-size: 18px; }
+}
+@media (max-width: 760px) {
+  .cx-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand" "main" "nav";
+    overflow: hidden;
+  }
+  .cx-rail-head { justify-content: space-between; min-height: 56px; padding: 0 12px; }
+  .cx-brand { gap: 8px; font-size: 17px; }
+  .cx-brand img { width: 28px; height: auto; }
+  .cx-mobile-settings {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    min-width: 44px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .cx-mobile-settings .cx-avatar { width: 30px; height: 30px; font-size: 11px; }
+  .cx-settings { display: none; }
+  .cx-settings[data-open="true"] {
+    position: absolute;
+    top: 55px;
+    right: 8px;
+    z-index: 10;
+    display: block;
+    width: min(270px, calc(100% - 16px));
+    max-height: calc(100% - 125px);
+    overflow: auto;
+    border: 1px solid var(--rail-line);
+    border-radius: var(--radius);
+    background: var(--bar);
+    box-shadow: var(--shadow-2);
+  }
+  .cx-workspace { margin: 12px 12px 0; }
+  .cx-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 2px env(safe-area-inset-bottom);
+    background: var(--card);
+    border-top: 1px solid var(--line);
+  }
+  .cx-nav a {
+    position: relative;
+    min-width: 0;
+    min-height: 64px;
+    padding: 8px 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 0;
+    color: var(--ink-2);
+    font-size: 11px;
+  }
+  .cx-nav a:hover, .cx-nav a[aria-current="page"] { background: var(--card); color: var(--ink); }
+  .cx-nav a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 44px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--ink);
+  }
+  .cx-nav .cx-count { position: absolute; top: 4px; left: calc(50% + 4px); min-width: 16px; height: 16px; border-radius: 9px; font-size: 10px; }
+  .cx-shell .cx-nav :focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+}

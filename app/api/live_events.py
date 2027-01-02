@@ -1,4 +1,4 @@
-"""Live updates for the screens (block C3, rule 9).
+"""Live updates for the screens.
 
 One connection listens to the `crm_events` channel and hands each notification to every open
 stream. Nothing here writes to the database. A seller only receives the events of what a seller

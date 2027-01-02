@@ -16,12 +16,19 @@ async function until(fn) {
   return false;
 }
 
-// The markup of Shell (src/components) with the extra links of src/main.tsx.
-const links = (names) => names.map((n) => `<a href="#">${n}</a>`).join('');
-const SHELL = `<div class="cx-shell"><nav class="cx-nav" aria-label="Principal">
-  <div class="cx-brand">Sol do Pampa<span class="cx-demo">DEMO</span><small>CRM</small></div>
-  ${links(['Quadro', 'Conversas', 'Aprovações'])}<div class="cx-nav-extra">${links(['Painel', 'Ficha', 'Entrar'])}</div>
-  </nav><main class="cx-main"><div id="screen"></div></main></div>`;
+// Match the current shell grid and the four links in its mobile menu.
+const SHELL = `<div class="cx-shell">
+  <header class="cx-rail-head"><a class="cx-brand" href="/home">Ambern CRM</a></header>
+  <div class="cx-settings">
+    <label class="cx-workspace">Example Solar</label>
+    <footer class="cx-sidefoot"><a class="cx-account-link" href="/sign-in">Sign in</a></footer>
+  </div>
+  <nav class="cx-nav" aria-label="Main navigation">
+    <a href="/home">Home</a><a href="/pipeline">Pipeline</a>
+    <a href="/conversations" aria-current="page">Conversations</a><a href="/agent">Agent</a>
+  </nav>
+  <main class="cx-main"><div id="screen"></div></main>
+</div>`;
 
 // A long history, so the message list must scroll.
 function longApi() {
@@ -29,14 +36,15 @@ function longApi() {
   const read = api.listMessages.bind(api);
   api.listMessages = async (id, options) => {
     const [first] = await read(id, options);
-    return Array.from({ length: 30 }, (_, i) => ({ ...first, id: i + 1, body: `Mensagem ${i + 1}` }));
+    return Array.from({ length: 30 }, (_, i) => ({ ...first, id: i + 1, body: `Message ${i + 1}` }));
   };
   return api;
 }
 
 async function open(width, height, id, options = {}) {
+  document.querySelector('iframe')?.remove();
   const f = document.createElement('iframe');
-  f.style.cssText = `width:${width}px;height:${height}px;border:0;display:block`;
+  f.style.cssText = `width:${width}px;height:${height}px;border:0;position:fixed;top:0;left:0`;
   document.body.append(f);
   const doc = f.contentDocument;
   doc.open();
@@ -64,8 +72,14 @@ const box = (doc, selector) => doc.querySelector(selector).getBoundingClientRect
 function uncovered(doc, selector) {
   const node = doc.querySelector(selector);
   const r = node.getBoundingClientRect();
-  const points = [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2], [r.left + 2, r.bottom - 2], [r.left + r.width / 2, r.top + r.height / 2]];
-  return r.height > 0 && points.every(([x, y]) => node.contains(doc.elementFromPoint(x, y)));
+  const points = [
+    [r.left + 5, r.top + 5], [r.right - 5, r.top + 5],
+    [r.right - 5, r.bottom - 5], [r.left + 5, r.bottom - 5],
+    [r.left + r.width / 2, r.top + r.height / 2],
+  ];
+  return r.top >= 0 && r.left >= 0 && r.bottom <= doc.documentElement.clientHeight
+    && r.right <= doc.documentElement.clientWidth && r.width > 10 && r.height > 10
+    && points.every(([x, y]) => node.contains(doc.elementFromPoint(x, y)));
 }
 
 try {
@@ -86,6 +100,7 @@ try {
   const short = await open(360, 420, 1);
   short.doc.querySelector('.cx-composer').scrollIntoView({ block: 'end' });
   check('360x420: scrolling reaches the whole reply box', uncovered(short.doc, '.cx-composer textarea')
+    && uncovered(short.doc, '.cx-composer button')
     && box(short.doc, '.cx-composer').bottom <= box(short.doc, '.cx-nav').top + 1);
 
   const listed = await open(360, 740, 1);

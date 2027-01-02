@@ -1,4 +1,4 @@
-"""C3 SSE: listen to crm_events only, and filter what a seller must not see."""
+"""Stream only visible events from crm_events to each seller."""
 from __future__ import annotations
 
 import asyncio
@@ -166,7 +166,7 @@ def test_stream_needs_a_session(env):
 
 
 def test_listener_only_listens(env):
-    """Rule 9: C3 never notifies nor writes on its own."""
+    """The event stream never sends notifications or writes on its own."""
     import inspect
     source = inspect.getsource(live_events) + inspect.getsource(live)
     assert "pg_notify" not in source and "NOTIFY " not in source.replace("NOTIFY crm_events", "")

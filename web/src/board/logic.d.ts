@@ -1,4 +1,4 @@
-import type { StageColumn, Deal } from "../lib/types";
+import type { Conversation, Deal, StageColumn } from "../lib/types";
 
 export type KeyboardState =
   | { readonly mode: "idle" }
@@ -25,3 +25,11 @@ export type BoardFilter = "open" | "won" | "lost";
 export function stagesForFilter(stages: StageColumn[], filter: BoardFilter): StageColumn[];
 export function dealsIn(stages: StageColumn[]): number;
 export function shownDeals(deals: Deal[], limit: number, expanded: boolean): { deals: Deal[]; hidden: number };
+export function normalizeSearch(value: unknown): string;
+export function needsAttention(deal: Deal, chat: Conversation | null, now?: number): boolean;
+export function matchDeal(deal: Deal, options?: {
+  query?: string; ownerId?: number | null; attention?: boolean; chat?: Conversation | null; now?: number;
+}): boolean;
+export function filterStages(stages: StageColumn[], options?: {
+  query?: string; ownerId?: number | null; attention?: boolean; now?: number;
+}, chatsById?: Map<number, Conversation>): StageColumn[];

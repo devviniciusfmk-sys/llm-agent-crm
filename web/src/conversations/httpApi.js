@@ -1,11 +1,15 @@
 // Real client for the conversation endpoints. Cookie session, CSRF header on writes.
 import { ApiError } from './fakeApi.js';
 
-export function createHttpApi({ baseUrl = '', csrfToken = () => '', fetchImpl = globalThis.fetch, EventSourceImpl = globalThis.EventSource } = {}) {
+export function createHttpApi({ baseUrl = '', csrfToken, fetchImpl = globalThis.fetch, EventSourceImpl = globalThis.EventSource } = {}) {
+  let sessionToken;
   async function call(method, path, body) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken();
+    if (method !== 'GET') {
+      if (!csrfToken && !sessionToken) sessionToken = (await call('GET', '/api/session')).csrf_token;
+      headers['X-CSRF-Token'] = csrfToken ? csrfToken() : sessionToken;
+    }
     const res = await fetchImpl(`${baseUrl}${path}`, {
       method,
       headers,
@@ -19,6 +23,7 @@ export function createHttpApi({ baseUrl = '', csrfToken = () => '', fetchImpl = 
       } catch {
         /* body is not JSON */
       }
+      if (res.status === 401 || res.status === 403) sessionToken = undefined;
       throw new ApiError(res.status, code);
     }
     return res.status === 204 ? null : res.json().catch(() => null);
@@ -32,6 +37,11 @@ export function createHttpApi({ baseUrl = '', csrfToken = () => '', fetchImpl = 
     setMode: (id, { mode }) => call('PUT', `/api/conversations/${id}/mode`, { mode }),
     simulateMessage: (payload) => call('POST', '/simulator/messages', payload),
     listProposals: (status = 'pending') => call('GET', `/api/proposals?status=${encodeURIComponent(status)}`),
+    dealDetail: (id) => call('GET', `/api/deals/${id}`),
+    approve: (id) => call('POST', `/api/proposals/${id}/approve`),
+    reject: (id) => call('POST', `/api/proposals/${id}/reject`),
+    createTask: (id, body) => call('POST', `/api/deals/${id}/tasks`, body),
+    finishTask: (id) => call('PUT', `/api/tasks/${id}/done`),
     board: () => call('GET', '/api/board'),
     // Live events carry only ids, so the screen refetches. Returns the unsubscribe function.
     subscribe(onChange) {

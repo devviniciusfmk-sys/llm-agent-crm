@@ -1,13 +1,9 @@
-import { useEffect, useRef } from "react";
-import { mountDeal } from "../d3/deal.js";
-import { dealIdFrom } from "../d3/logic.js";
-import { api } from "../d3/client";
-import "../d3/d3.css";
+import { DealDetails } from "../deals/DealDetails";
+import { dealIdFrom } from "../workspace/logic.js";
 
-export const route = { path: "/ficha" };
+export const route = { path: "/deal" };
 
 export default function DealScreen() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => mountDeal(ref.current!, api, { id: dealIdFrom(location.search) }).destroy, []);
-  return <div ref={ref} />;
+  const id = dealIdFrom(location.search);
+  return id == null ? null : <DealDetails key={id} id={id} />;
 }

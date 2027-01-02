@@ -1,30 +1,28 @@
-# Mount points (integrator). Read before your next commit.
+# CRM integration points
 
-`git fetch && git show origin/integration:contracts/INTEGRACAO.md`. The base stays `ae066d12`; you do not need to rebase.
+[app/main.py](../app/main.py) mounts the routers listed in
+[app/wiring.py](../app/wiring.py). The [OpenAPI document](openapi.yaml)
+describes the HTTP contract. The worker, agent and search service exchange
+the types in [interfaces.py](interfaces.py).
 
-| Block | Exposes | Notes |
-|---|---|---|
-| A1 | `app/inbound/routes.py`: `router` · `app/rules.py`: `fixed_rule(text)` | `/webhook`, `/simulator/messages` |
-| A2 | `python -m app.worker` | takes neighbours from `app.wiring.build_agent()` / `build_search()` |
-| B1 | `app/agent/__init__.py`: `create_agent() -> Agent` | B2 adds modules inside `app/agent/`, B1 owns `__init__.py` |
-| C1 | `app/api/reads.py`: `router` · `app/db/` · `app/api/deps.py` | C1 also owns `app/api/__init__.py` (keep it empty) |
-| C2 | `app/api/actions.py`: `router` | |
-| C3 | `app/api/live.py`: `router` | |
-| D | `web/`, build output in `web/dist` | served at `/` |
-| E | `app/search/__init__.py`: `create_search(database_url) -> Search` · `python -m app.search.index` | the second command loads `demo/documents` into `kb_*` |
+| Component | Entry point | Responsibility |
+| --- | --- | --- |
+| Inbound messages | `app.inbound.routes.router` | Receive webhook and simulator messages. |
+| Fixed rules | `app.rules.fixed_rule` | Check opt-outs and requests for a person before the model runs. |
+| Worker | `python -m app.worker` | Process queued messages using the configured search service and agent. |
+| Agent | `app.agent.create_agent()` | Return an answer or a proposed change for the worker to check. |
+| Reads | `app.api.reads.router` | Serve data visible to the signed-in user. |
+| Actions | `app.api.actions.router` | Apply requested changes. |
+| Live API | `app.api.live.router` | Handle replies, takeover, tasks, metrics and server-sent events. |
+| Search | `app.search.create_search(database_url)` | Find relevant passages in the document index. |
+| Web app | `web/dist/` | Serve the built CRM at the application root. |
 
-## Seam inside block C
-C1 writes `app/api/deps.py`; C2 and C3 import it and override it in their tests:
+## Database and session dependencies
 
-- `get_conn()`: FastAPI dependency, yields a psycopg 3 connection with `dict_row`, one per request.
-- `current_user()`: the signed-in `User(id: int, name: str, role: str)`, else 401.
-- `current_writer()`: `current_user` plus the `X-CSRF-Token` check, else 403.
+[app/api/deps.py](../app/api/deps.py) provides a psycopg connection per request
+through `get_conn()`. The `current_user()` dependency checks the session.
+The `current_writer()` dependency also checks the `X-CSRF-Token` header.
 
-Until C1 joins, C2 and C3 may keep a throwaway `deps.py` with these signatures; C1's file replaces it.
-
-## Shared rules
-- Database: psycopg 3, `DATABASE_URL`. Schema only from `contracts/001_init.sql`.
-- Env: `DATABASE_URL`, `WHATSAPP_APP_SECRET` (signature), `WHATSAPP_VERIFY_TOKEN`, `SIMULATOR=1`. No default secret in code. Name any new variable in your delivery message.
-- `/health` and `app/main.py`, `app/wiring.py`, `app/fakes.py`, `tests/conftest.py` belong to the integrator.
-- Tests in `tests/<area>/` with an `__init__.py`. `database_url` fixture: fresh database with the schema, needs `TEST_DATABASE_URL`.
-- New dependency: append it to `requirements.txt` in your branch. No torch or other multi-GB packages: the disk is full.
+Use [001_init.sql](001_init.sql) for the schema. Run `python -m app.search.index`
+to index `demo/documents`. Integration tests use the `database_url` fixture
+with a disposable database configured through `TEST_DATABASE_URL`.

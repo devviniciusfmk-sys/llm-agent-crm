@@ -1,4 +1,4 @@
-"""Label one customer message. Block A may already have stopped the turn."""
+"""Label one customer message. Fixed rules may have already handled it."""
 
 from __future__ import annotations
 

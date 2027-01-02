@@ -1,13 +1,13 @@
+import { createDemoApi, DEMO_NOW } from '../../src/demo/api.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeApi } from '../../src/conversations/fakeApi.js';
 import { mountConversations } from '../../src/conversations/view.js';
-import { setLanguage } from '../../src/lib/i18n.js';
 
 function makeDoc() {
   let active = null;
   const doc = {
-    documentElement: { lang: 'pt' },
+    documentElement: { lang: 'en' },
     createElement: (name) => node(name),
     createElementNS: (_ns, name) => node(name),
     defaultView: {
@@ -75,10 +75,9 @@ function makeDoc() {
   return { root, textOf };
 }
 
-const MARINA = 'Oi, a garantia do painel cobre quantos anos?';
+const CUSTOMER_QUESTION = 'Hi, how many years does the panel warranty cover?';
 
 test('shortcuts stay on the open contact and manual send keeps its own number', async () => {
-  setLanguage('pt');
   const { root, textOf } = makeDoc();
   const api = createFakeApi();
   const real = api.simulateMessage.bind(api);
@@ -96,50 +95,50 @@ test('shortcuts stay on the open contact and manual send keeps its own number', 
     field.listeners.input[0]({ target: field });
   };
 
-  assert.equal(phone().value, '+55 53 99999-0000');
+  assert.equal(phone().value, '+1 608 555-0199');
   const taps = () => root.querySelector('[data-key="taps"]');
-  assert.equal(textOf(taps()).includes('Enviar com um toque'), true);
-  assert.equal(textOf(tap()), 'Qual é a garantia dos painéis?');
-  assert.equal(textOf(root.querySelector('[data-key="tap-1"]')), 'Pode mandar a proposta, minha conta é 600 reais.');
-  assert.equal(textOf(root.querySelector('[data-key="tap-2"]')), 'quero falar com um atendente');
+  assert.equal(textOf(taps()).includes('Send with one tap'), true);
+  assert.equal(textOf(tap()), 'What warranty do the panels have?');
+  assert.equal(textOf(root.querySelector('[data-key="tap-1"]')), 'Please send the proposal, my electric bill is $180 a month.');
+  assert.equal(textOf(root.querySelector('[data-key="tap-2"]')), 'I want to talk to a person');
   const demoClick = tap().listeners.click[0];
-  typePhone('+55 51 99000-0002');
+  typePhone('+1 608 555-0102');
   assert.equal(tap(), null, 'leaving the demo number removes the walkthrough shortcuts');
   await demoClick();
   assert.equal(calls.length, 0, 'the demo shortcut does not send after the number changes');
-  typePhone('+55 53 99999-0000');
+  typePhone('+1 608 555-0199');
   await tap().listeners.click[0]();
   assert.deepEqual(calls.at(-1), {
-    phone: '+5553999990000',
-    body: 'Qual é a garantia dos painéis?',
-    name: 'Cliente DEMO',
+    phone: '+16085550199',
+    body: 'What warranty do the panels have?',
+    name: 'Demo Customer',
   });
 
   const draft = root.querySelector('[data-key="sim-body"]');
-  draft.value = 'mensagem privada';
+  draft.value = 'private message';
   draft.listeners.input[0]({ target: draft });
   await draft.parent.parent.listeners.submit[0]({ preventDefault() {} });
-  assert.deepEqual(calls.at(-1), { phone: '+5553999990000', body: 'mensagem privada', name: 'Cliente DEMO' });
+  assert.deepEqual(calls.at(-1), { phone: '+16085550199', body: 'private message', name: 'Demo Customer' });
 
   await screen.select(1);
   assert.equal(tap(), null, 'conversation A does not offer shortcuts for the demo destination');
-  typePhone('+55 51 99000-0002');
+  typePhone('+1 608 555-0102');
   assert.equal(tap(), null, 'conversation A offers nothing when the destination is contact B');
 
-  typePhone('+55 51 99000-0001');
-  assert.equal(textOf(tap()), MARINA);
+  typePhone('+1 608 555-0101');
+  assert.equal(textOf(tap()), CUSTOMER_QUESTION);
   await tap().listeners.click[0]();
-  assert.deepEqual(calls.at(-1), { phone: '+5551990000001', body: MARINA });
+  assert.deepEqual(calls.at(-1), { phone: '+16085550101', body: CUSTOMER_QUESTION });
 
   const stale = tap();
   const staleClick = stale.listeners.click[0];
-  typePhone('+55 51 99000-0002');
+  typePhone('+1 608 555-0102');
   assert.equal(tap(), null, 'editing the destination after render removes the shortcut');
   const sent = calls.length;
   await staleClick();
   assert.equal(calls.length, sent, 'the old shortcut does not send after the number changes');
 
-  typePhone('+55 51 99000-0001');
+  typePhone('+1 608 555-0101');
   const beforeSwitch = tap();
   const switchClick = beforeSwitch.listeners.click[0];
   await screen.select(2);
@@ -148,13 +147,12 @@ test('shortcuts stay on the open contact and manual send keeps its own number', 
   assert.equal(calls.length, sent, 'a shortcut from the previous conversation does not send');
 
   screen.destroy();
-  setLanguage('pt');
 });
 
 test('a long shortcut keeps the full line and the approval bar uses that conversation', async () => {
   const { root, textOf } = makeDoc();
   const api = createFakeApi();
-  const long = 'Pode mandar a proposta, minha conta é 600 reais e preciso do prazo completo da instalação no telhado.';
+  const long = 'Please send the proposal. My electric bill is $180 a month and I need the full timeline for installing the panels on the roof.';
   api.listProposals = async () => [{
     id: 9, status: 'pending', action: 'move_stage',
     before: { stage_id: 2 }, after: { stage_id: 3 },
@@ -164,51 +162,49 @@ test('a long shortcut keeps the full line and the approval bar uses that convers
     { id: 2, key: 'qualifying', name: 'Qualifying' },
     { id: 3, key: 'proposal', name: 'Proposal' },
   ] });
-  setLanguage('pt');
   const screen = await mountConversations(root, api, { simulator: true });
   await screen.select(1);
   const phone = root.querySelector('[data-key="sim-phone"]');
-  phone.value = '+55 51 99000-0001';
+  phone.value = '+1 608 555-0101';
   phone.listeners.input[0]({ target: phone });
-  await api.simulateMessage({ phone: '+5551990000001', body: long });
+  await api.simulateMessage({ phone: '+16085550101', body: long });
   await screen.refresh();
   const taps = root.querySelector('[data-key="taps"]');
   assert.equal(textOf(taps).includes(long), true);
   const label = taps.querySelector('.cx-tap-text');
   assert.equal(label.className.includes('cx-tap-text'), true);
   const pending = root.querySelector('[data-key="pending"]');
-  assert.equal(pending.getAttribute('href'), '/aprovacoes');
-  assert.equal(textOf(pending).includes('1 para aprovar'), true);
-  assert.equal(textOf(pending).includes('Qualificando'), true);
-  assert.equal(textOf(pending).includes('Proposta'), true);
+  assert.equal(pending.getAttribute('href'), '/agent');
+  assert.equal(textOf(pending).includes('1 to approve'), true);
+  assert.equal(textOf(pending).includes('Qualifying'), true);
+  assert.equal(textOf(pending).includes('Proposal'), true);
   const source = root.querySelector('.cx-source-btn');
   assert.equal(source.className, 'cx-source-btn');
   assert.equal(source.getAttribute('aria-expanded'), 'false');
-  assert.equal(textOf(source).includes('Fontes'), true);
-  assert.equal(textOf(source).includes('Garantia Sol do Pampa'), true);
+  assert.equal(textOf(source).includes('Sources'), true);
+  assert.equal(textOf(source).includes('Example Solar panel warranty'), true);
   screen.destroy();
-  setLanguage('pt');
 });
 
-test('english chrome translates the notice and the list prefix only', async () => {
+test('English conversations show the recording notice, author, original messages and mode action', async () => {
   const { root, textOf } = makeDoc();
-  const api = createFakeApi();
-  setLanguage('en');
-  const screen = await mountConversations(root, api, { simulator: true, recordedReplies: true });
+  const api = createDemoApi();
+  const chat = (await api.listConversations()).find(c => c.contact.name === 'Grace Kim');
+  assert.ok(chat);
+  const screen = await mountConversations(root, api, { simulator: true, recordedReplies: true, now: () => DEMO_NOW });
   assert.equal(textOf(root.querySelector('[data-key="recorded"]')), 'Recorded reply, no AI');
-  const row = textOf(root.querySelector('[data-key="conv-1"]'));
+  const row = textOf(root.querySelector(`[data-key="conv-${chat.id}"]`));
   assert.equal(row.includes('Agent: '), true);
   assert.equal(row.includes('Agente: '), false);
-  assert.equal(row.includes('A garantia do painel é de 12 anos contra defeito de fabricação (DEMO).') || row.includes('garantia do painel'), true);
-  await screen.select(1);
+  assert.equal(row.includes('Could you share a recent bill?'), true);
+  await screen.select(chat.id);
   const bodies = [];
   const walk = (n) => {
     if (String(n.className || '').split(/\s+/).includes('cx-bubble')) bodies.push(textOf(n));
     for (const kid of n.kids || []) walk(kid);
   };
   walk(root);
-  assert.equal(bodies.join('\n').includes('Oi, a garantia do painel cobre quantos anos?'), true);
+  assert.equal(bodies.join('\n').includes('What do you need to size a system for my home?'), true);
   assert.equal(textOf(root.querySelector('[data-key="mode"]')), 'Take over conversation');
   screen.destroy();
-  setLanguage('pt');
 });

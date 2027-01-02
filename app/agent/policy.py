@@ -1,7 +1,6 @@
-"""Proposal policy for block B2.
+"""Policy for proposed deal changes.
 
-B1 owns ``app/agent/__init__.py`` and ``create_agent()``. Before that result
-leaves the agent, B1 calls ``evaluate_intent`` and ``apply_policy``.
+The agent calls ``evaluate_intent`` and ``apply_policy`` before returning a result.
 
 Won, lost and discounts never leave. The agent does not propose ``set_owner``
 in v1. ``before`` and ``after`` are one field: ``stage_id``, ``value_cents``

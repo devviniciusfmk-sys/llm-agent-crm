@@ -1406,7 +1406,7 @@ def test_a_discarded_change_is_not_confirmed(database_url):
 
 
 def test_seventh_review_discards_are_not_confirmed(database_url):
-    """Each R8 case from the seventh review: text, language, zero proposals, human.
+    """Check response text, language, absence of proposals and human handoff.
 
     A saved proposal is covered by test_free_text_and_empty_reply_follow_the_save.
     A plain answer, with no confirmation and no change, still goes out.

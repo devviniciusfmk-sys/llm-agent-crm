@@ -1,49 +1,27 @@
-// Run after integrating the CRM entry and replay. The output is a NEW directory.
-// Usage: node web/prepare-replay.mjs /path/to/new/crm
-// Then copy demo/recorder/recording.json beside index.html.
-// A real recording opens as-is. A file marked as a test fixture also needs
-// ?allowFixture=1.
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { resolve, dirname } from 'node:path';
+// Package the built demo for a static host at /crm/. Usage: node web/prepare-replay.mjs DEST
+import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 
-const web = fileURLToPath(new URL('.', import.meta.url));
-const args = process.argv.slice(2);
-if (args.length !== 1 || !args[0]) throw new Error('Expected a new destination directory');
-const out = resolve(args[0]);
-const entries = new Map();
-function include(dest, src = dest, changes = []) {
-  entries.set(dest, { src, changes });
+if (process.argv.length !== 3) throw new Error("Expected a new destination directory");
+const out = resolve(process.argv[2]);
+const dist = fileURLToPath(new URL("./dist/", import.meta.url));
+const built = await readFile(join(dist, "crm/index.html"), "utf8");
+if (!built.includes("data-crm-demo") || !built.includes("<ambern-nav>") || built.includes("/src/main.tsx")) {
+  throw new Error("Expected the built Ambern CRM demo in web/dist/crm");
 }
-include('index.html', 'crm/index.html', [
-  ['url("/fonts/', 'url("./fonts/', 3],
-  ['</head>', '  <link rel="stylesheet" href="./src/replay/replay.css">\n</head>', 1],
-]);
-include('entry.js', 'crm/entry.js', [['"../src/', '"./src/', 2]]);
-include('check.js', 'crm/check.js');
-include('src/lib/i18n.js');
-include('src/replay/index.js', 'src/replay/index.js', [['import "./replay.css";', '', 1]]);
-for (const name of ['check.js', 'view.js', 'replay.css']) include('src/replay/' + name);
-for (const name of ['Inter-Regular.woff2', 'Inter-SemiBold.woff2', 'Inter-Bold.woff2', 'LICENSE']) {
-  include('fonts/' + name, 'public/fonts/' + name);
-}
-
-// Read and check the exact source layout before creating anything. Never copy
-// the surrounding checkout, a recording, or an example into the public tree.
-const files = new Map();
-for (const [dest, {src, changes}] of entries) {
-  let data = await readFile(resolve(web, src));
-  for (const [from, to, count] of changes) {
-    const parts = data.toString().split(from);
-    if (parts.length !== count + 1) throw new Error('Unexpected source layout in ' + src);
-    data = parts.join(to);
-  }
-  files.set(dest, data);
-}
+// Vite's relative base puts the shared output one directory above the nested entry.
+const index = built.replace(/(src|href)="\.\.\//g, '$1="./');
+const assets = ["assets", "fonts", "ambern.svg", "crm/ambern-bar"];
+for (const path of assets) await stat(join(dist, path));
 await mkdir(out);
-for (const [name, data] of files) {
-  const target = resolve(out, name);
-  await mkdir(dirname(target), {recursive: true});
-  await writeFile(target, data, {flag: 'wx'});
+for (const path of assets) {
+  await cp(join(dist, path), join(out, path.split("/").at(-1)), { recursive: true });
 }
-console.log('Static files prepared. Copy demo/recorder/recording.json beside index.html.');
+for (const route of ["", "pipeline", "home", "conversations", "agent", "deal", "sign-in",
+  "painel", "conversas", "aprovacoes", "ficha", "entrar"]) {
+  const dir = join(out, route);
+  if (route) await mkdir(dir);
+  await writeFile(join(dir, "index.html"), index, { flag: "wx" });
+}
+console.log("Ambern CRM demo prepared for /crm/.");

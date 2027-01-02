@@ -1,19 +1,22 @@
-// Pure logic for the conversations screen (block D2). No DOM, no network.
+// Pure logic for the conversations screen. No DOM, no network.
 // Shapes follow contracts/openapi.yaml: Conversation, Message, Error.
 
 export const MODES = Object.freeze({ AGENT: 'agent', HUMAN: 'human' });
 
 const MS_HOUR = 3600 * 1000;
 
-/** What to call a contact: the name, else the phone, else "Sem nome". */
+/** What to call a contact: the name, else the phone, else "Unnamed contact". */
 export function contactName(contact) {
-  return contact.name?.trim() || contact.phone || 'Sem nome';
+  return contact.name?.trim() || contact.phone || 'Unnamed contact';
 }
 
-/** Visible Brazilian number. The value sent to the API stays compact. */
+/** Display US and Brazilian numbers while preserving other phone formats. */
 export function formatPhone(phone) {
   const raw = String(phone ?? '').trim();
   const digits = raw.replace(/\D/g, '');
+  if (/^1\d{10}$/.test(digits) && /^[+()\d\s-]+$/.test(raw)) {
+    return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
     const area = digits.slice(2, 4);
     const rest = digits.slice(4);
@@ -25,9 +28,11 @@ export function formatPhone(phone) {
 
 /** Compact form for POST /simulator/messages. Presentation spaces are not part of the number. */
 export function phoneForApi(phone) {
-  const digits = String(phone ?? '').replace(/\D/g, '');
+  const raw = String(phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (/^1\d{10}$/.test(digits) && /^[+()\d\s-]+$/.test(raw)) return `+${digits}`;
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return `+${digits}`;
-  return String(phone ?? '').trim();
+  return raw;
 }
 
 /** True when both values are the same phone after the visual spacing is removed. */
@@ -62,13 +67,13 @@ export function formatRemaining(ms) {
  */
 export function sendBlock(conversation, now = Date.now()) {
   if (conversation.contact.opted_out) {
-    return { code: 'opted_out', text: 'Este contato pediu para sair. Não é possível enviar.' };
+    return { code: 'opted_out', text: 'This contact asked to stop. Sending is not possible.' };
   }
   if (conversation.mode !== MODES.HUMAN) {
-    return { code: 'agent_mode', text: 'O agente está respondendo. Assuma a conversa para escrever.' };
+    return { code: 'agent_mode', text: 'The agent is replying. Take over the conversation to write.' };
   }
   if (!windowState(conversation, now).open) {
-    return { code: 'window_closed', text: 'A janela de 24 h fechou. Só o cliente pode reabrir a conversa.' };
+    return { code: 'window_closed', text: 'The 24 h window closed. Only the customer can reopen the conversation.' };
   }
   return null;
 }
@@ -81,8 +86,8 @@ export function canSend(conversation, body, now = Date.now()) {
 /** Action label for the take over / give back button. */
 export function modeAction(conversation) {
   return conversation.mode === MODES.HUMAN
-    ? { next: MODES.AGENT, label: 'Devolver ao agente' }
-    : { next: MODES.HUMAN, label: 'Assumir conversa' };
+    ? { next: MODES.AGENT, label: 'Return to the agent' }
+    : { next: MODES.HUMAN, label: 'Take over conversation' };
 }
 
 /** Last message first, ties broken by id (desc). Conversations without message go last. */
@@ -107,7 +112,7 @@ export function filterConversations(list, { text = '', mode = null } = {}) {
 /** Short preview for the list. `label` replaces only the author prefix. */
 export function preview(conversation, max = 60, label = authorLabel) {
   const m = conversation.last_message;
-  if (!m) return 'Sem mensagens';
+  if (!m) return 'No messages';
   const prefix = m.direction === 'out' ? `${label(m)}: ` : '';
   const body = m.body.replace(/\s+/g, ' ').trim();
   const text = prefix + body;
@@ -128,18 +133,18 @@ export function olderCursor(messages, pageSize = 50) {
 
 /** Human readable author. */
 export function authorLabel(message) {
-  if (message.author === 'customer') return 'Cliente';
-  if (message.author === 'agent') return 'Agente';
-  return 'Atendente';
+  if (message.author === 'customer') return 'Customer';
+  if (message.author === 'agent') return 'Agent';
+  return 'Teammate';
 }
 
 export const STATUS_LABELS = Object.freeze({
-  queued: 'Na fila',
-  sent: 'Enviada',
-  delivered: 'Entregue',
-  read: 'Lida',
-  failed: 'Falhou',
-  received: 'Recebida',
+  queued: 'Queued',
+  sent: 'Sent',
+  delivered: 'Delivered',
+  read: 'Read',
+  failed: 'Failed',
+  received: 'Received',
 });
 
 export function statusLabel(message) {
@@ -150,13 +155,13 @@ export function statusLabel(message) {
 export function errorText(code) {
   switch (code) {
     case 'window_closed':
-      return 'A janela de 24 h fechou.';
+      return 'The 24 h window closed.';
     case 'opted_out':
-      return 'O contato pediu para sair.';
+      return 'The contact asked to stop.';
     case 'agent_mode':
-      return 'A conversa está com o agente. Assuma antes de escrever.';
+      return 'The conversation is with the agent. Take over before writing.';
     default:
-      return 'Não foi possível concluir. Tente de novo.';
+      return 'Could not finish. Try again.';
   }
 }
 
@@ -189,6 +194,6 @@ export function pendingNotice(conversationId, proposals, stages) {
     fromName: from?.name || '',
     toKey: to?.key || '',
     toName: to?.name || '',
-    href: '/aprovacoes',
+    href: '/agent',
   };
 }
