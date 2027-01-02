@@ -1,4 +1,4 @@
-"""DEMO data for the fictional Sol do Pampa. Everything here is invented.
+"""DEMO data for the fictional Example Solar. Everything here is invented.
 
 python -m demo.seed.seed           index the documents and fill an empty database
 python -m demo.seed.seed --reset   replace the demo data now (users and sessions stay)
@@ -7,7 +7,6 @@ python -m demo.seed.seed --daily   reset once a day at RESET_HOUR_UTC, forever
 from __future__ import annotations
 
 import os
-import random
 import secrets
 import sys
 import time
@@ -18,61 +17,9 @@ from psycopg.types.json import Jsonb
 
 from app.db.passwords import hash_password
 from app.search.index import sync_database
+from demo.seed.workspace import CATALOG, CHATS, PHONES, STAGES, USERS, local_time, thread
 
-# The contact of the walkthrough in the README. The smoke test writes as this person.
-SCRIPT_PHONE = "+5553999990000"
-SCRIPT_NAME = "Maya Brooks"
-
-USERS = (
-    ("marta@demo.test", "Marta", "manager"),
-    ("ana@demo.test", "Ana", "seller"),
-    ("bruno@demo.test", "Bruno", "seller"),
-)
-FIRST = ("Alice", "Breno", "Carla", "Davi", "Elisa", "Fábio", "Gisele", "Heitor", "Iara", "Joel")
-LAST = ("Azevedo", "Brum", "Couto", "Duarte")
-PRODUCTS = ("Sistema residencial", "Sistema comercial", "Ampliação", "Manutenção anual")
-TASK_TITLE = "Retornar contato"
-STAGES = ("new",) * 12 + ("qualifying",) * 10 + ("proposal",) * 8 + ("negotiation",) * 5 + (
-    "won",
-) * 2 + ("lost",) * 2
-TALKS = (
-    ("Oi, vocês instalam em telhado de zinco?", "Olá! Vou passar para a equipe conferir o seu telhado."),
-    ("Quero um orçamento para a minha casa.", "Claro. Pode me contar o valor médio da conta de luz?"),
-    ("Minha conta vem perto de 450 reais.", "Obrigado, anotei para o orçamento."),
-    ("Dá para financiar?", "Vou pedir para uma pessoa da equipe explicar as opções."),
-)
-BUSINESS_TABLES = (
-    "jobs, tasks, deal_events, proposals, deals, messages, conversations, contacts"
-)
-
-
-def demo_people() -> list[tuple[str, str, str]]:
-    """The walkthrough contact, then one invented person for each other seeded card."""
-    generated = [f"{first} {last}" for last in LAST for first in FIRST]
-    people = [(SCRIPT_NAME, SCRIPT_PHONE, "qualifying")]
-    people += [
-        (name, f"+55539000{i:05d}", stage)
-        for i, (name, stage) in enumerate(zip(generated, STAGES, strict=False), start=1)
-    ]
-    return people[:40]
-
-
-def seeded_person_names() -> frozenset[str]:
-    """Names written by the seed. The header badge already says this is a demo."""
-    return frozenset(
-        {name for name, _phone, _stage in demo_people()}
-        | {name for _email, name, _role in USERS}
-    )
-
-
-def seeded_card_titles() -> frozenset[str]:
-    """Titles the seed writes on cards. The header badge already says this is a demo."""
-    return frozenset(PRODUCTS)
-
-
-def card_value(rng: random.Random) -> int:
-    """Invented price in cents, including a card that starts in Novo."""
-    return rng.randrange(8, 61) * 100_000
+BUSINESS_TABLES = "jobs, tasks, deal_events, proposals, deals, messages, conversations, contacts"
 
 
 def seed_users(conn: psycopg.Connection) -> None:
@@ -93,74 +40,78 @@ def seed_users(conn: psycopg.Connection) -> None:
 
 
 def seed_business(conn: psycopg.Connection) -> None:
-    """40 deals and 12 conversations, the same on every run, dated relative to now."""
-    rng = random.Random(2026)
+    """Rebuild the browser workspace with real database keys and relative timestamps."""
     now = datetime.now(UTC)
-    users = dict(conn.execute("SELECT lower(email), id FROM users").fetchall())
-    sellers = (users["ana@demo.test"], users["bruno@demo.test"])
-    stages = dict(conn.execute("SELECT key, id FROM stages").fetchall())
-    people = demo_people()
-
-    for index, (name, phone, stage) in enumerate(people):
-        owner = sellers[index % 2]
-        entered = now - timedelta(days=rng.randrange(0, 15), hours=rng.randrange(0, 24))
-        value = card_value(rng)
-        contact_id = _one(
-            conn, "INSERT INTO contacts (name, phone) VALUES (%s, %s) RETURNING id", (name, phone)
+    accounts = dict(conn.execute("SELECT lower(email), id FROM users").fetchall())
+    owners = {i: accounts[email] for i, (email, _, _) in enumerate(USERS, 1)}
+    keys = dict(conn.execute("SELECT key, id FROM stages").fetchall())
+    stages = {i: keys[key] for i, key in STAGES.items()}
+    source = dict(CATALOG["financing"])
+    source["chunk_id"] = _one(
+        conn,
+        """SELECT c.id FROM kb_chunks c JOIN kb_documents d ON d.id = c.document_id
+           WHERE d.active AND d.title = %s AND c.body = %s""",
+        (source["document_title"], source["quote"]),
+    )
+    for card, (name, title, price, stage, seller, days) in enumerate(CATALOG["cards"], 1):
+        owner = owners[seller]
+        entered = now - timedelta(days=days, hours=3)
+        contact = _one(
+            conn, "INSERT INTO contacts (name, phone) VALUES (%s, %s) RETURNING id",
+            (name, PHONES[card]),
         )
-        title = PRODUCTS[index % len(PRODUCTS)]
-        deal_id = _one(
+        deal = _one(
             conn,
-            """INSERT INTO deals (contact_id, title, value_cents, stage_id, position, owner_id,
-                                  stage_entered_at, created_at)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-            (contact_id, title, value, stages[stage], (index + 1) * 1000, owner, entered, entered),
+            """INSERT INTO deals (contact_id, title, value_cents, currency, stage_id, position,
+                                  owner_id, stage_entered_at, created_at)
+               VALUES (%s, %s, %s, 'USD', %s, %s, %s, %s, %s) RETURNING id""",
+            (contact, title, price * 100, stages[stage], card * 1000, owner, entered, entered),
         )
         conn.execute(
             """INSERT INTO deal_events (deal_id, actor, action, after, created_at)
                VALUES (%s, 'system', 'created', %s, %s)""",
-            (deal_id, Jsonb({"stage_id": stages[stage], "value_cents": value}), entered),
+            (deal, Jsonb({"stage_id": stages[stage], "value_cents": price * 100}), entered),
         )
-        if index and index % 4 == 0:
-            conn.execute(
-                """INSERT INTO tasks (deal_id, title, due_at, created_by, user_id)
-                   VALUES (%s, %s, %s, 'user', %s)""",
-                (deal_id, TASK_TITLE, now + timedelta(days=rng.randrange(-2, 5)), owner),
+        for target, stamp, task in CATALOG["tasks"]:
+            if target == card:
+                conn.execute(
+                    """INSERT INTO tasks (deal_id, title, due_at, created_by, user_id)
+                       VALUES (%s, %s, %s, 'user', %s)""",
+                    (deal, task, local_time(stamp, now), owner),
+                )
+        if card not in CHATS:
+            continue
+        messages = list(thread(card, now))
+        inbound = max(at for author, at, *_ in messages if author == "customer")
+        human = messages[-1][0] == "user" or card in (17, 22)
+        chat = _one(
+            conn,
+            """INSERT INTO conversations (contact_id, mode, assignee_id, last_inbound_at)
+               VALUES (%s, %s, %s, %s) RETURNING id""",
+            (contact, "human" if human else "agent", owner if human else None, inbound),
+        )
+        for author, at, body, cited in messages:
+            incoming = author == "customer"
+            message = _one(
+                conn,
+                """INSERT INTO messages (conversation_id, direction, author, user_id, body,
+                                         status, sources, created_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (chat, "in" if incoming else "out", author, owner if author == "user" else None,
+                 body, "received" if incoming else "delivered", Jsonb([source] if cited else []), at),
             )
-        if 1 <= index <= 12:
-            _conversation(conn, now, rng, index, contact_id, deal_id, stages)
-
-
-def _conversation(conn, now, rng, index, contact_id, deal_id, stages) -> None:
-    question, answer = TALKS[index % len(TALKS)]
-    # Some are older than the 24 hour window, so the screen has both cases.
-    asked = now - timedelta(hours=rng.randrange(1, 48))
-    conversation_id = _one(
-        conn,
-        "INSERT INTO conversations (contact_id, last_inbound_at) VALUES (%s, %s) RETURNING id",
-        (contact_id, asked),
-    )
-    message_id = _one(
-        conn,
-        """INSERT INTO messages (conversation_id, direction, author, body, status, created_at)
-           VALUES (%s, 'in', 'customer', %s, 'received', %s) RETURNING id""",
-        (conversation_id, question, asked),
-    )
-    conn.execute(
-        """INSERT INTO messages (conversation_id, direction, author, body, status, created_at)
-           VALUES (%s, 'out', 'agent', %s, 'sent', %s)""",
-        (conversation_id, answer, asked + timedelta(minutes=1)),
-    )
-    row = conn.execute("SELECT stage_id, version FROM deals WHERE id = %s", (deal_id,)).fetchone()
-    # A few proposals wait for approval, only for requests of a quote on an early deal.
-    if "orçamento" in question and row[0] in (stages["new"], stages["qualifying"]):
-        conn.execute(
-            """INSERT INTO proposals (contact_id, deal_id, deal_version, conversation_id,
-                   evidence_message_id, evidence_quote, action, before, after)
-               VALUES (%s, %s, %s, %s, %s, %s, 'move_stage', %s, %s)""",
-            (contact_id, deal_id, row[1], conversation_id, message_id, question,
-             Jsonb({"stage_id": row[0]}), Jsonb({"stage_id": stages["proposal"]})),
-        )
+        for target, destination, quote in CATALOG["suggestions"]:
+            if target != card:
+                continue
+            if messages[-1][0] != "customer" or quote not in messages[-1][2]:
+                raise ValueError("Suggestion does not match the final customer message")
+            conn.execute(
+                """INSERT INTO proposals (contact_id, deal_id, deal_version, conversation_id,
+                       evidence_message_id, evidence_quote, action, before, after, created_at)
+                   VALUES (%s, %s, 1, %s, %s, %s, 'move_stage', %s, %s, %s)""",
+                (contact, deal, chat, message, quote, Jsonb({"stage_id": stages[stage]}),
+                 Jsonb({"stage_id": stages[destination]}), inbound),
+            )
 
 
 def _one(conn: psycopg.Connection, sql: str, params: tuple) -> int:

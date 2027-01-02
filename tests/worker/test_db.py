@@ -49,7 +49,7 @@ def _seed(
     contact = conn.execute(
         """
         INSERT INTO contacts (phone, name, opted_out_at)
-        VALUES (%s, 'Ana', CASE WHEN %s THEN clock_timestamp() ELSE NULL END)
+        VALUES (%s, 'Avery', CASE WHEN %s THEN clock_timestamp() ELSE NULL END)
         RETURNING id
         """,
         (phone, opted),
@@ -86,14 +86,14 @@ def _chunk(conn, body: str) -> int:
     document = conn.execute(
         """
         INSERT INTO kb_documents (slug, title, lang, version)
-        VALUES ('garantia', 'Garantia', 'pt', 1)
+        VALUES ('warranty', 'Warranty', 'pt', 1)
         RETURNING id
         """
     ).fetchone()
     row = conn.execute(
         """
         INSERT INTO kb_chunks (document_id, ordinal, heading, body, embedding)
-        VALUES (%s, 1, 'Prazo', %s, %s::vector)
+        VALUES (%s, 1, 'Term', %s, %s::vector)
         RETURNING id
         """,
         (document["id"], body, zeros),
@@ -139,7 +139,7 @@ def test_a_new_customer_quote_opens_a_card_and_confirms_with_real_search(databas
     search = create_search(database_url)
     found = search.find(solar)
     assert found
-    assert any("garantia" in hit.body.lower() for hit in found)
+    assert any("warranty" in hit.body.lower() for hit in found)
     with connect(database_url) as conn:
         for phone, body in phrases:
             _seed(conn, body, phone=phone)
@@ -332,7 +332,7 @@ def test_handoff_is_sent_in_the_customer_language(database_url):
                     "changes": [
                         {
                             "action": "move_stage",
-                            "stage_key": "arquivo",
+                            "stage_key": "archive",
                             "evidence_message_id": turn["message_id"],
                             "evidence_quote": body,
                         }
@@ -486,7 +486,7 @@ def test_person_request_outside_the_fixed_rule_uses_the_customer_language(databa
 
         def complete(self, messages):
             self.calls += 1
-            return json.dumps({"intent": "other", "language": "pt", "reply": "nao devia"})
+            return json.dumps({"intent": "other", "language": "pt", "reply": "unexpected reply"})
 
     model = _Model()
     with connect(database_url) as conn:
@@ -554,7 +554,7 @@ def test_model_and_policy_handoff_uses_the_customer_language(database_url):
                         "changes": [
                             {
                                 "action": "move_stage",
-                                "stage_key": "arquivo",
+                                "stage_key": "archive",
                                 "evidence_message_id": turn["message_id"],
                                 "evidence_quote": body,
                             }
@@ -605,7 +605,7 @@ def test_model_and_policy_handoff_uses_the_customer_language(database_url):
         def find(self, question, *, limit=5):
             from contracts.interfaces import Passage
 
-            return [Passage(1, "Garantia", "Prazo", "A garantia é de 25 anos.", 0.9)]
+            return [Passage(1, "Warranty", "Term", "A garantia é de 25 anos.", 0.9)]
 
     with connect(database_url) as conn:
         for phone, (body, _kind, _language) in routes.items():
@@ -738,7 +738,7 @@ def test_free_text_and_empty_reply_follow_the_save(database_url):
 
     class _Hit:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Garantia", "Prazo", "A garantia é de 25 anos.", 0.9)]
+            return [Passage(6, "Warranty", "Term", "A garantia é de 25 anos.", 0.9)]
 
     with connect(database_url) as conn:
         for phone, (body, _intent, _kind) in routes.items():
@@ -933,7 +933,7 @@ def test_sales_interest_creates_one_deal_reply_and_source(database_url):
             reply="A garantia cobre 25 anos.",
             source_chunk_ids=(1, 99),
             changes=(ProposedChange("move_stage", "proposal", None, 1, "garantia cobre"),),
-            follow_up_title="Ligar",
+            follow_up_title="Call",
             follow_up_in_hours=4,
         )
     ])
@@ -953,7 +953,7 @@ def test_sales_interest_creates_one_deal_reply_and_source(database_url):
             changes=(
                 ProposedChange("move_stage", "proposal", None, inbound["id"], "garantia cobre"),
             ),
-            follow_up_title="Ligar",
+            follow_up_title="Call",
             follow_up_in_hours=4,
         )
         assert _run(conn, agent, sender) is True
@@ -993,14 +993,14 @@ def test_second_open_deal_is_not_created_and_old_proposal_expires(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position, created_at)
-            VALUES (%s, 'Antigo', %s, 1, clock_timestamp() - interval '2 days')
+            VALUES (%s, 'Older deal', %s, 1, clock_timestamp() - interval '2 days')
             """,
             (contact, stage_new),
         )
         newer = conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position, created_at)
-            VALUES (%s, 'Novo', %s, 2, clock_timestamp() - interval '1 day')
+            VALUES (%s, 'New', %s, 2, clock_timestamp() - interval '1 day')
             RETURNING id
             """,
             (contact, stage_new),
@@ -1233,7 +1233,7 @@ def test_informed_language_is_kept_when_nothing_is_saved(database_url):
 
     class _Search:
         def find(self, question: str, *, limit: int = 5):
-            return [Passage(6, "Garantia", "Prazo", "A garantia dos painéis é de 25 anos.", 0.9)]
+            return [Passage(6, "Warranty", "Term", "A garantia dos painéis é de 25 anos.", 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1362,7 +1362,7 @@ def test_a_discarded_change_is_not_confirmed(database_url):
 
     class _Search:
         def find(self, question: str, *, limit: int = 5):
-            return [Passage(6, "Garantia", "Prazo", "A garantia dos painéis é de 25 anos.", 0.9)]
+            return [Passage(6, "Warranty", "Term", "A garantia dos painéis é de 25 anos.", 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1381,7 +1381,7 @@ def test_a_discarded_change_is_not_confirmed(database_url):
                             "action": "move_stage",
                             "stage_key": "proposal",
                             "evidence_message_id": turn["message_id"],
-                            "evidence_quote": "essa frase nao esta na mensagem",
+                            "evidence_quote": "this sentence is missing from the message",
                         }
                     ],
                 },
@@ -1440,7 +1440,7 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
 
     class _Search:
         def find(self, question: str, *, limit: int = 5):
-            return [Passage(cited["chunk"], "Garantia", "Prazo", plain, 0.9)]
+            return [Passage(cited["chunk"], "Warranty", "Term", plain, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1455,12 +1455,12 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                     "action": "move_stage",
                     "stage_key": "proposal",
                     "evidence_message_id": message_id,
-                    "evidence_quote": "essa frase nao esta na mensagem",
+                    "evidence_quote": "this sentence is missing from the message",
                 }
             elif kind == "unknown":
                 change = {
                     "action": "move_stage",
-                    "stage_key": "arquivo",
+                    "stage_key": "archive",
                     "evidence_message_id": message_id,
                     "evidence_quote": body,
                 }
@@ -1503,7 +1503,7 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                 conn.execute(
                     """
                     INSERT INTO deals (contact_id, title, stage_id, position)
-                    VALUES (%s, 'Aberto', %s, 1)
+                    VALUES (%s, 'Open deal', %s, 1)
                     """,
                     (contact, stage_new),
                 )
@@ -1602,7 +1602,7 @@ def test_the_sent_sentence_matches_only_what_was_stored(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position)
-            VALUES (%s, 'Ja na proposta', %s, 1)
+            VALUES (%s, 'Already at proposal', %s, 1)
             """,
             (done_contact, proposal_stage),
         )
@@ -1637,7 +1637,7 @@ def test_the_sent_sentence_matches_only_what_was_stored(database_url):
                     intent="support",
                     reply=invented[follow_phone],
                     language="pt",
-                    follow_up_title="Ligar",
+                    follow_up_title="Call",
                     follow_up_in_hours=4,
                 ),
                 AgentResult(
@@ -1645,7 +1645,7 @@ def test_the_sent_sentence_matches_only_what_was_stored(database_url):
                     reply=invented[both_phone],
                     language="pt",
                     changes=(ProposedChange("move_stage", "proposal", None, both_id, both_body),),
-                    follow_up_title="Ligar",
+                    follow_up_title="Call",
                     follow_up_in_hours=4,
                 ),
                 AgentResult(
@@ -1844,7 +1844,7 @@ def test_a_sourced_change_signal_with_nothing_stored_drops_the_model_text(databa
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(cited["chunk"], "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(cited["chunk"], "Warranty", "Term", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1900,7 +1900,7 @@ def test_a_sourced_claim_outside_the_list_is_blocked_and_calls_a_person(database
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(cited["chunk"], "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(cited["chunk"], "Warranty", "Term", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -1946,7 +1946,7 @@ def test_a_missing_customer_request_calls_a_person(database_url):
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(6, "Warranty", "Term", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -2001,7 +2001,7 @@ def test_customer_request_is_compared_with_what_was_stored_by_type(database_url)
         title_body: {
             "intent": "support",
             "customer_request": "none",
-            "follow_up_title": "Ligar",
+            "follow_up_title": "Call",
         },
         hours_body: {
             "intent": "sales_interest",
@@ -2012,14 +2012,14 @@ def test_customer_request_is_compared_with_what_was_stored_by_type(database_url)
         full_body: {
             "intent": "sales_interest",
             "customer_request": "change",
-            "follow_up_title": "Ligar",
+            "follow_up_title": "Call",
             "follow_up_in_hours": 4,
         },
     }
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(6, "Garantia", "Prazo", _ANSWER, 0.9)]
+            return [Passage(6, "Warranty", "Term", _ANSWER, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -2126,13 +2126,13 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
     partial_phone = "+5511977810214"
     complete_phone = "+5511977810215"
     routes = {
-        title_body: {"reply": leak, "follow_up_title": "Ligar"},
+        title_body: {"reply": leak, "follow_up_title": "Call"},
         hours_body: {"reply": marked, "follow_up_in_hours": 24},
         blank_body: {"reply": noted, "follow_up_title": "", "follow_up_in_hours": 24},
-        partial_body: {"reply": leak, "follow_up_title": "Ligar", "change": True},
+        partial_body: {"reply": leak, "follow_up_title": "Call", "change": True},
         complete_body: {
             "reply": plain,
-            "follow_up_title": "Ligar",
+            "follow_up_title": "Call",
             "follow_up_in_hours": 24,
             "intent": "support",
         },
@@ -2142,7 +2142,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(cited["chunk"], "Horario", "Atendimento", plain, 0.9)]
+            return [Passage(cited["chunk"], "Opening hours", "Customer service", plain, 0.9)]
 
     class _Model:
         def complete(self, messages):
@@ -2183,7 +2183,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position)
-            VALUES (%s, 'Aberto', %s, 1)
+            VALUES (%s, 'Open deal', %s, 1)
             """,
             (contact, stage_new),
         )
@@ -2236,7 +2236,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
             """,
             (complete_phone,),
         ).fetchone()
-        assert stored["title"] == "Ligar"
+        assert stored["title"] == "Call"
 
 
 def _expire_inbound_lock(conn, job_id: int, mark: str) -> None:
@@ -2445,11 +2445,11 @@ def test_split_identity_opt_out_leaves_both_people_and_sends_nothing(database_ur
     user = "usr.outro"
     with connect(database_url) as conn:
         phone_id = conn.execute(
-            "INSERT INTO contacts (phone, name) VALUES (%s, 'Ana') RETURNING id",
+            "INSERT INTO contacts (phone, name) VALUES (%s, 'Avery') RETURNING id",
             (phone,),
         ).fetchone()["id"]
         user_id = conn.execute(
-            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Ben') RETURNING id",
             (user,),
         ).fetchone()["id"]
         conn.execute(
@@ -2457,7 +2457,7 @@ def test_split_identity_opt_out_leaves_both_people_and_sends_nothing(database_ur
             (phone_id, user_id),
         )
         conn.commit()
-        assert store_messages([Inbound("wamid.split", phone, user, "Ana", "Parar!", False)]) == 1
+        assert store_messages([Inbound("wamid.split", phone, user, "Avery", "Parar!", False)]) == 1
         sender = LocalSender()
         assert _drain_real(conn, sender) >= 1
         rows = _people(conn)
@@ -2487,13 +2487,13 @@ def test_split_identity_keeps_an_opt_out_that_already_happened(database_url, mon
         phone_id = conn.execute(
             """
             INSERT INTO contacts (phone, name, opted_out_at)
-            VALUES (%s, 'Ana', clock_timestamp())
+            VALUES (%s, 'Avery', clock_timestamp())
             RETURNING id
             """,
             (phone,),
         ).fetchone()["id"]
         user_id = conn.execute(
-            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+            "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Ben') RETURNING id",
             (user,),
         ).fetchone()["id"]
         conn.execute(
@@ -2501,7 +2501,7 @@ def test_split_identity_keeps_an_opt_out_that_already_happened(database_url, mon
             (phone_id, user_id),
         )
         conn.commit()
-        assert store_messages([Inbound("wamid.kept", phone, user, "Ana", "Parar!", False)]) == 1
+        assert store_messages([Inbound("wamid.kept", phone, user, "Avery", "Parar!", False)]) == 1
         sender = LocalSender()
         _drain_real(conn, sender)
         rows = _people(conn)
@@ -2524,7 +2524,7 @@ def test_plain_opt_out_still_confirms_once_and_a_later_message_stays_out(databas
     monkeypatch.setenv("DATABASE_URL", database_url)
     phone = "+5511987600093"
     with connect(database_url) as conn:
-        assert store_messages([Inbound("wamid.out", phone, None, "Ana", "Parar!", False)]) == 1
+        assert store_messages([Inbound("wamid.out", phone, None, "Avery", "Parar!", False)]) == 1
         sender = LocalSender()
         _drain_real(conn, sender)
         assert [item["body"] for item in sender.sent] == [
@@ -2534,7 +2534,7 @@ def test_plain_opt_out_still_confirms_once_and_a_later_message_stays_out(databas
         assert row["opted_out_at"] is not None
         assert row["mode"] == "agent"
         assert store_messages(
-            [Inbound("wamid.later", phone, None, "Ana", "quanto custa o plano?", False)]
+            [Inbound("wamid.later", phone, None, "Avery", "quanto custa o plano?", False)]
         ) == 1
         _drain_real(conn, sender)
         again = _people(conn)[0]
@@ -2563,11 +2563,11 @@ def test_conflict_survives_a_return_to_the_agent_and_an_expired_lock(database_ur
     with connect(database_url) as conn:
         for phone, user, body, provider in cases:
             phone_id = conn.execute(
-                "INSERT INTO contacts (phone, name) VALUES (%s, 'Ana') RETURNING id",
+                "INSERT INTO contacts (phone, name) VALUES (%s, 'Avery') RETURNING id",
                 (phone,),
             ).fetchone()["id"]
             user_id = conn.execute(
-                "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Bia') RETURNING id",
+                "INSERT INTO contacts (wa_user_id, name) VALUES (%s, 'Ben') RETURNING id",
                 (user,),
             ).fetchone()["id"]
             conn.execute(
@@ -2575,7 +2575,7 @@ def test_conflict_survives_a_return_to_the_agent_and_an_expired_lock(database_ur
                 (phone_id, user_id),
             )
             conn.commit()
-            assert store_messages([Inbound(provider, phone, user, "Ana", body, False)]) == 1
+            assert store_messages([Inbound(provider, phone, user, "Avery", body, False)]) == 1
             job = conn.execute(
                 """
                 SELECT j.id, j.last_error

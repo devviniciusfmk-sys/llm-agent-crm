@@ -1,0 +1,116 @@
+{
+  "referenceTime": "2027-01-12T10:42:00-06:00",
+  "users": [
+    {"id": 1, "name": "Morgan Ellis", "role": "manager"},
+    {"id": 2, "name": "Avery Reed", "role": "seller"},
+    {"id": 3, "name": "Ben Carter", "role": "seller"}
+  ],
+  "stages": [
+    {"id": 1, "key": "new", "name": "New", "kind": "open"},
+    {"id": 2, "key": "qualifying", "name": "Qualifying", "kind": "open"},
+    {"id": 3, "key": "proposal", "name": "Proposal", "kind": "open"},
+    {"id": 4, "key": "negotiation", "name": "Negotiation", "kind": "open"},
+    {"id": 5, "key": "won", "name": "Won", "kind": "won"},
+    {"id": 6, "key": "lost", "name": "Lost", "kind": "lost"}
+  ],
+  "cards": [
+    ["Noah Walker", "Commercial solar", 36500, 1, 3, 0],
+    ["Grace Kim", "Residential solar", 19200, 1, 2, 1],
+    ["Wyatt Turner", "Farm solar", 41800, 1, 3, 1],
+    ["Priya Shah", "System expansion", 12800, 1, 2, 2],
+    ["Marcus Bell", "Annual maintenance", 2400, 1, 2, 2],
+    ["Leah Nguyen", "Residential solar", 23600, 1, 3, 2],
+    ["Miles Cooper", "Residential solar", 18200, 1, 3, 2],
+    ["Jasmine Ortiz", "Commercial solar", 39600, 1, 2, 3],
+    ["Owen Price", "Residential solar", 21300, 1, 3, 3],
+    ["Maya Brooks", "Residential solar", 24800, 2, 2, 2],
+    ["Caleb Foster", "Commercial solar", 48500, 2, 3, 3],
+    ["Nora Chen", "System expansion", 11600, 2, 2, 1],
+    ["Eli Rivera", "Residential solar", 21600, 2, 3, 3],
+    ["Hazel Morgan", "Farm solar", 34400, 2, 2, 4],
+    ["Daniel Park", "Commercial solar", 56300, 2, 3, 5],
+    ["Zoe Mitchell", "Residential solar", 26100, 2, 2, 6],
+    ["Adrian Hayes", "Farm solar", 53200, 3, 3, 4],
+    ["Sophie Carter", "Residential solar", 27800, 3, 2, 2],
+    ["Theo Bennett", "Commercial solar", 38900, 3, 2, 5],
+    ["Rachel Kimball", "System expansion", 14800, 3, 3, 6],
+    ["Blake Sullivan", "Residential solar", 25500, 3, 2, 7],
+    ["Helen Wallace", "Commercial solar", 57500, 4, 3, 5],
+    ["Isaac Lewis", "Residential solar", 29200, 4, 2, 4],
+    ["Tessa Grant", "System expansion", 9800, 4, 3, 3],
+    ["Ruby Sanders", "Residential solar", 22700, 5, 2, 2],
+    ["Jordan Pierce", "Commercial solar", 46200, 5, 3, 4],
+    ["Alice Wright", "Annual maintenance", 3200, 5, 3, 6],
+    ["Graham Scott", "Farm solar", 41000, 5, 2, 7],
+    ["Dawn Miller", "System expansion", 11700, 6, 3, 7],
+    ["Emmett Lane", "Residential solar", 22400, 6, 2, 9]
+  ],
+  "tasks": [
+    [22, "2027-01-11T16:00:00-06:00", "Send revised contract"],
+    [11, "2027-01-12T09:00:00-06:00", "Confirm site visit"],
+    [10, "2027-01-12T11:00:00-06:00", "Draft solar quote"],
+    [1, "2027-01-12T11:30:00-06:00", "Call about roof size"],
+    [17, "2027-01-12T13:30:00-06:00", "Discuss payment terms"],
+    [2, "2027-01-12T14:00:00-06:00", "Request energy bill"],
+    [18, "2027-01-12T15:30:00-06:00", "Update quote"],
+    [12, "2027-01-13T09:30:00-06:00", "Review inverter specs"],
+    [3, "2027-01-13T10:00:00-06:00", "Check site access"],
+    [19, "2027-01-13T11:00:00-06:00", "Call purchasing"],
+    [4, "2027-01-13T14:00:00-06:00", "Confirm panel count"],
+    [10, "2027-01-13T14:00:00-06:00", "Follow up on financing"],
+    [13, "2027-01-13T16:00:00-06:00", "Review energy bill"],
+    [20, "2027-01-14T14:00:00-06:00", "Check availability"]
+  ],
+  "chats": [
+    [10, "customer", "2027-01-12T10:41:00-06:00", 120, "That works for me. Can you send me a quote?"],
+    [1, "customer", "2027-01-12T10:35:00-06:00", 83, "Do you install on metal roofs?"],
+    [17, "customer", "2027-01-12T10:29:00-06:00", 167, "Let’s talk about payment terms."],
+    [2, "agent", "2027-01-12T10:24:00-06:00", 71, "Could you share a recent bill?", "Asked for a recent energy bill"],
+    [11, "user", "2027-01-12T10:12:00-06:00", 143, "Is Friday morning still good?"],
+    [18, "user", "2027-01-12T09:58:00-06:00", 129, "I’ll send the updated quote today."],
+    [3, "customer", "2027-01-12T09:46:00-06:00", 202, "Can you visit the farm on Friday?"],
+    [12, "agent", "2027-01-12T09:38:00-06:00", 95, "I’ll ask Avery to check your inverter."],
+    [19, "user", "2027-01-12T09:21:00-06:00", 187, "The quote includes installation."],
+    [4, "agent", "2027-01-12T09:03:00-06:00", 90, "How many panels do you have now?"],
+    [13, "user", "2027-01-12T08:43:00-06:00", 120, "Thanks, I got the electricity bill."],
+    [22, "customer", "2027-01-11T11:00:00-06:00", 110, "Please send the new contract."]
+  ],
+  "openings": {
+    "1": "We are planning panels for our shop.",
+    "2": "What do you need to size a system for my home?",
+    "3": "I want to cut the power bill at our farm.",
+    "4": "Can we expand the system on our roof?",
+    "11": "I can show Ben the warehouse roof this week.",
+    "12": "Will my inverter work with more panels?",
+    "13": "Here is the bill you asked for.",
+    "17": "I received the $53,200 quote for the farm.",
+    "18": "Could you revise the layout for the house?",
+    "19": "Does our $38,900 quote cover installation?",
+    "22": "We agreed on $57,500 for the commercial installation."
+  },
+  "firstReplies": {
+    "1": "What type of roof does the shop have?",
+    "3": "We can arrange a site visit to take measurements.",
+    "17": "Which part of the proposal would you like to discuss?",
+    "22": "I will update the contract with the agreed price."
+  },
+  "financing": {
+    "chunk_id": 1,
+    "document_title": "Residential financing",
+    "quote": "The minimum down payment is 10%. The remaining balance can be paid in up to 72 monthly payments. Applications are reviewed within two business days."
+  },
+  "quoteConversation": [
+    ["customer", "2027-01-12T09:54:00-06:00", "Hi! I checked my last few bills. We spend about $600 a month on electricity."],
+    ["user", "2027-01-12T09:56:00-06:00", "Thanks, Maya. For your house, we’re looking at around $24,800 for the full system.", null, "Sent an estimate to Maya"],
+    ["customer", "2027-01-12T10:28:00-06:00", "Can I finance it? How much would I need up front?"],
+    ["agent", "2027-01-12T10:30:00-06:00", "You can put down as little as 10% and pay the rest in up to 72 monthly payments. That’s $2,480 up front for this system.", true, "Explained the down payment"],
+    ["customer", "2027-01-12T10:37:00-06:00", "How long does approval take?"],
+    ["agent", "2027-01-12T10:38:00-06:00", "You’ll hear back within two business days.", true, "Replied about financing approval"],
+    ["customer", "2027-01-12T10:41:00-06:00", "That works for me. Can you send me a quote?"]
+  ],
+  "suggestions": [
+    [10, 3, "Can you send me a quote?"],
+    [17, 4, "Let’s talk about payment terms."],
+    [3, 2, "Can you visit the farm on Friday?"]
+  ]
+}

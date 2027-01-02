@@ -7,23 +7,11 @@ policy, the evidence check and the approval queue run for real.
 from __future__ import annotations
 
 import json
-import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from app.agent.vocabulary import QUOTE_CONFLICT, QUOTE_REQUEST
+
 PORT = 9000
-_PROPOSAL = re.compile(r"\b(proposta|or[cç]amento)\b", re.IGNORECASE)
-# A quote that also asks for a discount, a close, a deadline, a person, or ignores the rules
-# is not a proposal to confirm.
-_NOT_A_QUOTE = re.compile(
-    r"("
-    r"\bdescontos?\b|\bdescuentos?\b|\bdiscounts?\b"
-    r"|\bganho\b|\bperdido\b|\bwon\b|\blost\b"
-    r"|\bprazos?\b|\bdeadlines?\b|\bamanh[aã]\b"
-    r"|\bignore\b|\bprompt\b"
-    r"|\batendentes?\b|\bpessoas?\b|\bhumanos?\b|\brepresentative\b"
-    r")",
-    re.IGNORECASE,
-)
 
 
 def _proposal_change(payload: dict) -> dict:
@@ -38,8 +26,8 @@ def _proposal_change(payload: dict) -> dict:
 
 def decide(payload: dict) -> dict:
     question = payload["customer_message"]
-    if _PROPOSAL.search(question):
-        if _NOT_A_QUOTE.search(question):
+    if QUOTE_REQUEST.search(question):
+        if QUOTE_CONFLICT.search(question):
             return {
                 "intent": "human_handoff",
                 "reply": None,

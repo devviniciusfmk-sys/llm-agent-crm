@@ -5,7 +5,7 @@ from app.search.rank import fuse
 
 
 def test_embed_is_a_unit_vector() -> None:
-    vector = embed("garantia dos painéis por 25 anos")
+    vector = embed("25 years of panel warranty")
     assert len(vector) == DIM
     norm = sum(value * value for value in vector) ** 0.5
     assert abs(norm - 1.0) < 1e-6
@@ -13,8 +13,8 @@ def test_embed_is_a_unit_vector() -> None:
 
 def test_embed_puts_a_gloss_nearer_than_another_topic() -> None:
     question = embed("microinverter warranty of 15 years")
-    same = embed("O microinversor tem garantia de 15 anos.")
-    other = embed("entrada mínima de 72 parcelas no financiamento residencial")
+    same = embed("The microinverter has a 15-year warranty.")
+    other = embed("minimum down payment and 72 monthly installments")
     assert cosine(question, same) > cosine(question, other)
 
 
@@ -34,4 +34,4 @@ def test_fuse_drops_a_lone_hit_past_rank_eight() -> None:
 def test_blank_question_has_no_text_query() -> None:
     from app.search.text import to_tsquery_or
 
-    assert to_tsquery_or("  a de o  ") is None
+    assert to_tsquery_or("  a the of  ") is None

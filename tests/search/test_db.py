@@ -19,12 +19,12 @@ def test_reload_keeps_ids_and_hides_the_retired_clause(database_url: str) -> Non
     assert len(first) >= 6
 
     search = create_search(database_url)
-    assert search.find("Onde leio a cláusula gp10legado?") == []
+    assert search.find("Where is clause gp10legacy?") == []
     assert search.find("   ") == []
-    assert search.find("Quanto custa a bateria estacionária de 550 watts?") == []
+    assert search.find("Can I buy a 550 watt stationary battery?") == []
 
-    hits = search.find("¿Se instala sobre amianto?", limit=5)
+    hits = search.find("Can you install on asbestos?", limit=5)
     assert hits
-    assert hits[0].document_title.startswith("Instalación")
-    assert "amianto" in hits[0].body
-    assert len(search.find("¿Se instala sobre amianto?", limit=1)) == 1
+    assert hits[0].document_title.startswith("Roof installation")
+    assert "asbestos" in hits[0].body
+    assert len(search.find("Can you install on asbestos?", limit=1)) == 1

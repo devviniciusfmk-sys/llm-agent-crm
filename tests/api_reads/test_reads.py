@@ -16,7 +16,7 @@ PASSWORD_HASH = hash_password(PASSWORD)
 
 @pytest.fixture
 def ids(database_url, monkeypatch):
-    """Ana and Bruno sell, Marta manages. One deal each, one with no owner, one archived."""
+    """Avery and Ben sell, Morgan manages. One deal each, one with no owner, one archived."""
     monkeypatch.setenv("DATABASE_URL", database_url)
     reads._failures.clear()
     out: dict[str, int] = {}
@@ -26,16 +26,16 @@ def ids(database_url, monkeypatch):
             out[key] = conn.execute(sql + " RETURNING id", params).fetchone()[0]
             return out[key]
 
-        for name, role in [("ana", "seller"), ("bruno", "seller"), ("marta", "manager")]:
+        for name, role in [("avery", "seller"), ("ben", "seller"), ("morgan", "manager")]:
             add(name, "INSERT INTO users (email, name, password_hash, role) VALUES (%s,%s,%s,%s)",
                 f"{name}@demo.test", name.title(), PASSWORD_HASH, role)
         stage = conn.execute("SELECT id FROM stages WHERE key = 'new'").fetchone()[0]
         for n, (key, owner, archived) in enumerate([
-            ("ana", out["ana"], False), ("bruno", out["bruno"], False),
-            ("free", None, False), ("old", out["ana"], True),
+            ("avery", out["avery"], False), ("ben", out["ben"], False),
+            ("free", None, False), ("old", out["avery"], True),
         ]):
             contact = add(f"contact_{key}", "INSERT INTO contacts (phone, name) VALUES (%s,%s)",
-                          f"+55119000000{n:02}", key)
+                          f"+160855501{n:02}", key)
             conversation = add(
                 f"conv_{key}",
                 "INSERT INTO conversations (contact_id, last_inbound_at) VALUES (%s, now())", contact)
@@ -60,7 +60,7 @@ def ids(database_url, monkeypatch):
             add(f"event_{key}",
                 """INSERT INTO deal_events (deal_id, actor, user_id, action, after)
                    VALUES (%s, 'user', %s, 'set_value', '{"value_cents": 100}')""",
-                out["deal_ana"], out["ana"])
+                out["deal_avery"], out["avery"])
     return out
 
 
@@ -100,10 +100,10 @@ def test_password_hash():
 
 def test_login_cookie_session_logout(ids, database_url):
     client = client_for()
-    response = client.post("/api/login", json={"email": " ANA@demo.test ", "password": PASSWORD})
+    response = client.post("/api/login", json={"email": " AVERY@demo.test ", "password": PASSWORD})
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie
-    assert response.json()["user"] == {"id": ids["ana"], "name": "Ana", "role": "seller"}
+    assert response.json()["user"] == {"id": ids["avery"], "name": "Avery", "role": "seller"}
     token = response.json()["csrf_token"]
     assert client.get("/api/session").json()["csrf_token"] == token
     with psycopg.connect(database_url) as conn:
@@ -121,7 +121,7 @@ def test_login_cookie_session_logout(ids, database_url):
 
 def test_bad_credentials_then_blocked(ids):
     client = client_for()
-    body = {"email": "ana@demo.test", "password": "wrong"}
+    body = {"email": "avery@demo.test", "password": "wrong"}
     unknown = client.post("/api/login", json={**body, "email": "nobody@demo.test"})
     assert unknown.status_code == 401
     for _ in range(reads.MAX_FAILURES):
@@ -146,71 +146,71 @@ def test_reads_need_a_session(ids, path):
 
 
 def test_expired_session(ids, database_url):
-    client = client_for("ana")
+    client = client_for("avery")
     with psycopg.connect(database_url) as conn:
         conn.execute("UPDATE sessions SET expires_at = now() - interval '1 second'")
     assert client.get("/api/board").status_code == 401
 
 
 def test_seller_does_not_see_the_deal_of_another(ids):
-    ana = client_for("ana")
-    assert board_titles(ana) == ["ana", "free"]
-    assert ana.get(f"/api/deals/{ids['deal_bruno']}").status_code == 404
-    assert ana.get("/api/deals/999999").json() == ana.get(f"/api/deals/{ids['deal_bruno']}").json()
-    assert sorted(p["deal"]["title"] for p in ana.get("/api/proposals").json()) == [
-        "ana", "free", "old"]
-    listed = {c["id"] for c in ana.get("/api/conversations").json()}
-    assert listed == {ids["conv_ana"], ids["conv_free"], ids["conv_old"]}
-    assert ana.get(f"/api/conversations/{ids['conv_bruno']}/messages").status_code == 404
-    assert board_titles(client_for("marta")) == ["ana", "bruno", "free"]
-    assert len(client_for("marta").get("/api/conversations").json()) == 4
+    avery = client_for("avery")
+    assert board_titles(avery) == ["avery", "free"]
+    assert avery.get(f"/api/deals/{ids['deal_ben']}").status_code == 404
+    assert avery.get("/api/deals/999999").json() == avery.get(f"/api/deals/{ids['deal_ben']}").json()
+    assert sorted(p["deal"]["title"] for p in avery.get("/api/proposals").json()) == [
+        "avery", "free", "old"]
+    listed = {c["id"] for c in avery.get("/api/conversations").json()}
+    assert listed == {ids["conv_avery"], ids["conv_free"], ids["conv_old"]}
+    assert avery.get(f"/api/conversations/{ids['conv_ben']}/messages").status_code == 404
+    assert board_titles(client_for("morgan")) == ["avery", "ben", "free"]
+    assert len(client_for("morgan").get("/api/conversations").json()) == 4
 
 
 def test_assignee_sees_the_conversation_but_not_the_deal(ids, database_url):
     with psycopg.connect(database_url) as conn:
         conn.execute("UPDATE conversations SET assignee_id = %s WHERE id = %s",
-                     (ids["ana"], ids["conv_bruno"]))
-    ana = client_for("ana")
-    messages = ana.get(f"/api/conversations/{ids['conv_bruno']}/messages")
-    assert [m["body"] for m in messages.json()] == ["send the proposal bruno"]
-    assert ana.get(f"/api/deals/{ids['deal_bruno']}").status_code == 404
-    assert "bruno" not in board_titles(ana)
+                     (ids["avery"], ids["conv_ben"]))
+    avery = client_for("avery")
+    messages = avery.get(f"/api/conversations/{ids['conv_ben']}/messages")
+    assert [m["body"] for m in messages.json()] == ["send the proposal ben"]
+    assert avery.get(f"/api/deals/{ids['deal_ben']}").status_code == 404
+    assert "ben" not in board_titles(avery)
 
 
 def test_board_and_deal_shapes(ids, database_url):
     with psycopg.connect(database_url) as conn:
         conn.execute(
             """INSERT INTO tasks (deal_id, title, due_at, created_by)
-               VALUES (%s, 'call back', now() + interval '1 day', 'agent')""", (ids["deal_ana"],))
-    ana = client_for("ana")
-    board = ana.get("/api/board").json()
+               VALUES (%s, 'call back', now() + interval '1 day', 'agent')""", (ids["deal_avery"],))
+    avery = client_for("avery")
+    board = avery.get("/api/board").json()
     assert [s["key"] for s in board["stages"]] == [
         "new", "qualifying", "proposal", "negotiation", "won", "lost"]
     assert board["stages"][0]["total_cents"] == 400
-    assert [u["name"] for u in board["users"]] == ["Ana", "Bruno", "Marta"]
+    assert [u["name"] for u in board["users"]] == ["Avery", "Ben", "Morgan"]
     deal = board["stages"][0]["deals"][0]
     assert set(deal) == {
         "id", "title", "value_cents", "currency", "stage_id", "version", "stage_entered_at",
         "contact", "owner_id", "conversation_id", "pending_proposals", "next_task_due_at"}
     assert deal["pending_proposals"] == 1 and deal["next_task_due_at"]
-    assert deal["conversation_id"] == ids["conv_ana"]
+    assert deal["conversation_id"] == ids["conv_avery"]
     assert set(deal["contact"]) == {"id", "name", "phone", "opted_out"}
 
-    detail = ana.get(f"/api/deals/{ids['deal_ana']}").json()
+    detail = avery.get(f"/api/deals/{ids['deal_avery']}").json()
     assert [e["can_undo"] for e in detail["events"]] == [False, True]
-    assert detail["events"][0]["user_name"] == "Ana"
+    assert detail["events"][0]["user_name"] == "Avery"
     assert detail["tasks"][0]["title"] == "call back"
 
 
 def test_proposal_and_conversation_shapes(ids):
-    ana = client_for("ana")
-    proposal = ana.get("/api/proposals").json()[0]
+    avery = client_for("avery")
+    proposal = avery.get("/api/proposals").json()[0]
     assert set(proposal) == {
         "id", "deal", "action", "before", "after", "evidence", "status", "created_at"}
     assert proposal["evidence"]["quote"] in proposal["evidence"]["body"]
-    assert ana.get("/api/proposals?status=approved").json() == []
-    assert ana.get("/api/proposals?status=nope").status_code == 422
-    conversation = ana.get("/api/conversations").json()[0]
+    assert avery.get("/api/proposals?status=approved").json() == []
+    assert avery.get("/api/proposals?status=nope").status_code == 422
+    conversation = avery.get("/api/conversations").json()[0]
     assert set(conversation) == {
         "id", "contact", "mode", "assignee_id", "window_open_until", "last_message"}
     assert conversation["window_open_until"]
@@ -218,7 +218,7 @@ def test_proposal_and_conversation_shapes(ids):
 
 
 def test_messages_pages_of_50_and_closed_window(ids, database_url):
-    conv = ids["conv_ana"]
+    conv = ids["conv_avery"]
     with psycopg.connect(database_url) as conn:
         conn.execute(
             """INSERT INTO messages (conversation_id, direction, author, body, status)
@@ -226,12 +226,12 @@ def test_messages_pages_of_50_and_closed_window(ids, database_url):
         conn.execute(
             "UPDATE conversations SET last_inbound_at = now() - interval '25 hours' WHERE id = %s",
             (conv,))
-    ana = client_for("ana")
-    page = ana.get(f"/api/conversations/{conv}/messages").json()
+    avery = client_for("avery")
+    page = avery.get(f"/api/conversations/{conv}/messages").json()
     assert [m["body"] for m in page] == [f"m{n}" for n in range(6, 56)]
-    older = ana.get(f"/api/conversations/{conv}/messages?before={page[0]['id']}").json()
-    assert [m["body"] for m in older] == ["send the proposal ana", "m1", "m2", "m3", "m4", "m5"]
-    listed = {c["id"]: c for c in ana.get("/api/conversations").json()}
+    older = avery.get(f"/api/conversations/{conv}/messages?before={page[0]['id']}").json()
+    assert [m["body"] for m in older] == ["send the proposal avery", "m1", "m2", "m3", "m4", "m5"]
+    listed = {c["id"]: c for c in avery.get("/api/conversations").json()}
     assert listed[conv]["window_open_until"] is None
 
 
@@ -240,20 +240,20 @@ def test_created_deal_can_be_undone(ids, database_url):
         conn.execute(
             """INSERT INTO deal_events (deal_id, actor, action, after)
                VALUES (%s, 'agent', 'created', '{}')""", (ids["deal_free"],))
-    events = client_for("ana").get(f"/api/deals/{ids['deal_free']}").json()["events"]
+    events = client_for("avery").get(f"/api/deals/{ids['deal_free']}").json()["events"]
     assert [e["can_undo"] for e in events] == [True]
 
 
-@pytest.mark.parametrize("key,seller_of_another_sees", [("ana", False), ("free", True)])
+@pytest.mark.parametrize("key,seller_of_another_sees", [("avery", False), ("free", True)])
 def test_archiving_keeps_the_conversation(ids, database_url, key, seller_of_another_sees):
     with psycopg.connect(database_url) as conn:
         conn.execute("UPDATE deals SET archived_at = now() WHERE id = %s", (ids[f"deal_{key}"],))
     conv = ids[f"conv_{key}"]
-    ana = client_for("ana")
-    assert ana.get(f"/api/conversations/{conv}/messages").status_code == 200
-    assert ana.get(f"/api/deals/{ids[f'deal_{key}']}").json()["deal"]["conversation_id"] == conv
-    bruno = client_for("bruno")
-    status = bruno.get(f"/api/conversations/{conv}/messages").status_code
+    avery = client_for("avery")
+    assert avery.get(f"/api/conversations/{conv}/messages").status_code == 200
+    assert avery.get(f"/api/deals/{ids[f'deal_{key}']}").json()["deal"]["conversation_id"] == conv
+    ben = client_for("ben")
+    status = ben.get(f"/api/conversations/{conv}/messages").status_code
     assert status == (200 if seller_of_another_sees else 404)
 
 

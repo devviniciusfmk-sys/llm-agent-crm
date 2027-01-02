@@ -73,15 +73,25 @@ For the full application, run Docker with the Compose plugin from the repository
 docker compose up --build
 ```
 
-Open [the local sign-in page](http://localhost:8000/sign-in). The local database
-has its own sample accounts and deals. Sign in as `ana@demo.test` for a seller's
-view or `marta@demo.test` for a manager's view. In a second terminal, run
-`docker compose logs seed` to find the password generated on the first run.
-You can also set `DEMO_PASSWORD` before the first start.
+Open [the local sign-in page](http://localhost:8000/sign-in). Sign in as
+`morgan@demo.test` for the manager view or as `avery@demo.test` or
+`ben@demo.test` for a seller's view. Set `DEMO_PASSWORD` before the first start.
+If you leave it unset, the seed service generates one on first use. Keep its
+logs private.
+
+The browser demo and the database share the Example Solar catalog. It has
+30 deals in US dollars, 12 conversations, 14 tasks and three pending proposals.
+The sample phone numbers use the fictional 555-01xx range. The browser demo
+uses a fixed date. The full application shifts the timeline to the time of
+seeding. Both display US Central time.
+
+Compose uses a separate `example-solar` volume. It leaves earlier volumes
+untouched and does not migrate existing data. A daily reset restores sample
+business data at 06:00 UTC by default. Accounts and sessions persist.
 
 By default, Compose runs a scripted model and a WhatsApp simulator. It needs
-no API key. The sample database resets daily. To connect an OpenAI-compatible
-model, configure `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` together.
+no API key. To connect an OpenAI-compatible model, configure `LLM_BASE_URL`,
+`LLM_API_KEY` and `LLM_MODEL` together.
 
 ## How I handle incoming messages
 
@@ -116,7 +126,11 @@ change on a card can be undone.
 
 ## What I measured
 
-**Search found the right passage for about half of the new questions.**
+**Historical search results**
+
+Both retrieval runs and the live-model test below used the previous documents.
+I have not measured accuracy on the six English Example Solar documents yet.
+
 In two PostgreSQL runs, I measured **7 of 16** on the first set and **8 of 16**
 on a fresh set. Search combines PostgreSQL text search with vectors built by
 hashing words. A different choice of words can send it to the wrong document.
@@ -136,17 +150,18 @@ measured passage retrieval.
   can come from an outdated or irrelevant document. For some price and contact
   questions the app uses the source wording. If the model adds a claim after a
   complete quote, the app can send just the passage and request human review.
-- **Opt-outs.** Fixed rules recognize exact commands such as `parar` and
-  `sair` and some longer phrases. They miss requests such as `no more messages`,
-  `não me procure mais` and `darme de baja`. They can also stop messages by
-  mistake for `não sei se quero parar`.
+- **Opt-outs.** Fixed rules recognize commands such as `stop` and
+  `unsubscribe` and some longer phrases. They can miss indirect requests
+  like `no more messages` and can mistake an uncertain statement for a
+  request to unsubscribe. The worker also recognizes specific Portuguese
+  and Spanish customer phrases. Coverage varies by language.
 - **Model output.** The worker accepts a single JSON object, optionally inside
   one fenced code block labeled `json` or left unlabeled. Extra prose or
   multiple blocks fail validation. On invalid output the worker discards the
   reply, queues a fixed notice and hands the chat to a person without retrying
   the model. It infers the notice language from current and earlier messages.
-  It defaults to Portuguese when it cannot tell. Ambiguous text can be
-  misclassified. Timeouts and quota errors follow the retry policy.
+  Replies and fixed notices default to English when the language is unknown.
+  Ambiguous text can be misclassified. Timeouts and quota errors follow the retry policy.
 - **Saved changes.** The app confirms only what it saved. If one of two
   requests succeeds, the reply identifies it and sends the rest to a person.
   A follow-up needs a deal card. A rollback leaves no confirmation. The model
@@ -162,7 +177,8 @@ measured passage retrieval.
 
 ## Development
 
-I keep the [architecture](docs/ARCHITECTURE.md), [API contract](contracts/openapi.yaml)
+I keep the [architecture](docs/ARCHITECTURE.md), [integration guide](contracts/INTEGRATION.md),
+[API contract](contracts/openapi.yaml)
 and [database schema](contracts/001_init.sql) alongside the code.
 
 With Python 3.11 and a disposable PostgreSQL instance with pgvector, set

@@ -1,0 +1,21 @@
+{
+  "slug": "roof-installation",
+  "title": "Roof installation",
+  "lang": "en",
+  "versions": [
+    {
+      "version": 1,
+      "active": true,
+      "sections": [
+        {
+          "heading": "Clay tile roofs",
+          "body": "Installation on a clay tile roof takes two days. The minimum roof pitch is 10 degrees. We do not install on asbestos."
+        },
+        {
+          "heading": "Workmanship",
+          "body": "Installation work has a five-year warranty. A site visit is required before anyone goes onto the roof."
+        }
+      ]
+    }
+  ]
+}

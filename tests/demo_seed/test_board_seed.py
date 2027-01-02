@@ -1,13 +1,11 @@
-"""Seeded board: Novo has a price, and person names do not repeat the header badge."""
+"""Seeded board: New has a price, and person names do not repeat the header badge."""
 
 from __future__ import annotations
 
-import random
-
-from demo.seed.seed import (
+from demo.seed.workspace import (
+    CATALOG,
+    PHONES,
     PRODUCTS,
-    TASK_TITLE,
-    card_value,
     demo_people,
     seeded_card_titles,
     seeded_person_names,
@@ -24,11 +22,12 @@ def test_person_names_do_not_repeat_the_demo_badge() -> None:
 def test_card_and_task_titles_do_not_repeat_the_demo_badge() -> None:
     assert seeded_card_titles() == frozenset(PRODUCTS)
     assert all("(DEMO)" not in title for title in seeded_card_titles())
-    assert "(DEMO)" not in TASK_TITLE
+    assert all("(DEMO)" not in task for _, _, task in CATALOG["tasks"])
 
 
 def test_new_column_cards_have_an_invented_price() -> None:
-    rng = random.Random(2026)
-    prices = [card_value(rng) for _name, _phone, stage in demo_people() if stage == "new"]
-    assert len(prices) == 12
-    assert all(price > 0 for price in prices)
+    prices = [price for _, _, price, stage, *_ in CATALOG["cards"] if stage == 1]
+    assert len(prices) == 9
+    assert all(price > 0 for _, _, price, *_ in CATALOG["cards"])
+    assert len(demo_people()) == len(set(PHONES.values())) == 30
+    assert all(phone.startswith("+160855501") for phone in PHONES.values())

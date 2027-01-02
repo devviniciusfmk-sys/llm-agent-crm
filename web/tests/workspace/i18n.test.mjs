@@ -2,18 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getLanguage, initLanguage, setLanguage, stageName } from "../../src/lib/i18n.js";
 import { quoteForEvent } from "../../src/workspace/logic.js";
-import { checkRecording, STEP_IDS } from "../../crm/check.js";
+import { checkRecording, STEP_IDS } from "../fixtures/check.js";
 
 test("the app stays in English after an old client requests Portuguese", () => {
   setLanguage("pt");
   assert.equal(getLanguage(), "en");
-  assert.equal(stageName("new", "Novo"), "New");
-  assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
+  assert.equal(stageName("new", "Unassigned"), "New");
+  assert.equal(stageName("qualifying", "Assessment"), "Qualifying");
   setLanguage("en");
   assert.equal(getLanguage(), "en");
-  assert.equal(stageName("new", "Novo"), "New");
-  assert.equal(stageName("qualifying", "Qualificando"), "Qualifying");
-  assert.equal(stageName("other", "Etapa"), "Etapa");
+  assert.equal(stageName("new", "Unassigned"), "New");
+  assert.equal(stageName("qualifying", "Assessment"), "Qualifying");
+  assert.equal(stageName("other", "Stage"), "Stage");
   setLanguage("pt");
 });
 
@@ -36,7 +36,7 @@ test("the app opens in English regardless of browser or saved language", () => {
     useNavigator(["en-US"]);
     initLanguage();
     assert.equal(getLanguage(), "en");
-    assert.equal(stageName("new", "Novo"), "New");
+    assert.equal(stageName("new", "Unassigned"), "New");
     assert.equal(memory.has("crm-language-chosen"), false);
     useNavigator(["pt-BR"]);
     initLanguage();
@@ -68,11 +68,11 @@ test("the app opens in English regardless of browser or saved language", () => {
 test("history quote is the literal evidence of the visible deal", () => {
   const event = { proposal_id: 7 };
   const proposals = [
-    { id: 7, deal: { id: 3 }, evidence: { quote: "Pode mandar a proposta" } },
-    { id: 8, deal: { id: 3 }, evidence: { quote: "outra" } },
-    { id: 7, deal: { id: 9 }, evidence: { quote: "não esta" } },
+    { id: 7, deal: { id: 3 }, evidence: { quote: "Please send a quote" } },
+    { id: 8, deal: { id: 3 }, evidence: { quote: "another" } },
+    { id: 7, deal: { id: 9 }, evidence: { quote: "not this one" } },
   ];
-  assert.equal(quoteForEvent(event, proposals, 3), "Pode mandar a proposta");
+  assert.equal(quoteForEvent(event, proposals, 3), "Please send a quote");
   assert.equal(quoteForEvent(event, proposals, 4), "");
   assert.equal(quoteForEvent({ proposal_id: null }, proposals, 3), "");
   assert.equal(quoteForEvent(event, null, 3), "");

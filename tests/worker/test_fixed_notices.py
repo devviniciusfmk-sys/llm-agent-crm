@@ -284,7 +284,7 @@ def test_identity_conflict_holds_after_the_chat_returns_to_the_agent():
 
 
 def _item(body: str, provider_id: str, phone: str, *, handoff: bool = False) -> Inbound:
-    return Inbound(provider_id, phone, None, "Ana", body, handoff)
+    return Inbound(provider_id, phone, None, "Avery", body, handoff)
 
 
 def _drain(conn, sender, settings=None):
@@ -541,3 +541,9 @@ def test_a_common_message_after_opt_out_stays_blocked(saved):
         assert blocked["status"] == "failed"
         assert blocked["job"] == "done"
         assert blocked["last_error"] == "opted_out"
+
+
+def test_unrecognized_text_uses_english_notices():
+    assert client_language("123") == "en"
+    assert opt_out_confirmation("...") == _CONFIRM["en"]
+    assert attendant_notice(None) == _ATTENDANT["en"]

@@ -17,7 +17,7 @@ from contracts.interfaces import DealView, Turn
 QUOTE = "pode mandar a proposta, minha conta é 600 reais"
 HISTORY = (
     Turn(message_id=10, author="customer", body=QUOTE),
-    Turn(message_id=11, author="agent", body="A garantia cobre 25 anos."),
+    Turn(message_id=11, author="agent", body="The warranty lasts 25 years."),
     Turn(message_id=12, author="customer", body="pode esperar"),
 )
 DEAL = DealView(id=7, version=1, stage_key="qualifying", value_cents=500000)
@@ -51,8 +51,8 @@ def test_seed_ids_match_the_contract_example():
 def test_quote_missing_from_the_message_is_discarded():
     outcome = apply_policy(
         "sales_interest",
-        "Segue a informação da garantia.",
-        [_move("proposal", quote="essa frase não está na mensagem")],
+        "Here are the warranty terms.",
+        [_move("proposal", quote="this phrase is missing from the message")],
         HISTORY,
         DEAL,
     )
@@ -66,7 +66,7 @@ def test_quote_missing_from_the_message_is_discarded():
 def test_quote_must_match_character_for_character():
     outcome = apply_policy(
         "sales_interest",
-        "Certo.",
+        "Okay.",
         [_move("proposal", quote="Pode mandar a proposta, minha conta é 600 reais")],
         HISTORY,
         DEAL,
@@ -76,11 +76,11 @@ def test_quote_must_match_character_for_character():
 
 
 def test_quote_in_another_message_or_from_the_agent_is_discarded():
-    other = apply_policy("sales_interest", "Certo.", [_move("proposal", message_id=12)], HISTORY, DEAL)
+    other = apply_policy("sales_interest", "Okay.", [_move("proposal", message_id=12)], HISTORY, DEAL)
     agent = apply_policy(
         "sales_interest",
-        "Certo.",
-        [_move("proposal", message_id=11, quote="A garantia cobre 25 anos.")],
+        "Okay.",
+        [_move("proposal", message_id=11, quote="The warranty lasts 25 years.")],
         HISTORY,
         DEAL,
     )
@@ -89,7 +89,7 @@ def test_quote_in_another_message_or_from_the_agent_is_discarded():
 
 
 def test_a_quote_with_no_card_still_asks_to_move():
-    outcome = apply_policy("sales_interest", "Claro.", [_move("proposal")], HISTORY, None)
+    outcome = apply_policy("sales_interest", "Sure.", [_move("proposal")], HISTORY, None)
     assert len(outcome.result.changes) == 1
     assert outcome.result.changes[0].stage_key == "proposal"
     assert outcome.discarded == ()
@@ -122,13 +122,13 @@ def _assert_calls_a_person(outcome) -> None:
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
 def test_evidence_outside_the_conversation_calls_a_person(intent):
     _assert_calls_a_person(
-        apply_policy(intent, None, [_move("proposal", quote="nao esta na mensagem")], HISTORY, DEAL)
+        apply_policy(intent, None, [_move("proposal", quote="not in the message")], HISTORY, DEAL)
     )
 
 
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
 def test_an_unknown_stage_calls_a_person(intent):
-    _assert_calls_a_person(apply_policy(intent, None, [_move("arquivo")], HISTORY, DEAL))
+    _assert_calls_a_person(apply_policy(intent, None, [_move("archive")], HISTORY, DEAL))
 
 
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
@@ -209,7 +209,7 @@ ENGLISH_HANDOFF = "I will call someone from the team to take care of this."
     [("pt", HANDOFF), ("es", SPANISH_HANDOFF), ("en", ENGLISH_HANDOFF)],
 )
 def test_a_refused_change_calls_a_person_in_the_customer_language(language, expected):
-    outcome = apply_policy("support", None, [_move("arquivo")], HISTORY, DEAL, language=language)
+    outcome = apply_policy("support", None, [_move("archive")], HISTORY, DEAL, language=language)
     assert outcome.result.changes == ()
     assert outcome.result.handoff is True
     assert outcome.result.reply == expected
@@ -296,7 +296,7 @@ def test_negation_in_another_clause_does_not_allow_a_discount():
 def test_set_owner_is_not_proposed():
     outcome = apply_policy(
         "sales_interest",
-        "Certo.",
+        "Okay.",
         [ChangeDraft(action="set_owner", owner_id=2, evidence_message_id=10, evidence_quote=QUOTE)],
         HISTORY,
         DEAL,
@@ -311,7 +311,7 @@ def test_set_owner_is_not_proposed():
 def test_higher_value_keeps_a_single_field():
     outcome = apply_policy(
         "sales_interest",
-        "Certo.",
+        "Okay.",
         [ChangeDraft(action="set_value", value_cents=600000, evidence_message_id=10, evidence_quote=QUOTE)],
         HISTORY,
         DEAL,
@@ -379,10 +379,11 @@ def test_proposal_expires_only_when_its_field_changed():
         ("hola", "es"),
         ("Thanks", "en"),
         ("obrigado", "pt"),
-        # In doubt, Portuguese.
-        ("casa de campo", "pt"),
-        ("ok 123", "pt"),
-        ("", "pt"),
+        # No distinguishing language cues.
+        ("casa de campo", "en"),
+        ("ok 123", "en"),
+        ("", "en"),
+        (None, "en"),
     ],
 )
 def test_the_whole_message_decides_the_language(text, expected):
@@ -397,7 +398,7 @@ def test_a_given_language_wins_over_the_words_of_the_history(language):
 
 def test_a_discarded_change_is_never_confirmed():
     free = "Registrei sua proposta para a equipe avaliar."
-    outcome = apply_policy("support", free, [_move("arquivo")], HISTORY, None, language="en")
+    outcome = apply_policy("support", free, [_move("archive")], HISTORY, None, language="en")
     assert outcome.result.changes == ()
     assert outcome.result.handoff is True
     assert outcome.result.reply == ENGLISH_HANDOFF

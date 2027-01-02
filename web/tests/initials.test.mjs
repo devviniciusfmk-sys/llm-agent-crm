@@ -5,18 +5,18 @@ import { initials as fromView } from "../src/conversations/view.js";
 import { initials as fromFormat } from "../src/lib/format.ts";
 
 const cases = [
-  ["Ana (DEMO)", "A"],
-  ["Marina Souza (demo)", "MS"],
-  ["Élida Prado", "ÉP"],
-  ["E\u0301lida Prado", "ÉP"], // decomposed accent
-  ["ana  maria de souza", "AM"],
-  ["Ana(DEMO)", "A"],
-  ["Ana (cliente antiga) Souza", "AS"],
-  ["Ana - Souza", "AS"],
+  ["Avery (DEMO)", "A"],
+  ["Morgan Smith (demo)", "MS"],
+  ["\u00c9milie Palmer", "\u00c9P"],
+  ["E\u0301milie Palmer", "\u00c9P"], // decomposed accent
+  ["avery  mae de smith", "AM"],
+  ["Avery(DEMO)", "A"],
+  ["Avery (former customer) Smith", "AS"],
+  ["Avery - Smith", "AS"],
   ["", ""],
   ["   ", ""],
-  ["+55 51 99999-0001", ""],
-  ["5551990000001", ""],
+  ["+1 608 555-0101", ""],
+  ["16085550101", ""],
   ["(DEMO)", ""],
   ["(DEMO", ""],
 ];

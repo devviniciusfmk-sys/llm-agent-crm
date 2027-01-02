@@ -457,11 +457,15 @@ class _Decision:
     reason: str | None = None
 
 
+_PT_PHRASE = re.compile(r"\b(?:vale a pena|será que)\b")
+
+
 def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
     """Language of the customer message when the model did not say, read from all its words.
 
     Spanish or English needs more than twice the Portuguese words and at least two of its own,
-    unless the message is that single word. Anything in doubt is Portuguese.
+    unless the message is that single word. Keep Portuguese cues in mixed messages.
+    If no language stands out, use English.
     """
     words = _WORD.findall(unicodedata.normalize("NFC", text or "").casefold())
     score = {name: sum(word in known for word in words) for name, known in _LANGUAGE_WORDS.items()}
@@ -469,14 +473,20 @@ def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
     enough = score[best] >= 2 or (len(words) == 1 and score[best] == 1)
     if enough and score[best] > score[other] and score[best] > 2 * score["pt"]:
         return best
-    return "pt"
+    if score["pt"]:
+        return "pt"
+    language = notice_language(text)
+    if language:
+        return language
+    # Spanish shares these words, so the phrase only settles a tie.
+    plain = unicodedata.normalize("NFC", text or "").casefold()
+    return "pt" if _PT_PHRASE.search(plain) else "en"
 
 
-# Only for fixed notices after a malformed answer. Keep the agent's existing
-# thresholds for all other responses. A tie lets an earlier customer turn decide.
+# Additional cues for short messages. A tie lets an earlier customer turn decide.
 _NOTICE_WORDS = {
     "pt": _LANGUAGE_WORDS["pt"] | set("""
-        aceitam cartão prazo valor garantia instalação visita amanhã hoje agendar sim
+        parar pare parem sair descadastrar aceitam cartão prazo valor garantia instalação visita amanhã hoje agendar sim
         vir água chuva chove vazamento conserto funciona horário horas pagamento
         entrega endereço fica custa desconto financiamento aprovação disponível
         preços pagamentos parcelar parcelas crédito limpeza manutenção do no dias
@@ -527,11 +537,11 @@ def handoff_language(language: str | None, history: Sequence[Turn]) -> str:
     for turn in reversed(history):
         if turn.author == "customer":
             return customer_language(turn.body)
-    return "pt"
+    return "en"
 
 
 def _handoff_reply(language: str | None) -> str:
-    return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["pt"])
+    return _HANDOFF_REPLY.get(language or "", _HANDOFF_REPLY["en"])
 
 
 def _fold(text: str | None) -> str:
@@ -726,7 +736,7 @@ def _move(
     if target.kind == "lost":
         return _Decision(reason="lost")
     if deal is None:
-        # The worker opens the card in Novo and files this move as still pending.
+        # The worker opens the card in New and files this move as still pending.
         current = _by_key(stages, "new")
     else:
         current = _by_key(stages, deal.stage_key)

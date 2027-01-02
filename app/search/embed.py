@@ -1,6 +1,6 @@
 """Local lexical hash stored in vector(384).
 
-BLAKE2s over tokens, plus a small pt/en/es solar word list. This is not a
+BLAKE2s over tokens, plus a multilingual solar glossary. This is not a
 neural embedding. Hybrid search means this hash together with the text index.
 """
 from __future__ import annotations
@@ -8,35 +8,10 @@ from __future__ import annotations
 import hashlib
 import math
 
+from app.agent.vocabulary import SOLAR_TERMS
 from app.search.text import fold, is_content, ordered_tokens
 
 DIM = 384
-
-# Canonical form, then the surface words (already folded). Same vector for a
-# Portuguese term and its English or Spanish gloss.
-_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("garantia", ("garantia", "garantias", "warranty", "warranties")),
-    ("painel", ("painel", "paineis", "panel", "panels", "modulo", "modulos", "module", "modules")),
-    ("inversor", ("inversor", "inversores", "inverter", "inverters")),
-    ("microinversor", ("microinversor", "microinversores", "microinverter", "microinverters")),
-    ("financiamento", ("financiamento", "financing", "financiamiento")),
-    ("parcela", ("parcela", "parcelas", "installment", "installments")),
-    ("instalacao", ("instalacao", "installation", "instalacion")),
-    ("manutencao", ("manutencao", "maintenance", "mantenimiento", "upkeep")),
-    ("limpeza", ("limpeza", "cleaning", "limpieza")),
-    ("visita", ("visita", "visitas", "visit", "visits", "call")),
-    ("telhado", ("telhado", "telha", "roof", "tejado", "teja")),
-    ("ano", ("ano", "anos", "year", "years")),
-    ("potencia", ("potencia", "power")),
-    ("ventilacao", ("ventilacao", "ventilation")),
-    ("extra", ("extra", "adicional", "additional")),
-    ("preco", ("preco", "price", "cost", "costs")),
-    ("residencial", ("residencial", "residential")),
-    ("granizo", ("granizo", "hail")),
-    ("amianto", ("amianto", "asbestos")),
-)
-
-_CANONICAL = {word: canonical for canonical, words in _GROUPS for word in words}
 
 
 def _accumulate(vector: list[float], key: str, weight: float) -> None:
@@ -54,7 +29,7 @@ def embed(text: str) -> list[float]:
         if not is_content(raw):
             continue
         token = fold(raw)
-        canonical = _CANONICAL.get(token, token)
+        canonical = SOLAR_TERMS.get(token, token)
         canonicals.append(canonical)
         _accumulate(vector, "w:" + canonical, 2.5)
         if canonical != token:

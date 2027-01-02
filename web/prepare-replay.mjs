@@ -18,8 +18,7 @@ await mkdir(out);
 for (const path of assets) {
   await cp(join(dist, path), join(out, path.split("/").at(-1)), { recursive: true });
 }
-for (const route of ["", "pipeline", "home", "conversations", "agent", "deal", "sign-in",
-  "painel", "conversas", "aprovacoes", "ficha", "entrar"]) {
+for (const route of ["", "pipeline", "home", "conversations", "agent", "deal", "sign-in"]) {
   const dir = join(out, route);
   if (route) await mkdir(dir);
   await writeFile(join(dir, "index.html"), index, { flag: "wx" });

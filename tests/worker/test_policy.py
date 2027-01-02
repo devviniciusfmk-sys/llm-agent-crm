@@ -98,14 +98,14 @@ def test_delivery_uses_recipient_when_there_is_no_phone():
 
 
 def test_quote_is_the_start_of_the_body_and_missing_chunks_drop():
-    body = "A garantia cobre 25 anos. " + ("x" * 300)
+    body = "The warranty covers 25 years. " + ("x" * 300)
     quote = quote_prefix(body, 20)
     assert body.startswith(quote)
     assert len(quote) == 20
-    chunks = {2: ("Garantia", body), 9: ("Outro", "texto")}
+    chunks = {2: ("Warranty", body), 9: ("Other", "text")}
     sources = sources_for((9, 2, 2, 7), chunks, 20)
     assert [item["chunk_id"] for item in sources] == [9, 2]
-    assert sources[1]["document_title"] == "Garantia"
+    assert sources[1]["document_title"] == "Warranty"
     assert sources[1]["quote"] == body[:20]
 
 
@@ -119,9 +119,9 @@ def test_newest_open_deal_wins_and_closed_deals_do_not():
 
 
 def test_sales_interest_creates_a_deal_only_when_none_is_open():
-    body = "pode mandar a proposta, minha conta é 600 reais"
+    body = "please send a quote, my bill is $600"
     created = plan_from_agent(
-        AgentResult(intent="sales_interest", reply="Segue.", source_chunk_ids=(2,)),
+        AgentResult(intent="sales_interest", reply="Here it is.", source_chunk_ids=(2,)),
         open_deal=None,
         messages=_message(body),
         stages=_stages(),
@@ -134,7 +134,7 @@ def test_sales_interest_creates_a_deal_only_when_none_is_open():
 
     existing = _deal(8, "qualifying", "open", NOW)
     kept = plan_from_agent(
-        AgentResult(intent="sales_interest", reply="Segue."),
+        AgentResult(intent="sales_interest", reply="Here it is."),
         open_deal=existing,
         messages=_message(body),
         stages=_stages(),
@@ -324,18 +324,18 @@ def test_a_saved_change_drops_the_model_text():
 
 
 def test_repeated_and_invalid_proposals():
-    body = "pode mandar a proposta, minha conta é 600 reais"
+    body = "please send a quote, my bill is $600"
     result = AgentResult(
         intent="sales_interest",
         reply="Ok.",
         changes=(
-            ProposedChange("move_stage", "won", None, 10, "pode mandar a proposta"),
-            ProposedChange("move_stage", "proposal", None, 10, "pode mandar a proposta"),
-            ProposedChange("set_value", None, 60000, 10, "600 reais"),
-            ProposedChange("set_value", None, 100, 10, "frase que não está"),
-            ProposedChange("move_stage", "qualifying", None, 99, "pode mandar"),
+            ProposedChange("move_stage", "won", None, 10, "please send a quote"),
+            ProposedChange("move_stage", "proposal", None, 10, "please send a quote"),
+            ProposedChange("set_value", None, 60000, 10, "$600"),
+            ProposedChange("set_value", None, 100, 10, "missing phrase"),
+            ProposedChange("move_stage", "qualifying", None, 99, "please send"),
         ),
-        follow_up_title="Ligar",
+        follow_up_title="Call",
         follow_up_in_hours=4,
     )
     plan = plan_from_agent(
@@ -360,14 +360,14 @@ def test_repeated_and_invalid_proposals():
 
 
 def test_proposal_before_follows_the_deal_read_in_the_write():
-    move = ProposalSpec("move_stage", {"stage_id": 1}, {"stage_id": 3}, 10, "pode mandar")
+    move = ProposalSpec("move_stage", {"stage_id": 1}, {"stage_id": 3}, 10, "please send")
     aligned = align_proposal(move, stage_id=2, value_cents=0)
     assert aligned is not None
     assert aligned.before == {"stage_id": 2}
     assert aligned.after == {"stage_id": 3}
     assert align_proposal(move, stage_id=3, value_cents=0) is None
 
-    value = ProposalSpec("set_value", {"value_cents": 0}, {"value_cents": 60000}, 10, "600 reais")
+    value = ProposalSpec("set_value", {"value_cents": 0}, {"value_cents": 60000}, 10, "$600")
     refreshed = align_proposal(value, stage_id=2, value_cents=15000)
     assert refreshed is not None
     assert refreshed.before == {"value_cents": 15000}
@@ -447,7 +447,7 @@ def test_support_without_a_deal_does_not_invent_one():
             intent="support",
             reply="Vou ver.",
             changes=(ProposedChange("set_value", None, 10, 10, "quero"),),
-            follow_up_title="Voltar",
+            follow_up_title="Follow up",
             follow_up_in_hours=2,
         ),
         open_deal=None,
@@ -682,6 +682,6 @@ def test_handoff_mark_survives_a_retry_note():
 
 
 def test_deal_title_uses_the_first_line():
-    assert deal_title("   \nquero painéis solares no telhado\nmais") == "quero painéis solares no telhado"
+    assert deal_title("   \nI want rooftop solar panels\nmore") == "I want rooftop solar panels"
     assert deal_title("   ") == "New deal"
     assert len(deal_title("a" * 200)) == 80

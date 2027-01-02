@@ -359,7 +359,7 @@ def test_an_earlier_ambiguous_turn_is_passed_over(monkeypatch, language):
 def test_without_an_earlier_customer_turn_others_do_not_set_the_language(
     monkeypatch, language, current
 ):
-    """Model, seller and later turns are ignored, so the default Portuguese stays."""
+    """Model, seller and later turns are ignored, so the English default applies."""
     text = QUESTION[language]
     db = Db(
         "pt",
@@ -367,7 +367,7 @@ def test_without_an_earlier_customer_turn_others_do_not_set_the_language(
         before=[("agent", text), ("user", text)],
         after=[("customer", text)],
     )
-    assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+    assert notice_for(monkeypatch, db) == [NOTICE["en"]]
 
 
 @pytest.mark.parametrize(("language", "earlier"), [("pt", "es"), ("es", "en"), ("en", "pt")])
@@ -401,9 +401,9 @@ def test_shared_words_do_not_override_the_customer_language(monkeypatch, current
 
 
 def test_invalid_output_logs_only_job_id_and_reason(monkeypatch, caplog):
-    db = Db("pt", current="minha conta privada 98765")
+    db = Db("en", current="my private account 98765")
     with caplog.at_level("WARNING", logger="app.worker"):
-        assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+        assert notice_for(monkeypatch, db) == [NOTICE["en"]]
     assert [r.getMessage() for r in caplog.records if r.name == "app.worker"] == [
         f"job {db.jobs[0]['id']}: invalid model output, requesting human handoff"
     ]
