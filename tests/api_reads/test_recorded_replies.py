@@ -27,7 +27,7 @@ def test_login_and_session_say_if_replies_are_recorded(ids, monkeypatch, env, ex
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     client = client_for()
-    login = client.post("/api/login", json={"email": "ana@demo.test", "password": PASSWORD})
+    login = client.post("/api/login", json={"email": "avery@demo.test", "password": PASSWORD})
     assert login.json()["recorded_replies"] is expected
     assert client.get("/api/session").json()["recorded_replies"] is expected
 

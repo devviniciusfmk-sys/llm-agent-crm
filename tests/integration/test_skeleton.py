@@ -30,6 +30,6 @@ def test_fakes_answer_like_the_contract(monkeypatch):
     if "agent" not in wiring.fake_parts() or "search" not in wiring.fake_parts():
         return  # the real blocks have their own tests
     search = wiring.build_search()
-    result = wiring.build_agent().answer([Turn(1, "customer", "oi")], None, search)
+    result = wiring.build_agent().answer([Turn(1, "customer", "hi")], None, search)
     assert search.find("warranty") == []
     assert result.intent == "other" and result.changes == ()

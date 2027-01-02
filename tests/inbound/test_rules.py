@@ -2,6 +2,12 @@
 import pytest
 
 from app.rules import fixed_rule
+from tests.inbound.rule_examples import (
+    AMBIGUOUS_STOP_PT,
+    NEGATED_STOP_PT,
+    OPT_OUT_PT,
+    REQUEST_PERSON_PT,
+)
 
 OPT_OUT = [
     "para!",
@@ -20,7 +26,7 @@ OPT_OUT = [
     "me exclui da lista",
     "não me mande mais nada",
     "não quero receber mais nada de vocês",
-    "parar",
+    OPT_OUT_PT,
     "PARAR!!",
     "parar, por favor",
     "parar por favor",
@@ -61,8 +67,8 @@ OPT_OUT = [
 ]
 
 HANDOFF = [
-    "quero falar com um atendente",
-    "dá para remover contato repetido da base?",
+    REQUEST_PERSON_PT,
+    AMBIGUOUS_STOP_PT,
     "vocês conseguem tirar ou remover contato inativo?",
     "posso remover o contato antigo da agenda?",
     "quero parar de mandar mensagem uma por uma",
@@ -95,7 +101,7 @@ LEAVE_TO_AGENT = [
     "tenho uma dúvida sobre o preço",
     "não quero me descadastrar, quero comprar",
     "não quero cancelar, quero comprar",
-    "não quero parar, quero comprar",
+    NEGATED_STOP_PT,
     "preciso sair agora, falamos depois",
     "como remover um item?",
     "quanto custa o plano?",

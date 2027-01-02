@@ -84,7 +84,7 @@ def env(database_url, monkeypatch):
     monkeypatch.setattr(live_events, "_hub", None)
     db = Db(database_url)
     app = make_app()
-    users = {n: db.user(n, r) for n, r in (("ana", "seller"), ("bia", "seller"), ("boss", "manager"))}
+    users = {n: db.user(n, r) for n, r in (("avery", "seller"), ("ben", "seller"), ("boss", "manager"))}
     return db, app, users
 
 
@@ -97,28 +97,28 @@ def test_manager_sees_all_and_seller_only_what_is_theirs(env):
 
     async def scenario():
         boss = Client(app, u["boss"]).open_stream()
-        ana = Client(app, u["ana"]).open_stream()
-        bia = Client(app, u["bia"]).open_stream()
-        for s in (boss, ana, bia):
+        avery = Client(app, u["avery"]).open_stream()
+        ben = Client(app, u["ben"]).open_stream()
+        for s in (boss, avery, ben):
             await s.start()
         assert boss.status == 200
-        # Ana's deal, with a conversation that has Ana as attendant.
-        contact = db.contact("Cliente")
-        deal = db.deal(contact, owner=u["ana"]["id"])
-        conv = db.conversation(contact, mode="human", assignee=u["ana"]["id"])
-        db.message(conv, "in", body="segredo do Ana")
-        seen = {k: await s.events() for k, s in (("boss", boss), ("ana", ana), ("bia", bia))}
-        for s in (boss, ana, bia):
+        # Avery's deal, with a conversation that has Avery as attendant.
+        contact = db.contact("Customer")
+        deal = db.deal(contact, owner=u["avery"]["id"])
+        conv = db.conversation(contact, mode="human", assignee=u["avery"]["id"])
+        db.message(conv, "in", body="private note for Avery")
+        seen = {k: await s.events() for k, s in (("boss", boss), ("avery", avery), ("ben", ben))}
+        for s in (boss, avery, ben):
             await s.close()
         return seen, deal, conv
 
     seen, deal, conv = asyncio.run(scenario())
     assert "deal.changed" in names(seen["boss"]) and "message.created" in names(seen["boss"])
     assert "conversation.changed" in names(seen["boss"])
-    assert set(names(seen["ana"])) == set(names(seen["boss"]))
-    assert seen["bia"] == [], f"Bia must not hear about Ana's deal: {seen['bia']}"
+    assert set(names(seen["avery"])) == set(names(seen["boss"]))
+    assert seen["ben"] == [], f"Ben must not hear about Avery's deal: {seen['ben']}"
     payloads = "".join(seen["boss"])
-    assert "segredo" not in payloads and "Cliente" not in payloads  # only {id, version}
+    assert "private" not in payloads and "Customer" not in payloads  # only {id, version}
     assert f'data: {{"id":{deal},"version":1}}' in payloads
 
 
@@ -126,21 +126,21 @@ def test_unowned_deal_is_heard_by_every_seller_and_reassignment_by_new_owner(env
     db, app, u = env
 
     async def scenario():
-        ana = Client(app, u["ana"]).open_stream()
-        bia = Client(app, u["bia"]).open_stream()
-        await ana.start()
-        await bia.start()
-        deal = db.deal(db.contact("Livre"), owner=None)
+        avery = Client(app, u["avery"]).open_stream()
+        ben = Client(app, u["ben"]).open_stream()
+        await avery.start()
+        await ben.start()
+        deal = db.deal(db.contact("Unassigned"), owner=None)
         await asyncio.sleep(0.5)
-        db.run("UPDATE deals SET owner_id = %s, version = version + 1 WHERE id = %s", (u["ana"]["id"], deal))
-        a, b = await ana.events(), await bia.events()
-        await ana.close()
-        await bia.close()
+        db.run("UPDATE deals SET owner_id = %s, version = version + 1 WHERE id = %s", (u["avery"]["id"], deal))
+        a, b = await avery.events(), await ben.events()
+        await avery.close()
+        await ben.close()
         return a, b
 
     a, b = asyncio.run(scenario())
     assert names(a) == ["deal.changed", "deal.changed"]
-    assert names(b) == ["deal.changed"]  # the insert, while it was free; not the later claim by Ana
+    assert names(b) == ["deal.changed"]  # the insert, while it was free; not the later claim by Avery
 
 
 def test_ping_comment_keeps_the_connection_alive(env, monkeypatch):
@@ -229,9 +229,9 @@ def test_logout_ends_an_open_stream(env, monkeypatch):
     monkeypatch.setattr(live, "PING_SECONDS", 0.1)
 
     async def scenario():
-        stream = Client(app, u["ana"]).open_stream()
+        stream = Client(app, u["avery"]).open_stream()
         await stream.start()
-        db.run("DELETE FROM sessions WHERE user_id = %s", (u["ana"]["id"],))
+        db.run("DELETE FROM sessions WHERE user_id = %s", (u["avery"]["id"],))
         await asyncio.wait_for(asyncio.shield(stream._task), 2)
 
     asyncio.run(scenario())

@@ -50,7 +50,7 @@ class Db:
         return self.one(
             "INSERT INTO contacts (phone, name, opted_out_at) VALUES (%s, %s, "
             + ("now()" if opted_out else "NULL") + ") RETURNING id",
-            (f"+55119000{n:05d}", name),
+            (f"+160855501{n:02d}", name),
         )["id"]
 
     def conversation(self, contact_id: int, mode: str = "agent", assignee: int | None = None,
@@ -62,7 +62,7 @@ class Db:
             (contact_id, mode, assignee),
         )["id"]
 
-    def message(self, conversation_id: int, direction: str, body: str = "oi", status: str = "received",
+    def message(self, conversation_id: int, direction: str, body: str = "hi", status: str = "received",
                 ago: str = "30 minutes", user_id: int | None = None) -> int:
         author = "customer" if direction == "in" else ("user" if user_id else "agent")
         return self.one(

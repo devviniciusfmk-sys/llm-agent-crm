@@ -10,6 +10,12 @@ from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
 from app.main import create_app
+from tests.inbound.rule_examples import (
+    AMBIGUOUS_STOP_PT,
+    NEGATED_STOP_PT,
+    OPT_OUT_PT,
+    REQUEST_PERSON_PT,
+)
 
 
 def _digits() -> str:
@@ -127,7 +133,7 @@ def test_status_callback_stores_nothing(client, secret, database_url):
 
 def test_replay_stores_one_message_and_one_job(client, secret, database_url):
     sender = _digits()
-    event = _payload("oi", sender, "wamid.once")
+    event = _payload("hi", sender, "wamid.once")
     assert _signed(client, secret, event).json() == {"stored": 1}
     assert _signed(client, secret, event).json() == {"stored": 0}
     rows, total = _state(database_url, "+" + sender)
@@ -140,7 +146,7 @@ def test_replay_stores_one_message_and_one_job(client, secret, database_url):
 
 def test_simulator_is_off_by_default_and_on_uses_the_webhook(client, monkeypatch, database_url):
     sender = _digits()
-    body = {"phone": sender, "body": "oi", "provider_message_id": "sim-1"}
+    body = {"phone": sender, "body": "hi", "provider_message_id": "sim-1"}
     assert client.post("/simulator/messages", json=body).status_code == 404
     monkeypatch.setenv("SIMULATOR", "1")
     turned_on = TestClient(create_app())
@@ -160,48 +166,48 @@ def test_formatted_phone_is_stored_with_a_plus(client, monkeypatch, database_url
     turned_on = TestClient(create_app())
     response = turned_on.post(
         "/simulator/messages",
-        json={"phone": "+55 (11) 98888-7766", "body": "oi", "name": "Ana"},
+        json={"phone": "+1 (608) 555-0198", "body": "hi", "name": "Avery"},
     )
     assert response.status_code == 202
-    rows, _total = _state(database_url, "+5511988887766")
-    assert rows[0]["phone"] == "+5511988887766"
+    rows, _total = _state(database_url, "+16085550198")
+    assert rows[0]["phone"] == "+16085550198"
 
 
 def test_user_id_without_phone_stays_a_separate_key(client, secret, database_url):
-    event = _payload("oi", None, "wamid.user", user_id="usr.ana")
+    event = _payload("hi", None, "wamid.user", user_id="usr.avery")
     assert _signed(client, secret, event).status_code == 200
-    rows, _total = _state(database_url, "usr.ana")
+    rows, _total = _state(database_url, "usr.avery")
     assert rows[0]["phone"] is None
-    assert rows[0]["wa_user_id"] == "usr.ana"
+    assert rows[0]["wa_user_id"] == "usr.avery"
     assert rows[0]["mode"] == "agent"
 
 
 def test_conflicting_keys_are_not_merged_and_call_a_person(client, secret, database_url):
     phone = _digits()
-    assert _signed(client, secret, _payload("primeiro", phone, "wamid.a")).status_code == 200
+    assert _signed(client, secret, _payload("first", phone, "wamid.a")).status_code == 200
     assert _signed(
-        client, secret, _payload("segundo", None, "wamid.b", user_id="usr.outro")
+        client, secret, _payload("second", None, "wamid.b", user_id="usr.other")
     ).status_code == 200
-    mixed = _payload("oi de novo", phone, "wamid.c", user_id="usr.outro")
+    mixed = _payload("hello again", phone, "wamid.c", user_id="usr.other")
     assert _signed(client, secret, mixed).json() == {"stored": 1}
     phone_rows, total = _state(database_url, "+" + phone)
-    user_rows, _same_total = _state(database_url, "usr.outro")
+    user_rows, _same_total = _state(database_url, "usr.other")
     assert total == 2
     assert phone_rows[0]["wa_user_id"] is None
     assert phone_rows[0]["mode"] == "human"
-    assert phone_rows[0]["last_body"] == "oi de novo"
+    assert phone_rows[0]["last_body"] == "hello again"
     assert user_rows[0]["phone"] is None
     assert user_rows[0]["messages"] == 1
 
 
 def test_same_person_can_gain_a_user_id(client, secret, database_url):
     phone = _digits()
-    _signed(client, secret, _payload("oi", phone, "wamid.1"))
-    both = _payload("ainda eu", phone, "wamid.2", user_id="usr.mesmo")
+    _signed(client, secret, _payload("hi", phone, "wamid.1"))
+    both = _payload("still me", phone, "wamid.2", user_id="usr.same")
     assert _signed(client, secret, both).json() == {"stored": 1}
     rows, total = _state(database_url, "+" + phone)
     assert total == 1
-    assert rows[0]["wa_user_id"] == "usr.mesmo"
+    assert rows[0]["wa_user_id"] == "usr.same"
     assert rows[0]["messages"] == 2
 
 
@@ -220,12 +226,12 @@ def test_media_is_stored_and_calls_a_person(client, secret, database_url, kind, 
 
 def test_opt_out_sticks_and_the_next_message_calls_a_person(client, secret, database_url):
     phone = _digits()
-    _signed(client, secret, _payload("parar", phone, "wamid.1"))
+    _signed(client, secret, _payload(OPT_OUT_PT, phone, "wamid.1"))
     first, _total = _state(database_url, "+" + phone)
     assert first[0]["opted"] is True
     assert first[0]["mode"] == "agent"
     assert first[0]["outbound"] == 0
-    _signed(client, secret, _payload("quanto custa o plano?", phone, "wamid.2"))
+    _signed(client, secret, _payload("How much is the plan?", phone, "wamid.2"))
     second, _total = _state(database_url, "+" + phone)
     assert second[0]["opted"] is True
     assert second[0]["mode"] == "human"
@@ -236,8 +242,8 @@ def test_opt_out_sticks_and_the_next_message_calls_a_person(client, secret, data
 
 def test_attendant_request_stays_silent(client, secret, database_url):
     phone = _digits()
-    _signed(client, secret, _payload("quero falar com um atendente", phone, "wamid.1"))
-    _signed(client, secret, _payload("quanto custa o plano?", phone, "wamid.2"))
+    _signed(client, secret, _payload(REQUEST_PERSON_PT, phone, "wamid.1"))
+    _signed(client, secret, _payload("How much is the plan?", phone, "wamid.2"))
     rows, _total = _state(database_url, "+" + phone)
     assert rows[0]["mode"] == "human"
     assert rows[0]["opted"] is False
@@ -247,7 +253,7 @@ def test_attendant_request_stays_silent(client, secret, database_url):
 
 def test_negated_stop_and_price_question_stay_with_the_agent(client, secret, database_url):
     phone = _digits()
-    for index, text in enumerate(("não quero parar, quero comprar", "tenho uma dúvida sobre o preço")):
+    for index, text in enumerate((NEGATED_STOP_PT, "I have a question about the price.")):
         _signed(client, secret, _payload(text, phone, f"wamid.{index}"))
     rows, _total = _state(database_url, "+" + phone)
     assert rows[0]["mode"] == "agent"
@@ -258,9 +264,9 @@ def test_negated_stop_and_price_question_stay_with_the_agent(client, secret, dat
 def test_ambiguous_stop_does_not_unsubscribe(client, secret, database_url):
     phone = _digits()
     texts = (
-        "dá para remover contato repetido da base?",
-        "quanto custa?",
-        "quero comprar",
+        AMBIGUOUS_STOP_PT,
+        "How much is it?",
+        "I want to buy",
     )
     for index, text in enumerate(texts):
         _signed(client, secret, _payload(text, phone, f"wamid.{index}"))
