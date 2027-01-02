@@ -37,6 +37,30 @@ async function checkComposer(page, width, height, { scroll = false } = {}) {
   console.log(`${width}x${height}: reply field and send button are fully reachable`);
 }
 
+async function checkDecisions(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(new URL("agent/", process.argv[2]).href);
+  const queue = page.locator(".d3-queue-list .d3-pick");
+  const empty = page.getByText("Nothing to approve right now.", { exact: true });
+  await queue.nth(2).waitFor();
+  const names = await queue.locator("strong").allTextContents();
+  assert.equal(names.length, 3);
+  // Explicit selection used to leave the previous proposal id behind after a decision.
+  await queue.nth(1).click();
+  for (const [index, action, remaining] of [[1, "Approve", 2], [2, "Reject", 1], [0, "Reject", 0]]) {
+    const detail = page.getByRole("article", { name: "Proposal for " + names[index], exact: true });
+    await detail.waitFor();
+    assert.equal(await queue.and(page.locator('[aria-current="true"]')).locator("strong").innerText(), names[index]);
+    assert.equal(await empty.count(), 0);
+    await detail.getByRole("button", { name: action, exact: true }).click();
+    await detail.waitFor({ state: "detached" });
+    assert.equal(await queue.count(), remaining);
+  }
+  await empty.waitFor();
+  console.log("Agent: next pending proposal opens after approval and rejection, then the empty state");
+  await page.close();
+}
+
 const browser = await chromium.launch();
 try {
   for (const width of [1440, 768, 360]) {
@@ -77,9 +101,13 @@ try {
     } else if (width === 360) {
       await checkComposer(page, 360, 740);
       await checkComposer(page, 360, 420, { scroll: true });
+      await page.getByRole("textbox", { name: "Your reply" }).fill("Thanks, Maya!");
+      await checkComposer(page, 360, 420);
+      await checkComposer(page, 390, 480);
     }
     await page.close();
   }
+  await checkDecisions(browser);
 } finally {
   await browser.close();
 }

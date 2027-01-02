@@ -163,11 +163,18 @@
 @media (min-width:761px){
   .cx-pipeline .cx-stage-title{align-items:flex-start;flex-direction:column;gap:3px}
   .cx-pipeline .cx-stage-title .cx-col-total{margin:0}
+  .cx-pipeline .cx-deal-foot{flex-wrap:nowrap;gap:3px;min-width:0}
+  .cx-pipeline .cx-deal-foot .cx-due{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cx-pipeline .cx-deal-foot .cx-card-owner{flex:none;gap:2px;max-width:40%;overflow:hidden;white-space:nowrap}
   .cx-pipeline .cx-move-btn{min-width:28px;min-height:34px;padding:0 4px}
   .cx-pipeline .cx-move-btn:is(:focus-visible,[aria-expanded=true]) .cx-move-label{display:none}
   .cx-pipeline .cx-move-btn:is(:focus-visible,[aria-expanded=true]) .cx-move-dots{display:inline}
   .cx-pipeline .cx-move-btn:hover{background:var(--paper-2)}
   .cx-pipeline .cx-age{align-self:start}
+  @container pipeline (max-width:1000px){
+    .cx-pipeline .cx-deal-foot .cx-due{font-size:11px}
+    .cx-pipeline .cx-card-owner .cx-avatar{width:20px;height:20px}
+  }
 }
 @container pipeline (max-width:1000px){
   .cx-pipeline .cx-board>.cx-col{flex-basis:calc((100% - 24px) / 3)}

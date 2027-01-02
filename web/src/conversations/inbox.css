@@ -176,3 +176,14 @@
     scroll-margin-block-end: var(--s2);
   }
 }
+
+/* Keep the reply controls and bottom navigation in separate rows on short phones. */
+@media (max-width: 760px) and (max-height: 520px) {
+  .inbox-screen:has(.inbox-layout[data-pane="thread"] .inbox-composer form) .inbox-heading { display: none; }
+  .inbox-thread:has(.inbox-composer form) .inbox-thread-head { min-height: 52px; padding-block: 4px; }
+  .inbox-thread:has(.inbox-composer form) .inbox-log { min-height: 44px; padding-block: 6px; }
+  .inbox-composer:has(form) { padding: 6px 10px; }
+  .inbox-composer textarea { display: block; height: 44px; }
+  .inbox-compose-actions { margin-top: 4px; }
+  .inbox-compose-actions .cx-btn { padding-inline: 10px; }
+}

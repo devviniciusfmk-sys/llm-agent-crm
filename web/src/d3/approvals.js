@@ -86,7 +86,8 @@ export function mountApprovals(root, api) {
       const busy = state.busy !== null;
       const narrow = query.matches;
       const found = proposals.find((p) => p.id === selectedId) ?? null;
-      const current = narrow && pane !== "detail" ? found : (found ?? (selectedId ? null : proposals[0] ?? null));
+      const current = narrow && pane !== "detail" ? found : (found ?? proposals[0] ?? null);
+      if (status === tab && current) selectedId = current.id;
       const openDetail = (id) => {
         selectedId = id;
         if (query.matches) pane = "detail";
@@ -136,6 +137,7 @@ export function mountApprovals(root, api) {
           const here = document.activeElement;
           if (here && here !== document.body && root.contains(here) && here.dataset.key && here.dataset.key !== "title") return;
           const next = root.querySelector('[data-key="approval-back"]')
+            ?? root.querySelector('.d3-pick[aria-current="true"]')
             ?? root.querySelector(".d3-pick")
             ?? root.querySelector(`[data-key="tab-${tab}"]`)
             ?? root.querySelector('[data-key="title"]');
@@ -144,7 +146,10 @@ export function mountApprovals(root, api) {
         const decide = (verb, done) => async () => {
           if (busy) return;
           const key = `${verb}-${p.id}`;
-          await act(key, () => api[verb](p.id), done);
+          await act(key, async () => {
+            await api[verb](p.id);
+            selectedId = proposals[proposals.indexOf(p) + 1]?.id ?? null;
+          }, done);
           returnFocus(key);
         };
         const undo = () => async () => {
