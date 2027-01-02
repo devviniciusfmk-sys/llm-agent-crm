@@ -1,4 +1,5 @@
 import { ApiError } from "../board/api.js";
+import { describeSuggestion, lookup } from "../d3/logic.js";
 import { financing } from "./catalog.js";
 import { metricsFor } from "./metrics.js";
 import { DAY, iso, makeMessage } from "./seed.js";
@@ -13,7 +14,7 @@ const validValue = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export function createLocalApi(state, { now, simulator = true, signedIn = true, delay = 0,
   normalizePhone = (digits) => digits, loginDomain = "demo.test" }) {
-  const { deals, stages, users, events, tasks, conversations, proposals } = state;
+  const { deals, stages, users, events, tasks, conversations, proposals, sampleActivityDealId } = state;
   const watchers = new Set();
   const receipts = new Map();
   let user = signedIn ? users[0] : null;
@@ -42,6 +43,18 @@ export function createLocalApi(state, { now, simulator = true, signedIn = true, 
   }
   function chatView({ messages, wa_user_id, ...c }) {
     return { ...c, last_message: messages.at(-1) ?? null };
+  }
+  function sampleActivity(deal) {
+    const names = lookup({ stages, users });
+    const chat = conversations.find((c) => c.id === deal.conversation_id && visibleChat(c));
+    const replies = (chat?.messages ?? []).filter((m) => m.activity_summary).map((m) => ({
+      key: `message-${m.id}`, who: m.author === "agent" ? "Agent" : "Sales team",
+      title: m.activity_summary, created_at: m.created_at,
+    }));
+    const suggestions = proposals.filter((p) => p.deal_id === deal.id).map((p) => ({
+      key: `proposal-${p.id}`, who: "Agent", title: describeSuggestion(p, names, deal.currency), created_at: p.created_at,
+    }));
+    return [...replies, ...suggestions];
   }
   function conflict(code, d) { throw new ApiError(409, code, code, structuredClone(dealView(d))); }
   function current(id, version) {
@@ -113,7 +126,8 @@ export function createLocalApi(state, { now, simulator = true, signedIn = true, 
       const d = dealById(id);
       const history = events.filter((e) => e.deal_id === id);
       return { deal: dealView(d), tasks: tasksFor(id), events: history.map(({ deal_id, ...e }) =>
-        ({ ...e, can_undo: history.at(-1).id === e.id && reversible(e, d) })) };
+        ({ ...e, can_undo: history.at(-1).id === e.id && reversible(e, d) })),
+        ...(id === sampleActivityDealId && { activity: sampleActivity(d) }) };
     },
     createDeal({ contact_id, title, value_cents = 0 }) {
       if (!nonEmpty(title) || !validValue(value_cents)) invalid();

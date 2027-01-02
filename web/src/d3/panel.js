@@ -1,7 +1,7 @@
 import { createApi, ApiError } from "./api.js";
 import { createHttpApi } from "../conversations/httpApi.js";
 import { getDemoApi, DEMO_NOW } from "../demo/api.js";
-import { duration, lookup, queueChange } from "./logic.js";
+import { describeSuggestion, duration, lookup, queueChange } from "./logic.js";
 import { money } from "../lib/display-format.js";
 
 export function homeClock(demo) {
@@ -54,8 +54,7 @@ async function ifVisible(read) {
 async function recentActivity(api, chats, suggestions, names) {
   const rows = suggestions.map((p) => ({
     key: `proposal-${p.id}`, name: person(p.deal.contact), at: p.created_at, kind: "suggestion",
-    text: p.action === "move_stage" ? `Suggested a move to ${names.stage(p.after.stage_id)}`
-      : `Suggested a change: ${queueChange(p.before, p.after, names, p.deal.currency)}`,
+    text: describeSuggestion(p, names, p.deal.currency),
     href: `/agent?id=${p.id}&status=${p.status}`,
   })).sort(recentFirst).slice(0, feedSize);
 
@@ -71,7 +70,7 @@ async function recentActivity(api, chats, suggestions, names) {
       if (!messages) break;
       for (const m of messages.filter((message) => message.author === "agent")) {
         rows.push({ key: `message-${m.id}`, at: m.created_at, name: person(chat.contact),
-          kind: "reply", text: m.body, href: `/conversations?id=${chat.id}` });
+          kind: "reply", text: m.activity_summary ?? "Sent a reply", href: `/conversations?id=${chat.id}` });
       }
       rows.sort(recentFirst).splice(feedSize);
       if (messages.length < 50 || tooOld(messages[0].created_at)) break;

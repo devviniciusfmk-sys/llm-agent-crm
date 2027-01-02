@@ -65,7 +65,7 @@ try {
   await until(() => on.root.querySelector('.cx-list a'));
   const note = () => on.root.querySelector('[data-key="recorded"]');
   const visible = () => (note()?.getClientRects().length ?? 0) > 0;
-  check('recorded replies: fixed warning', note()?.textContent === 'Resposta gravada, sem IA' && note().dataset.tone === 'warn');
+  check('recorded replies: fixed warning', note()?.textContent === 'Recorded reply, no AI' && note().dataset.tone === 'warn');
   check('360: warning on the list', visible());
   on.root.querySelector('[data-key="conv-1"]').click();
   check('360: warning on the conversation', visible());

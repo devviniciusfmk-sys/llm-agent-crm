@@ -62,7 +62,7 @@
 .inbox-preview i, .inbox-stage i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--focus); }
 .inbox-preview i { margin-left: auto; }
 .inbox-row:has(.inbox-preview i) time { color: var(--focus); }
-.inbox-thread { background: var(--paper); }
+.inbox-thread { overflow: auto; background: var(--paper); }
 .inbox-thread-head { flex: none; min-height: 76px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 .inbox-thread-head > .cx-avatar { width: 40px; height: 40px; }
 .inbox-who, .inbox-contact-person > div { min-width: 0; overflow-wrap: anywhere; }
@@ -71,7 +71,7 @@
 .inbox-channel { margin-left: auto; color: var(--sky-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .inbox-icon { display: inline-grid; place-items: center; min-width: 34px; min-height: 36px; padding: 4px; border-radius: 6px; color: var(--ink-2); font-size: 20px; }
 .inbox-layout[data-contact="true"] .inbox-thread-head > button:last-child, .inbox-thread-head .inbox-back { display: none; }
-.inbox-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 16px 22px; }
+.inbox-log { flex: 1; min-height: 100px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 16px 22px; }
 .inbox-date { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--ink-2); font-size: 12px; }
 .inbox-date::before, .inbox-date::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .inbox-bubble {
@@ -88,13 +88,15 @@
 .inbox-source summary svg:last-child { margin-left: auto; }
 .inbox-source[open] summary svg:last-child { transform: rotate(180deg); }
 .inbox-source blockquote { margin: 6px 0; padding-left: 10px; border-left: 2px solid var(--line-strong); }
-.inbox-composer { flex: none; max-height: 55%; overflow: auto; margin: 0 20px 18px; padding: 13px 15px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-1); }
+/* On short screens the thread scrolls far enough to reveal the entire reply form. */
+.inbox-composer { flex: none; margin: 0 20px 18px; padding: 13px 15px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-1); }
 .inbox-takeover, .inbox-compose-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .inbox-restriction { margin: 0 0 10px; color: var(--clay-ink); }
 .inbox-composer textarea, .inbox-dialog :is(input, textarea), .inbox-mode-filter select, .inbox-contact select {
   width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--card);
 }
 .inbox-composer textarea, .inbox-dialog textarea { resize: vertical; }
+.inbox-composer textarea { min-height: 44px; }
 .inbox-compose-actions { margin-top: 6px; }
 .inbox-contact { min-width: 0; overflow: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
 .inbox-contact-section { padding: 16px 22px 22px; border-bottom: 1px solid var(--line); }
@@ -137,6 +139,13 @@
 .inbox-dialog footer { justify-content: flex-end; margin-top: 18px; }
 .inbox-dialog [role="alert"] { color: var(--clay-ink); }
 
+@container inbox (width > 945px) {
+  .inbox-log { gap: 8px; padding-block: 12px; }
+  .inbox-date { flex: none; }
+  .inbox-bubble { padding-block: 8px; }
+  .inbox-author { margin-bottom: 3px; }
+  .inbox-source { padding-top: 4px; margin-top: 6px; }
+}
 @container inbox (max-width: 945px) {
   .inbox-layout, .inbox-layout[data-contact="false"] { grid-template-columns: clamp(220px, 31%, 280px) minmax(0, 1fr); }
   .inbox-layout .inbox-contact { display: none; }
@@ -160,5 +169,10 @@
   .inbox-contact, .inbox-list { border: 0; }
   .inbox-log { padding: 10px 12px; gap: 12px; }
   .inbox-bubble { max-width: 91%; }
-  .inbox-composer { padding: 10px; margin: 0 8px 8px; }
+  .inbox-composer {
+    padding: 10px;
+    margin: 0 8px var(--s2);
+    /* Preserve the bottom gap when scrolling the reply box into view. */
+    scroll-margin-block-end: var(--s2);
+  }
 }

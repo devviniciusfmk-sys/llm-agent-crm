@@ -16,6 +16,10 @@ export interface DealEvent {
   id: number; actor: "user" | "agent" | "system"; user_name: string | null; action: string;
   before: Record<string, unknown> | null; after: Record<string, unknown>;
   proposal_id: number | null; undoes_event_id: number | null; can_undo: boolean; created_at: string;
+  show_in_activity?: false; activity_summary?: string;
+}
+export interface DealActivity {
+  key: string; who: string; title: string; created_at: string;
 }
 export interface Metrics {
   conversion_by_stage: Record<string, number>; idle_days_by_stage: Record<string, number>;
@@ -28,7 +32,7 @@ export interface DemoApi extends BoardApi {
   createDeal(body: { contact_id: number; title: string; value_cents?: number }): Promise<Deal>;
   editDeal(id: number, body: { version: number; title?: string; owner_id?: number | null; value_cents?: number }): Promise<Deal>;
   archiveDeal(id: number, body: { version: number }): Promise<null>;
-  dealDetail(id: number): Promise<{ deal: Deal; events: DealEvent[]; tasks: Task[] }>;
+  dealDetail(id: number): Promise<{ deal: Deal; events: DealEvent[]; tasks: Task[]; activity?: DealActivity[] }>;
   listProposals(status?: "pending" | "approved" | "rejected" | "expired"): Promise<Proposal[]>;
   approve(id: number): Promise<Deal>;
   reject(id: number): Promise<null>;

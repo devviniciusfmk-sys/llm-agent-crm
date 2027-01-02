@@ -72,7 +72,7 @@ try {
   check('1280: the three panes stay side by side', panes(wide.root) === '.cx-side .cx-thread .cx-simulator');
   check('1280: no back or simulator buttons', !shown(wide.root, '[data-key="back"]') && !shown(wide.root, '[data-key="open-sim"]') && !shown(wide.root, '[data-key="sim-back"]'));
 
-  // Nameless contacts: the phone takes the place of the name, else "Sem nome".
+  // Nameless contacts use their phone number or the English fallback.
   const bare = createFakeApi();
   const list = bare.listConversations.bind(bare);
   bare.listConversations = async () => (await list()).map((c) => ({
@@ -82,10 +82,10 @@ try {
   const unnamed = await mountConversations(un.root, bare, {});
   const titles = [...un.root.querySelectorAll('.cx-list strong')].map((n) => n.textContent);
   check('list shows the phone', titles.includes('5551990000001'));
-  check('list shows Sem nome without phone', titles.includes('Sem nome'));
+  check('list shows Unnamed contact without phone', titles.includes('Unnamed contact'));
   await unnamed.select(1);
   check('thread title shows the phone', un.root.querySelector('.cx-thread-title strong').textContent === '5551990000001');
-  check('thread label names the contact', un.root.querySelector('.cx-thread').getAttribute('aria-label') === 'Conversa com 5551990000001');
+  check('thread label names the contact', un.root.querySelector('.cx-thread').getAttribute('aria-label') === 'Conversation with 5551990000001');
 
   const d3 = createD3Api();
   await d3.login('morgan@demo.test', 'demo1234').catch(() => {});
@@ -101,17 +101,17 @@ try {
   const cards = await frame(1280);
   mountDeal(cards.root, d3, {});
   await until(() => cards.root.querySelector('.d3-row strong'));
-  check('card list says Sem nome', cards.root.querySelector('.d3-row strong')?.textContent === 'Sem nome');
+  check('card list says Unnamed contact', cards.root.querySelector('.d3-row strong')?.textContent === 'Unnamed contact');
   const one = await frame(1280);
   mountDeal(one.root, d3, { id: firstId });
   await until(() => one.root.querySelector('.d3-deal'));
-  check('card title says Sem nome', one.root.querySelector('h1')?.firstChild.textContent === 'Sem nome');
+  check('card title says Unnamed contact', one.root.querySelector('h1')?.firstChild.textContent === 'Unnamed contact');
   const queue = await frame(1280);
   mountApprovals(queue.root, d3);
-  await until(() => queue.root.querySelector('.cx-proposal'));
-  const card = queue.root.querySelector('.cx-proposal');
-  check('approval title says Sem nome', card?.querySelector('h2').textContent.startsWith('Sem nome'));
-  check('approval label says Sem nome', card?.getAttribute('aria-label') === 'Proposta para Sem nome');
+  await until(() => queue.root.querySelector('.d3-decision h2'));
+  const card = queue.root.querySelector('.d3-decision');
+  check('approval title says Unnamed contact', card?.querySelector('h2')?.firstChild?.textContent === 'Unnamed contact');
+  check('approval label says Unnamed contact', card?.getAttribute('aria-label') === 'Proposal for Unnamed contact');
 } catch (error) {
   lines.push(`FAIL exception ${error && error.stack ? error.stack : error}`);
 }

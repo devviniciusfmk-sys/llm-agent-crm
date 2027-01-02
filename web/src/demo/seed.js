@@ -1,8 +1,10 @@
 import { cards, chats, quoteConversation, stages, suggestions, tasks, users } from "./catalog.js";
+import { money } from "../lib/display-format.js";
 
 export const DEMO_NOW = Date.parse("2027-01-12T10:42:00-06:00");
 export const DAY = 86400000;
 export const iso = (time) => new Date(time).toISOString();
+const sampleActivityDealId = 10;
 
 const openings = {
   1: "We are planning panels for our shop.",
@@ -51,26 +53,30 @@ export function makeSeed(now = DEMO_NOW) {
     route.forEach((stage, step) => {
       events.push({ id: events.length + 1, deal_id: id, actor: "user", user_name: users[owner_id - 1].name,
         action: step ? "move_stage" : "created", before: step ? { stage_id: route[step - 1] } : null,
-        after: step ? { stage_id: stage } : { title, value_cents: id === 10 ? 2400000 : deal.value_cents, owner_id, stage_id: stage },
-        proposal_id: null, undoes_event_id: null, created_at: iso(entered - (route.length - 1 - step) * DAY) });
+        after: step ? { stage_id: stage } : { title, value_cents: id === sampleActivityDealId ? 2400000 : deal.value_cents, owner_id, stage_id: stage },
+        proposal_id: null, undoes_event_id: null, created_at: iso(entered - (route.length - 1 - step) * DAY),
+        ...(id === sampleActivityDealId && { show_in_activity: false }) });
     });
     deal.version = route.length;
     return deal;
   });
 
-  for (const [dealId, lastAuthor, time, seconds, lastBody] of chats) {
+  for (const [dealId, lastAuthor, time, seconds, lastBody, lastSummary] of chats) {
     const deal = deals[dealId - 1];
     const messages = [];
-    const append = (author, body, when, source) =>
-      messages.push(makeMessage(nextMessage++, author, body, when, source ? [source] : []));
-    if (dealId === 10) {
-      for (const [author, stamp, body, source] of quoteConversation) append(author, body, at(stamp), source);
+    const append = (author, body, when, source, summary) => {
+      const message = makeMessage(nextMessage++, author, body, when, source ? [source] : []);
+      if (summary) message.activity_summary = summary;
+      messages.push(message);
+    };
+    if (dealId === sampleActivityDealId) {
+      for (const [author, stamp, body, source, summary] of quoteConversation) append(author, body, at(stamp), source, summary);
     } else {
       const last = at(time);
       const reply = lastAuthor === "customer" ? last - 600000 : last;
       append("customer", openings[dealId], reply - seconds * 1000);
       if (lastAuthor === "customer") append("user", firstReplies[dealId], reply);
-      append(lastAuthor, lastBody, last);
+      append(lastAuthor, lastBody, last, null, lastSummary);
     }
     const lastInbound = messages.filter((m) => m.direction === "in").at(-1);
     const human = lastAuthor === "user" || dealId === 22 || dealId === 17;
@@ -78,10 +84,12 @@ export function makeSeed(now = DEMO_NOW) {
       assignee_id: human ? deal.owner_id : null, window_open_until: iso(Date.parse(lastInbound.created_at) + DAY), messages });
   }
 
-  events.push({ id: events.length + 1, deal_id: 10, actor: "user", user_name: "Avery Reed", action: "set_value",
-    before: { value_cents: 2400000 }, after: { value_cents: 2480000 }, proposal_id: null, undoes_event_id: null,
+  const sampleDeal = deals[sampleActivityDealId - 1];
+  events.push({ id: events.length + 1, deal_id: sampleDeal.id, actor: "user", user_name: users[sampleDeal.owner_id - 1].name, action: "set_value",
+    before: { value_cents: 2400000 }, after: { value_cents: sampleDeal.value_cents }, proposal_id: null, undoes_event_id: null,
+    activity_summary: `Set the deal value to ${money(sampleDeal.value_cents, sampleDeal.currency)}`,
     created_at: iso(at("2027-01-12T09:57:00-06:00")) });
-  deals[9].version++;
+  sampleDeal.version++;
   const proposals = suggestions.map(([deal_id, target, quote], index) => {
     const deal = deals[deal_id - 1];
     const message = conversations[deal.conversation_id - 1].messages.at(-1);
@@ -89,7 +97,7 @@ export function makeSeed(now = DEMO_NOW) {
       before: { stage_id: deal.stage_id }, after: { stage_id: target }, created_at: message.created_at,
       evidence: { message_id: message.id, quote, body: message.body } };
   });
-  return { users, stages, deals, conversations, proposals, events,
+  return { users, stages, deals, conversations, proposals, events, sampleActivityDealId,
     tasks: tasks.map(([deal_id, time, title], index) => ({ id: index + 1, deal_id, title,
       due_at: iso(at(time)), done_at: null, created_by: "user" })) };
 }

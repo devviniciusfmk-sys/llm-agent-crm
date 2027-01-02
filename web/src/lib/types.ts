@@ -14,7 +14,7 @@ export interface StageColumn {
 export interface Source { chunk_id: number; document_title: string; quote: string }
 export interface Message {
   id: number; direction: "in" | "out"; author: "customer" | "agent" | "user";
-  body: string; status: string; sources: Source[]; created_at: string;
+  body: string; status: string; sources: Source[]; created_at: string; activity_summary?: string;
 }
 export interface Conversation {
   id: number; contact: Contact; mode: "agent" | "human"; assignee_id: number | null;

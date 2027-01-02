@@ -51,6 +51,12 @@
 .deal-timeline small, .deal-tasks small { display: block; }
 .deal-timeline blockquote { margin: 8px 0; padding-left: 10px; border-left: 2px solid var(--line); }
 .deal-timeline .cx-btn { margin-top: 6px; }
+@media (min-width: 1001px) {
+  .deal-timeline[data-sample] li { padding-block: 3px 5px; font-size: 13px; line-height: 1.35; }
+  .deal-timeline[data-sample] li:not(:last-child)::before { top: 31px; bottom: -3px; }
+  .deal-timeline[data-sample] p { margin: 1px 0 0; }
+  .deal-timeline[data-sample] .cx-btn { margin-top: 4px; }
+}
 .deal-chat { display: grid; justify-items: start; gap: 12px; }
 .deal-chat article { max-width: 90%; border-radius: 12px; border: 1px solid var(--line); padding: 10px 14px; }
 .deal-chat article[data-side="out"] { justify-self: end; background: #edf1fc; }
@@ -84,16 +90,18 @@
 .deal-stage-caption { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .deal-stage-caption select { width: 82px; background: transparent; border: 0; color: var(--sky-ink); cursor: pointer; min-height: 44px; }
 .deal-guide {
-  display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 12px; padding: 4px 8px;
+  display: flex; align-items: center; gap: 5px; margin: -5px 0 14px; padding: 8px 10px;
   border-radius: 7px; background: var(--paper); color: var(--ink-2); font-size: 12px;
 }
-.deal-guide p { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-guide div { flex: 1; }
 .deal-guide strong { color: var(--ink); margin-right: 4px; white-space: nowrap; }
 .deal-guide .cx-btn[data-size="sm"] { min-height: 30px; padding: 0 7px; font-size: 12px; }
 .deal-guide button:last-child { background: transparent; border-color: transparent; }
 .deal-guide button:last-child:hover { background: var(--paper-2); }
+.deal-guide summary { color: var(--sky-ink); cursor: pointer; }
 @media (max-width: 760px), (pointer: coarse) {
   .deal-guide .cx-btn[data-size="sm"] { min-height: 44px; min-width: 44px; }
+  .deal-guide summary { min-height: 44px; }
 }
 @media (max-width: 480px), (max-height: 760px) {
   .deal-toolbar { min-height: 52px; padding: 4px 12px; }

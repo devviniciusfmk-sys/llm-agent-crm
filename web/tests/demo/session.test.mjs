@@ -5,6 +5,7 @@ import { createFakeApi as boardApi } from "../../src/board/fake.js";
 import { createFakeApi as chatApi } from "../../src/conversations/fakeApi.js";
 import { createFakeApi as detailApi } from "../../src/d3/fake.js";
 import { filterBoard } from "../../src/demo/filter.js";
+import { readHome } from "../../src/d3/panel.js";
 
 const allDeals = (board) => board.stages.flatMap((s) => s.deals);
 const stageOf = (board, id) => board.stages.find((s) => s.deals.some((d) => d.id === id));
@@ -83,6 +84,38 @@ test("approval moves the card once, undo keeps its history, and rejection update
   assert.equal((await api.listProposals("rejected"))[0].id, other.id);
   assert.equal((await api.metrics()).proposals_accepted_rate, 0.5);
   assert.equal((await api.listProposals()).length, 1);
+});
+
+test("sample activity uses summaries and keeps the value update reversible", async () => {
+  const api = createDemoApi();
+  const { activity: home } = await readHome(api);
+  assert.deepEqual(home.map(({ name, text, at }) => [name, text, at.slice(11, 16)]), [
+    ["Maya Brooks", "Suggested a move to Proposal", "16:41"],
+    ["Maya Brooks", "Replied about financing approval", "16:38"],
+    ["Maya Brooks", "Explained the down payment", "16:30"],
+    ["Adrian Hayes", "Suggested a move to Negotiation", "16:29"],
+    ["Grace Kim", "Asked for a recent energy bill", "16:24"],
+  ]);
+
+  const { deal, events, activity } = await api.dealDetail(10);
+  const [value] = events.filter(event => event.show_in_activity !== false);
+  const [opening] = await api.listMessages(deal.conversation_id);
+  assert.equal(opening.body, "Hi! I checked my last few bills. We spend about $600 a month on electricity.");
+  assert.equal(opening.created_at, "2027-01-12T15:54:00.000Z");
+  assert.deepEqual(activity.map(({ who, title, created_at }) => [who, title, created_at.slice(11, 16)]).sort((a, b) =>
+    b[2].localeCompare(a[2])), [
+    ["Agent", "Suggested a move to Proposal", "16:41"],
+    ["Agent", "Replied about financing approval", "16:38"],
+    ["Agent", "Explained the down payment", "16:30"],
+    ["Sales team", "Sent an estimate to Maya", "15:56"],
+  ]);
+  assert.equal(events.filter(event => event.show_in_activity !== false).length, 1);
+  assert.equal(value.user_name, "Avery Reed");
+  assert.equal(value.action, "set_value");
+  assert.equal(value.created_at, "2027-01-12T15:57:00.000Z");
+  assert.equal(value.activity_summary, "Set the deal value to $24,800");
+  assert.equal(value.can_undo, true);
+  assert.equal((await api.undo(value.id)).value_cents, 2400000);
 });
 
 test("a stale suggestion expires without overwriting a newer move", async () => {

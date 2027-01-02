@@ -37,6 +37,11 @@ export function queueChange(before, after, names, currency) {
   return right || left;
 }
 
+export function describeSuggestion(proposal, names, currency) {
+  return proposal.action === "move_stage" ? `Suggested a move to ${names.stage(proposal.after.stage_id)}`
+    : `Suggested a change: ${queueChange(proposal.before, proposal.after, names, currency)}`;
+}
+
 function shortSide(side, names, currency) {
   if (!side) return "";
   const parts = [];

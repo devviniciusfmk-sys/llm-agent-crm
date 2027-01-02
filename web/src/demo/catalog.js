@@ -70,12 +70,12 @@ export const tasks = [
   [20, "2027-01-14T14:00:00-06:00", "Check availability"],
 ];
 
-// Deal, last author, last message time, first reply in seconds, last message.
+// Deal, last author, last message time, first reply in seconds, last message, optional activity summary.
 export const chats = [
   [10, "customer", "2027-01-12T10:41:00-06:00", 120, "That works for me. Can you send me a quote?"],
   [1, "customer", "2027-01-12T10:35:00-06:00", 83, "Do you install on metal roofs?"],
   [17, "customer", "2027-01-12T10:29:00-06:00", 167, "Let’s talk about payment terms."],
-  [2, "agent", "2027-01-12T10:24:00-06:00", 71, "Could you share a recent bill?"],
+  [2, "agent", "2027-01-12T10:24:00-06:00", 71, "Could you share a recent bill?", "Asked for a recent energy bill"],
   [11, "user", "2027-01-12T10:12:00-06:00", 143, "Is Friday morning still good?"],
   [18, "user", "2027-01-12T09:58:00-06:00", 129, "I’ll send the updated quote today."],
   [3, "customer", "2027-01-12T09:46:00-06:00", 202, "Can you visit the farm on Friday?"],
@@ -96,15 +96,16 @@ export const quoteConversation = [
   ["customer", "2027-01-12T09:54:00-06:00",
     "Hi! I checked my last few bills. We spend about $600 a month on electricity."],
   ["user", "2027-01-12T09:56:00-06:00",
-    "Thanks, Maya. For your house, we’re looking at around $24,800 for the full system."],
+    "Thanks, Maya. For your house, we’re looking at around $24,800 for the full system.", null, "Sent an estimate to Maya"],
   ["customer", "2027-01-12T10:28:00-06:00",
     "Can I finance it? How much would I need up front?"],
   ["agent", "2027-01-12T10:30:00-06:00",
-    "You can put down as little as 10% and pay the rest in up to 72 monthly payments. That’s $2,480 up front for this system.", financing],
+    "You can put down as little as 10% and pay the rest in up to 72 monthly payments. That’s $2,480 up front for this system.",
+    financing, "Explained the down payment"],
   ["customer", "2027-01-12T10:37:00-06:00",
     "How long does approval take?"],
   ["agent", "2027-01-12T10:38:00-06:00",
-    "You’ll hear back within two business days.", financing],
+    "You’ll hear back within two business days.", financing, "Replied about financing approval"],
   ["customer", "2027-01-12T10:41:00-06:00",
     "That works for me. Can you send me a quote?"],
 ];

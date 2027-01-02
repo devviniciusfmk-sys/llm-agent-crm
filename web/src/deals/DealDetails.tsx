@@ -2,13 +2,16 @@ import { crmHref } from "../nav.js";
 import { useState } from "react";
 import { Avatar, Button, Notice, Proof } from "../components";
 import { Icon } from "../components/identity";
+import type { DealActivity, DealEvent } from "../demo/api";
 import type { StageColumn } from "../lib/types";
-import { dateTime, money } from "../lib/display-format.js";
+import { dateTime, money, timeShort } from "../lib/display-format.js";
 import { describeEvent, lookup, queueChange } from "../d3/logic.js";
 import { api, clock, useDeal } from "./data";
 import { Conversation, Tasks } from "./DealTabs";
 import { SuggestionGuide } from "./SuggestionGuide";
 import "./deals.css";
+
+type ActivityRow = DealActivity & { event?: DealEvent; detail?: string; quote?: string };
 
 export function DealDetails({ id, expand, close, guided }: { id: number; guided?: boolean; expand?: () => void; close?: () => void }) {
   const { data, error, act, busy, refresh } = useDeal(id);
@@ -21,7 +24,7 @@ export function DealDetails({ id, expand, close, guided }: { id: number; guided?
   </header>;
   if (!data) return <section className="deal-sheet">{bar}{error ? <Notice tone="risk" action={<Button onClick={refresh}>Retry</Button>}>{error}</Notice> :
     <p className="deal-body" role="status">Loading deal…</p>}</section>;
-  const { deal, board, events, tasks, approved, pending } = data;
+  const { deal, board, events, tasks, approved, pending, activity } = data;
   const name = deal.contact.name.trim() || deal.contact.phone || "Unnamed contact";
   const names = lookup(board);
   const move = (s: StageColumn) => act(() => api.moveDeal(id, {
@@ -29,6 +32,16 @@ export function DealDetails({ id, expand, close, guided }: { id: number; guided?
   }));
   const owner = deal.owner_id == null ? null : names.user(deal.owner_id);
   const days = Math.max(0, Math.floor((clock() - Date.parse(deal.stage_entered_at)) / 86400000));
+  const timeline: ActivityRow[] = events.filter(event => event.show_in_activity !== false).map(event => {
+    const { who, title, detail } = describeEvent(event, names, deal.currency);
+    return {
+      key: `event-${event.id}`, created_at: event.created_at, who, event,
+      title: event.activity_summary ?? title, detail: event.activity_summary ? undefined : detail,
+      quote: approved.find(p => p.id === event.proposal_id)?.evidence.quote,
+    };
+  });
+  if (activity) timeline.push(...activity);
+  timeline.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (b.event?.id ?? 0) - (a.event?.id ?? 0));
   return <section className="deal-sheet" aria-label={`Deal details for ${name}`}>{bar}
     {error && <Notice tone="risk" action={<Button onClick={refresh}>Refresh</Button>}>{error}</Notice>}
     <div className="deal-overview">
@@ -65,18 +78,19 @@ export function DealDetails({ id, expand, close, guided }: { id: number; guided?
         <Button disabled={busy} onClick={() => act(() => api.reject(p.id))}>Reject</Button>
       </article>)}
       {guided && pending.length > 0 && deal.conversation_id != null && <SuggestionGuide conversationId={deal.conversation_id} />}
-      {tab === "Activity" && <section aria-label="Deal activity">{!events.length ? <p>No activity yet.</p> :
-        <ol className="deal-timeline">{[...events].sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).map(e => {
-          const event = describeEvent(e, names, deal.currency);
-          const quote = approved.find(p => p.id === e.proposal_id)?.evidence.quote;
-          return <li key={e.id}><Avatar name={event.who} /><div><header><strong>{event.who}</strong><time dateTime={e.created_at}>{dateTime(e.created_at)}</time></header>
-            <p>{event.title}</p>{event.detail && <small>{event.detail}</small>}{quote && <blockquote>{quote}</blockquote>}
-            {e.can_undo && <Button size="sm" disabled={busy} onClick={() => {
+      {tab === "Activity" && <section aria-label="Deal activity">{!timeline.length ? <p>No activity yet.</p> :
+        <ol className="deal-timeline" data-sample={activity ? true : undefined}>{timeline.map(row => {
+          const e = row.event;
+          const stamp = dateTime(row.created_at);
+          return <li key={row.key}><Avatar name={row.who} /><div><header><strong>{row.who}</strong>
+            <time dateTime={row.created_at} title={activity ? stamp : undefined}>{activity ? timeShort(row.created_at) : stamp}</time></header>
+            <p>{row.title}</p>{row.detail && <small>{row.detail}</small>}{row.quote && <blockquote>{row.quote}</blockquote>}
+            {e?.can_undo && <Button size="sm" disabled={busy} onClick={() => {
               if (e.action === "created" && confirmArchive !== e.id) { setConfirmArchive(e.id); return; }
               setConfirmArchive(undefined);
               void act(() => api.undo(e.id));
             }}>{confirmArchive === e.id ? "Confirm removal from pipeline" : "Undo"}</Button>}
-            {confirmArchive === e.id && <Button size="sm" onClick={() => setConfirmArchive(undefined)}>Cancel</Button>}
+            {e && confirmArchive === e.id && <Button size="sm" onClick={() => setConfirmArchive(undefined)}>Cancel</Button>}
           </div></li>;
         })}</ol>}</section>}
       {tab === "Conversation" && (deal.conversation_id == null ? <p>No linked conversation.</p> : <Conversation key={deal.conversation_id} id={deal.conversation_id} />)}
