@@ -332,7 +332,7 @@ def test_handoff_is_sent_in_the_customer_language(database_url):
                     "changes": [
                         {
                             "action": "move_stage",
-                            "stage_key": "arquivo",
+                            "stage_key": "archive",
                             "evidence_message_id": turn["message_id"],
                             "evidence_quote": body,
                         }
@@ -486,7 +486,7 @@ def test_person_request_outside_the_fixed_rule_uses_the_customer_language(databa
 
         def complete(self, messages):
             self.calls += 1
-            return json.dumps({"intent": "other", "language": "pt", "reply": "nao devia"})
+            return json.dumps({"intent": "other", "language": "pt", "reply": "unexpected reply"})
 
     model = _Model()
     with connect(database_url) as conn:
@@ -554,7 +554,7 @@ def test_model_and_policy_handoff_uses_the_customer_language(database_url):
                         "changes": [
                             {
                                 "action": "move_stage",
-                                "stage_key": "arquivo",
+                                "stage_key": "archive",
                                 "evidence_message_id": turn["message_id"],
                                 "evidence_quote": body,
                             }
@@ -1381,7 +1381,7 @@ def test_a_discarded_change_is_not_confirmed(database_url):
                             "action": "move_stage",
                             "stage_key": "proposal",
                             "evidence_message_id": turn["message_id"],
-                            "evidence_quote": "essa frase nao esta na mensagem",
+                            "evidence_quote": "this sentence is missing from the message",
                         }
                     ],
                 },
@@ -1455,12 +1455,12 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                     "action": "move_stage",
                     "stage_key": "proposal",
                     "evidence_message_id": message_id,
-                    "evidence_quote": "essa frase nao esta na mensagem",
+                    "evidence_quote": "this sentence is missing from the message",
                 }
             elif kind == "unknown":
                 change = {
                     "action": "move_stage",
-                    "stage_key": "arquivo",
+                    "stage_key": "archive",
                     "evidence_message_id": message_id,
                     "evidence_quote": body,
                 }
@@ -2142,7 +2142,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
 
     class _Search:
         def find(self, question, *, limit=5):
-            return [Passage(cited["chunk"], "Horario", "Atendimento", plain, 0.9)]
+            return [Passage(cited["chunk"], "Opening hours", "Customer service", plain, 0.9)]
 
     class _Model:
         def complete(self, messages):

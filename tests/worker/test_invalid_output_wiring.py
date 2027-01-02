@@ -401,9 +401,9 @@ def test_shared_words_do_not_override_the_customer_language(monkeypatch, current
 
 
 def test_invalid_output_logs_only_job_id_and_reason(monkeypatch, caplog):
-    db = Db("pt", current="minha conta privada 98765")
+    db = Db("en", current="my private account 98765")
     with caplog.at_level("WARNING", logger="app.worker"):
-        assert notice_for(monkeypatch, db) == [NOTICE["pt"]]
+        assert notice_for(monkeypatch, db) == [NOTICE["en"]]
     assert [r.getMessage() for r in caplog.records if r.name == "app.worker"] == [
         f"job {db.jobs[0]['id']}: invalid model output, requesting human handoff"
     ]

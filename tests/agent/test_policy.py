@@ -122,13 +122,13 @@ def _assert_calls_a_person(outcome) -> None:
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
 def test_evidence_outside_the_conversation_calls_a_person(intent):
     _assert_calls_a_person(
-        apply_policy(intent, None, [_move("proposal", quote="nao esta na mensagem")], HISTORY, DEAL)
+        apply_policy(intent, None, [_move("proposal", quote="not in the message")], HISTORY, DEAL)
     )
 
 
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
 def test_an_unknown_stage_calls_a_person(intent):
-    _assert_calls_a_person(apply_policy(intent, None, [_move("arquivo")], HISTORY, DEAL))
+    _assert_calls_a_person(apply_policy(intent, None, [_move("archive")], HISTORY, DEAL))
 
 
 @pytest.mark.parametrize("intent", ["sales_interest", "support"])
@@ -209,7 +209,7 @@ ENGLISH_HANDOFF = "I will call someone from the team to take care of this."
     [("pt", HANDOFF), ("es", SPANISH_HANDOFF), ("en", ENGLISH_HANDOFF)],
 )
 def test_a_refused_change_calls_a_person_in_the_customer_language(language, expected):
-    outcome = apply_policy("support", None, [_move("arquivo")], HISTORY, DEAL, language=language)
+    outcome = apply_policy("support", None, [_move("archive")], HISTORY, DEAL, language=language)
     assert outcome.result.changes == ()
     assert outcome.result.handoff is True
     assert outcome.result.reply == expected
@@ -398,7 +398,7 @@ def test_a_given_language_wins_over_the_words_of_the_history(language):
 
 def test_a_discarded_change_is_never_confirmed():
     free = "Registrei sua proposta para a equipe avaliar."
-    outcome = apply_policy("support", free, [_move("arquivo")], HISTORY, None, language="en")
+    outcome = apply_policy("support", free, [_move("archive")], HISTORY, None, language="en")
     assert outcome.result.changes == ()
     assert outcome.result.handoff is True
     assert outcome.result.reply == ENGLISH_HANDOFF
