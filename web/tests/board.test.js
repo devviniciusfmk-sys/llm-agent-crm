@@ -55,13 +55,13 @@ test("keyboard: limits, escape, tab", () => {
 });
 test("stage names come from the key, in moves and announcements", async () => {
   const api = createFakeApi();
-  const store = createBoardStore(api, { stageNames: { new: "Novo", qualifying: "Qualificando" } });
+  const store = createBoardStore(api, { stageNames: { new: "Incoming", qualifying: "Assessment" } });
   await store.refresh();
   const s = store.getState().stages;
-  eq(s.map((x) => x.name).slice(0, 3), ["Novo", "Qualificando", "Proposal"]); // unknown key keeps the API name
-  eq(keyboard(keyboard(idle, " ", s, 1).state, "ArrowRight", s, 1).say, "Qualificando, position 1.");
+  eq(s.map((x) => x.name).slice(0, 3), ["Incoming", "Assessment", "Proposal"]); // unknown key keeps the API name
+  eq(keyboard(keyboard(idle, " ", s, 1).state, "ArrowRight", s, 1).say, "Assessment, position 1.");
   await store.move(1, 2, 0);
-  eq(store.getState().announce.endsWith("moved to Qualificando."), true);
+  eq(store.getState().announce.endsWith("moved to Assessment."), true);
 });
 test("time in stage", () => {
   const now = Date.parse("2026-12-29T12:00:00Z");
@@ -166,13 +166,13 @@ test("signed-out button opens the login screen's own route", async () => {
 test("contact without name shows the phone or Unnamed contact, also after a move", async () => {
   const board = makeBoard();
   const [a, b] = board.stages[0].deals;
-  a.contact = { ...a.contact, name: "", phone: "+5553900000001" };
+  a.contact = { ...a.contact, name: "", phone: "+16085550101" };
   b.contact = { ...b.contact, name: "  ", phone: null };
   const { store } = await ready({ board });
   const names = () => store.getState().stages.flatMap((s) => s.deals).filter((d) => d.id <= 2).map((d) => d.contact.name);
-  eq(names(), ["+5553900000001", "Unnamed contact"]);
+  eq(names(), ["+16085550101", "Unnamed contact"]);
   await store.move(a.id, 2, 0);
-  eq(names().sort(), ["+5553900000001", "Unnamed contact"]);
+  eq(names().sort(), ["+16085550101", "Unnamed contact"]);
 });
 test("open filter keeps won and lost behind their own counts", () => {
   const stages = fresh();
@@ -191,8 +191,8 @@ test("extra cards stay hidden until the list is expanded", () => {
 test("applyNames relabels a stage by its key and keeps the deals", async () => {
   const { store } = await ready();
   const idsBefore = store.getState().stages[0].deals.map((d) => d.id);
-  store.applyNames({ new: "Novo" });
-  eq(store.getState().stages[0].name, "Novo");
+  store.applyNames({ new: "Incoming" });
+  eq(store.getState().stages[0].name, "Incoming");
   eq(store.getState().stages[0].key, "new");
   eq(store.getState().stages[0].deals.map((d) => d.id), idsBefore);
   eq(store.getState().stages[1].name, "Qualifying");
@@ -202,7 +202,7 @@ test("filters keep owner, search text and deals that need attention", () => {
   const now = Date.parse("2026-12-29T12:00:00Z");
   eq(matchDeal(deal, { ownerId: 99 }), false);
   eq(matchDeal(deal, { query: deal.title.slice(0, 4) }), true);
-  eq(matchDeal({ ...deal, title: "José roof", contact: { ...deal.contact, name: "Ana" } }, { query: "jose" }), true);
+  eq(matchDeal({ ...deal, title: "Ren\u00e9e roof", contact: { ...deal.contact, name: "Avery" } }, { query: "renee" }), true);
   eq(matchDeal(deal, { query: "no-such-deal" }), false);
   const late = { ...deal, next_task_due_at: "2026-12-01T00:00:00Z", pending_proposals: 0 };
   const calm = { ...deal, next_task_due_at: "2026-12-30T00:00:00Z", pending_proposals: 0 };

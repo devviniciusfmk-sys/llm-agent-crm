@@ -11,7 +11,7 @@ const NOW = Date.parse('2026-12-29T12:00:00Z');
 const conv = (o = {}) => ({
   id: 1, mode: 'human', assignee_id: 2, last_message: null,
   window_open_until: new Date(NOW + 3600000).toISOString(),
-  contact: { id: 1, name: 'Ana', phone: '5551999', opted_out: false }, ...o,
+  contact: { id: 1, name: 'Avery', phone: '5551999', opted_out: false }, ...o,
 });
 
 test('send allowed only in human mode with open window', () => {
@@ -29,8 +29,8 @@ test('opt-out wins over every other block', () => {
 test('canSend rejects empty, blank and too long text', () => {
   assert.equal(canSend(conv(), '  ', NOW), false);
   assert.equal(canSend(conv(), 'x'.repeat(4097), NOW), false);
-  assert.equal(canSend(conv(), 'oi', NOW), true);
-  assert.equal(canSend(conv({ mode: 'agent' }), 'oi', NOW), false);
+  assert.equal(canSend(conv(), 'hi', NOW), true);
+  assert.equal(canSend(conv({ mode: 'agent' }), 'hi', NOW), false);
 });
 
 test('window state and remaining text', () => {
@@ -56,8 +56,8 @@ test('sort last message first, empty last', () => {
 });
 
 test('filter by text, phone and mode', () => {
-  const list = [conv({ id: 1 }), conv({ id: 2, mode: 'agent', contact: { id: 2, name: 'Bruno', phone: '5551888', opted_out: false } })];
-  assert.deepEqual(filterConversations(list, { text: 'bru' }).map((c) => c.id), [2]);
+  const list = [conv({ id: 1 }), conv({ id: 2, mode: 'agent', contact: { id: 2, name: 'Ben', phone: '5551888', opted_out: false } })];
+  assert.deepEqual(filterConversations(list, { text: 'be' }).map((c) => c.id), [2]);
   assert.deepEqual(filterConversations(list, { text: '+5551999' }).map((c) => c.id), [1]);
   assert.deepEqual(filterConversations(list, { mode: 'agent' }).map((c) => c.id), [2]);
 });
@@ -68,7 +68,7 @@ test('preview prefixes own messages and truncates', () => {
   assert.equal(p.length, 20);
   assert.ok(p.startsWith('Teammate: '));
   assert.ok(preview(conv({ last_message: { ...m, author: 'agent' } })).startsWith('Agent: '));
-  const body = 'Minha conta vem perto de 450 reais.';
+  const body = 'My electric bill is about $450.';
   const en = preview(conv({ last_message: { direction: 'out', author: 'agent', body } }), 60, () => 'Agent');
   assert.equal(en, `Agent: ${body}`);
   assert.equal(preview(conv()), 'No messages');
@@ -88,12 +88,12 @@ test('upsert replaces or prepends', () => {
 
 test('fake API mirrors the contract 409 codes', async () => {
   const api = createFakeApi({ now: () => NOW });
-  await assert.rejects(api.sendMessage(1, { body: 'oi' }), (e) => e.status === 409 && e.code === 'agent_mode');
-  await assert.rejects(api.sendMessage(2, { body: 'oi' }), (e) => e.code === 'window_closed');
-  await assert.rejects(api.sendMessage(3, { body: 'oi' }), (e) => e.code === 'opted_out');
+  await assert.rejects(api.sendMessage(1, { body: 'hi' }), (e) => e.status === 409 && e.code === 'agent_mode');
+  await assert.rejects(api.sendMessage(2, { body: 'hi' }), (e) => e.code === 'window_closed');
+  await assert.rejects(api.sendMessage(3, { body: 'hi' }), (e) => e.code === 'opted_out');
   const c = await api.setMode(1, { mode: 'human' });
   assert.equal(c.mode, 'human');
-  const m = await api.sendMessage(1, { body: 'oi' });
+  const m = await api.sendMessage(1, { body: 'hi' });
   assert.equal(m.status, 'queued');
   assert.equal(m.author, 'user');
   await assert.rejects(api.listMessages(99), ApiError);
@@ -101,11 +101,11 @@ test('fake API mirrors the contract 409 codes', async () => {
 
 test('fake simulator creates a conversation and the agent answers only in agent mode', async () => {
   const api = createFakeApi({ now: () => NOW });
-  const r = await api.simulateMessage({ phone: '+5551970000000', name: 'Nova', body: 'Quanto custa?' });
+  const r = await api.simulateMessage({ phone: '+16085550195', name: 'Taylor', body: 'How much is it?' });
   const msgs = await api.listMessages(r.conversation_id);
   assert.deepEqual(msgs.map((m) => m.author), ['customer', 'agent']);
   await api.setMode(r.conversation_id, { mode: 'human' });
-  await api.simulateMessage({ phone: '5551970000000', body: 'E o prazo?' });
+  await api.simulateMessage({ phone: '16085550195', body: 'How long will it take?' });
   assert.equal((await api.listMessages(r.conversation_id)).length, 3);
   const off = createFakeApi({ simulator: false });
   await assert.rejects(off.simulateMessage({ phone: '1', body: 'x' }), (e) => e.status === 404);
@@ -148,12 +148,14 @@ test('http client refetches on live events and after a reconnect', () => {
 });
 
 test('a contact without name shows the phone, else Unnamed contact', () => {
-  assert.equal(contactName({ name: 'Ana', phone: '5551999' }), 'Ana');
+  assert.equal(contactName({ name: 'Avery', phone: '5551999' }), 'Avery');
   assert.equal(contactName({ name: '  ', phone: '5551999' }), '5551999');
   assert.equal(contactName({ name: '', phone: null }), 'Unnamed contact');
 });
 
-test('the demo phone is formatted only for display', () => {
+test('US and international numbers are formatted only for display', () => {
+  assert.equal(formatPhone('+16085550100'), '+1 608 555-0100');
+  assert.equal(phoneForApi('+1 608 555-0100'), '+16085550100');
   assert.equal(formatPhone('+5553999990000'), '+55 53 99999-0000');
   assert.equal(formatPhone('+55 53 99999-0000'), '+55 53 99999-0000');
   assert.equal(formatPhone('5551999'), '5551999');

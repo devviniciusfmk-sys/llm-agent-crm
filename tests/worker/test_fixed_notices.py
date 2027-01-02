@@ -284,7 +284,7 @@ def test_identity_conflict_holds_after_the_chat_returns_to_the_agent():
 
 
 def _item(body: str, provider_id: str, phone: str, *, handoff: bool = False) -> Inbound:
-    return Inbound(provider_id, phone, None, "Ana", body, handoff)
+    return Inbound(provider_id, phone, None, "Avery", body, handoff)
 
 
 def _drain(conn, sender, settings=None):
