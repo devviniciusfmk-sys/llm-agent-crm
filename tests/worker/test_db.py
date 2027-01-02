@@ -993,7 +993,7 @@ def test_second_open_deal_is_not_created_and_old_proposal_expires(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position, created_at)
-            VALUES (%s, 'Antigo', %s, 1, clock_timestamp() - interval '2 days')
+            VALUES (%s, 'Older deal', %s, 1, clock_timestamp() - interval '2 days')
             """,
             (contact, stage_new),
         )
@@ -1503,7 +1503,7 @@ def test_seventh_review_discards_are_not_confirmed(database_url):
                 conn.execute(
                     """
                     INSERT INTO deals (contact_id, title, stage_id, position)
-                    VALUES (%s, 'Aberto', %s, 1)
+                    VALUES (%s, 'Open deal', %s, 1)
                     """,
                     (contact, stage_new),
                 )
@@ -1602,7 +1602,7 @@ def test_the_sent_sentence_matches_only_what_was_stored(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position)
-            VALUES (%s, 'Ja na proposta', %s, 1)
+            VALUES (%s, 'Already at proposal', %s, 1)
             """,
             (done_contact, proposal_stage),
         )
@@ -2183,7 +2183,7 @@ def test_half_a_follow_up_never_sends_the_model_text(database_url):
         conn.execute(
             """
             INSERT INTO deals (contact_id, title, stage_id, position)
-            VALUES (%s, 'Aberto', %s, 1)
+            VALUES (%s, 'Open deal', %s, 1)
             """,
             (contact, stage_new),
         )

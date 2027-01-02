@@ -13,6 +13,7 @@ from app.search.text import fold, is_content, ordered_tokens
 
 DIM = 384
 
+
 def _accumulate(vector: list[float], key: str, weight: float) -> None:
     digest = hashlib.blake2s(key.encode("utf-8"), digest_size=8).digest()
     bucket = int.from_bytes(digest[:4], "little") % DIM

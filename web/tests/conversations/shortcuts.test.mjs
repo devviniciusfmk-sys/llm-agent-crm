@@ -195,7 +195,7 @@ test('English conversations show the recording notice, author, original messages
   assert.equal(textOf(root.querySelector('[data-key="recorded"]')), 'Recorded reply, no AI');
   const row = textOf(root.querySelector(`[data-key="conv-${chat.id}"]`));
   assert.equal(row.includes('Agent: '), true);
-  assert.equal(row.includes('Agente: '), false);
+  assert.deepEqual(row.match(/Agent\p{L}+: /gu) ?? [], []);
   assert.equal(row.includes('Could you share a recent bill?'), true);
   await screen.select(chat.id);
   const bodies = [];
