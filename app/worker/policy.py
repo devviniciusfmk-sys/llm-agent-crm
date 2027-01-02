@@ -382,7 +382,7 @@ def invalid_output_language(body: str | None, message_id: int, history: Sequence
                 language = notice_language(turn.body)
                 if language:
                     break
-    return language or "en"
+    return language or customer_language(body)
 
 
 def asks_for_attendant(body: str | None) -> bool:

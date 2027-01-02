@@ -457,6 +457,9 @@ class _Decision:
     reason: str | None = None
 
 
+_PT_PHRASE = re.compile(r"\b(?:vale a pena|será que)\b")
+
+
 def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
     """Language of the customer message when the model did not say, read from all its words.
 
@@ -472,7 +475,12 @@ def customer_language(text: str | None) -> Literal["pt", "es", "en"]:
         return best
     if score["pt"]:
         return "pt"
-    return notice_language(text) or "en"
+    language = notice_language(text)
+    if language:
+        return language
+    # Spanish shares these words, so the phrase only settles a tie.
+    plain = unicodedata.normalize("NFC", text or "").casefold()
+    return "pt" if _PT_PHRASE.search(plain) else "en"
 
 
 # Additional cues for short messages. A tie lets an earlier customer turn decide.
